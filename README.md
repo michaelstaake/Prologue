@@ -1,21 +1,19 @@
 # Causette
 
-Causette is a self-hosted chat app with direct and group messages, file sharing, mentions, reactions, posts and polls. Voice and video calls support screen sharing in the browser.
+Causette is a self-hosted chat app for shared hosting. It supports direct and group conversations, posts, polls, file sharing, and browser-based voice and video calls with screen sharing.
 
-## Improvements since the initial fork
+## What's new in Causette 2
 
-- **Faster messaging.** A message appears immediately and uses the same layout before and after server confirmation. If sending fails, the draft stays in the composer. In-app navigation loads the conversation view on its own, and background checks skip downloading message history when it has not changed.
-- **Easier-to-scan conversations.** Recent dates use “today”, “yesterday” or a weekday. The timeline omits a timestamp when the preceding entry is within one minute on the same day. Reply and reaction buttons sit alongside the text. The sidebar remembers the Unread filter, and routine actions such as renaming a group no longer trigger a redundant notification.
-- **Display and language preferences.** Choose a theme, time zone and date format per account. The dark theme has higher contrast, and the interface uses locally hosted Atkinson Hyperlegible fonts. The interface, notifications and account emails support English and French.
-- **Emoji and calls.** The composer and reaction picker share a set of common 3D emoji and retain support for older emoji. Webcam and screen sharing have separate quality presets, and an optional TURN relay helps calls connect when a direct media connection is unavailable.
-- **Account and file protection.** Sign-in stops if a required email second-factor code cannot be delivered. Remembered sessions expire and can be revoked. API keys are shown once and stored as digests. Attachments stay in private storage, and each download checks conversation access. Uploads have storage and image-decoding limits.
-- **Installations and updates on shared hosting.** Protected browser workflows handle setup, database updates and import of an upstream backup. Validation ZIPs include file hashes and a dependency inventory. When a ZIP is built against a previous package, unchanged files keep their timestamps so an FTP client can skip them.
+- **Find and switch conversations faster.** Press `Ctrl+K` or `Command+K` to find a conversation by name or number. Add up to eight conversations to Favorites and group unread chats at the top of the sidebar. Recent groups can show a preview while the full conversation loads.
+- **Keep replies in threads.** Open a thread from a message, reply in a dedicated panel, and follow it for in-app notifications that open the thread. Per-conversation notification settings let you choose all messages, personal mentions, or silence.
+- **Search and save messages.** Search messages and thread replies with `from:`, `in:`, `before:`, `after:` and `on:` filters. Results link to the matching message or reply. Saved messages are private to the account and remain subject to conversation access.
+- **Pick up a draft on another browser.** The main composer saves unsent text per account and conversation. If two browsers change the same draft, you can choose which text to keep. Messages appear immediately in the timeline while the server confirms the send.
+- **Share files in Documents.** The optional library provides shared folders, name and format filters, previews, downloads and file expiration. Group document lists link back to the original message. Deleting a folder returns its files to the root.
+- **See upload progress and expand videos.** The conversation composer shows transfer progress and server processing for attachment batches, including drag and drop. Videos start compact and offer a wide view, native fullscreen and download. MP4, WebM and MKV can be enabled in settings. Playback depends on the browser and the file's codecs.
+- **Draw a name or choice in chat.** Use `/random red, blue` or `/hasard rouge, bleu`. In a group, `/random members` or `/hasard membres` picks a current member. The result appears as a regular message.
+- **Customize the interface.** Follow the device theme or choose a theme yourself. Adjust message spacing, conversation width, attachment thumbnails and unread display. Routine settings save as you edit them. The interface, notifications and account emails support English and French, with translation catalogs available for Poedit.
 
-See the [feature inventory and verification limits](docs/functional-coverage.md).
-
-## Development status
-
-Causette is still in development. Wait for a tested release ZIP before deploying a live instance.
+The [Causette 2 feature inventory](docs/v2-feature-coverage.md) describes the scope of each feature. See the [functional coverage](docs/functional-coverage.md) and [security verification record](docs/security-verification.md) for the checks and open work.
 
 ## Hosting
 
@@ -23,7 +21,9 @@ Causette targets shared hosting with Apache, PHP and MySQL. Install, update and 
 
 Serve `public_html/` over HTTPS. Keep `storage/` next to it, outside the document root, without an Apache alias. The app serves attachments, avatars and emoji. Use a database account scoped to Causette's database.
 
-Causette requires PHP 8.4 or later. CI checks PHP 8.4, 8.5 and 8.6. Use your host's latest PHP security patch. The release ZIP will list the tested versions, extensions and server settings.
+Causette requires PHP 8.4 or later. CI checks PHP 8.4, 8.5 and 8.6. Use a verified validation ZIP and rehearse installation and updates on a separate site before deploying. The ZIP includes built assets, runtime dependencies, file hashes and a dependency inventory.
+
+Causette 2.0.0 uses database schema `1.0.11`. When upgrading from `1.0.10`, grant `ALTER` on the `documents` table to the dedicated Causette database account before opening `/update`. The updater keeps existing Documents files at the root and adds folder support.
 
 [Installation and setup recovery](docs/install.md) · [Import an upstream backup](docs/import.md) · [Backup, update and restore](docs/maintenance.md)
 
