@@ -170,6 +170,43 @@ try {
             'The parameter text must have a size limit even when IDs repeat.');
     });
 
+    $test('upload file names', static function () use ($address, $pdf): void {
+        $upload = uploadFixture($address, $pdf, 'Compte.rendu+été!.pdf');
+        expectUpload(($upload['success'] ?? false) && $upload['attachment']['original_name'] === 'Compte_rendu_été_.pdf',
+            'Replace problematic characters in the stem while preserving readable Unicode and the final extension.');
+        $long = uploadFixture($address, $pdf, str_repeat('é', 130) . '.pdf');
+        expectUpload(($long['success'] ?? false) && $long['attachment']['original_name'] === str_repeat('é', 125) . '.pdf',
+            'Trim an oversized filename without splitting a UTF-8 character or losing the extension.');
+        $unsupported = uploadFixture($address, $pdf, 'Compte.rendu.pdf.txt');
+        expectUpload(($unsupported['error'] ?? null) === 'attachment_invalid_type',
+            'The final extension must still be allowed.');
+        $extensionless = uploadFixture($address, $pdf, 'Compte rendu');
+        expectUpload(($extensionless['error'] ?? null) === 'attachment_invalid_type',
+            'Uploads without an extension use the file type error.');
+        $mismatch = uploadFixture($address, $pdf, 'Compte.rendu.png');
+        expectUpload(($mismatch['error'] ?? null) === 'attachment_invalid_type',
+            'Normalizing the name does not override the detected file type.');
+    });
+
+    $test('WebM and Matroska uploads', static function () use ($address): void {
+        // EBML headers from synthetic VP9 videos identify the container to Fileinfo.
+        $webm = hex2bin('1a45dfa39f4286810142f7810142f2810442f381084282847765626d4287810242858102');
+        $mkv = hex2bin('1a45dfa3a34286810142f7810142f2810442f381084282886d6174726f736b61428781044285810218538067');
+        Setting::set('attachments_accepted_file_types', 'webm,mkv');
+        try {
+            foreach ([['webm', $webm, $mkv], ['mkv', $mkv, $webm]] as [$extension, $matching, $mismatch]) {
+                $name = 'fixture.' . $extension;
+                $accepted = uploadFixture($address, $matching, $name);
+                expectUpload(($accepted['success'] ?? false) && $accepted['attachment']['file_extension'] === $extension,
+                    'An enabled video format must be accepted when Fileinfo identifies its container.');
+                expectUpload((uploadFixture($address, $mismatch, $name)['error'] ?? null) === 'attachment_invalid_type',
+                    'Changing a container extension must not bypass the upload check.');
+            }
+        } finally {
+            Setting::set('attachments_accepted_file_types', 'pdf,png');
+        }
+    });
+
     foreach ($cases as $name => [$key, $value, $user, $chat]) {
         $test($name, static function () use ($address, $pdf, $files, $db, $key, $value, $user, $chat): void {
             Setting::set($key, $value);

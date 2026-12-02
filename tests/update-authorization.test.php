@@ -94,7 +94,8 @@ final class FixtureUpdateController extends UpdateController
         if (!$this->allowForm || $view !== 'update' || ($data['csrf'] ?? null) !== FORM_TOKEN) {
             throw new LogicException('Unexpected update form');
         }
-        if ($data['appVersion'] !== APP_VERSION || !$data['openMojiUpgrade'] || !$data['groupNotificationsUpgrade'] || !$data['apiLimitsUpgrade']) {
+        if ($data['appVersion'] !== APP_VERSION || !$data['openMojiUpgrade'] || !$data['groupNotificationsUpgrade']
+            || !$data['apiLimitsUpgrade'] || !$data['threadsUpgrade'] || !$data['draftsUpgrade'] || !$data['documentsUpgrade']) {
             throw new LogicException('The form must display the release and all required migration steps.');
         }
 

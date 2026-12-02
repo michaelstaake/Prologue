@@ -81,6 +81,20 @@ Before reopening the site, verify that an old reaction is still displayed and a 
 
 Grant the scoped database user `ALTER` on `notifications`, and on `message_reactions` and `post_reactions` when upgrading from before 1.0.4. MySQL additionally requires `CREATE` and `INSERT` on each altered table. Ensure `CREATE` is available for `api_rate_limits` if that table is missing. [MySQL ALTER TABLE](https://dev.mysql.com/doc/refman/8.4/en/alter-table.html) · [MariaDB ALTER TABLE](https://mariadb.com/docs/server/reference/sql-statements/data-definition/alter/alter-table)
 
+## Update to Causette 2.0
+
+Causette 2.0.0 uses schema 1.0.11 for shared document folders. The browser updater adds the folders and leaves existing files at the root. Follow the schema update steps below for an installation on 1.0.10 or earlier.
+
+Causette 2.0.0-dev.6 uses database schema 1.0.10. The browser updater creates the Documents table. Causette 2.0.0-dev.5 uses schema 1.0.9. Check the source marker against `compatible_database_versions` in the incoming package. Causette 1.2.7 uses schema 1.0.7. A site on 1.0.8 already has message threads and needs the draft table. Upgrades from 1.0.7 or earlier also provision the thread and follower tables.
+
+1. Rehearse the update and restore on a disposable HTTPS site. Restrict access through the hosting panel, let active requests finish and save a matching backup of the database, application and private storage.
+2. Through the hosting panel, grant `ALTER` on `documents` to the dedicated Causette database account when the table already exists. Keep the existing `CREATE`, `REFERENCES` and data access privileges. MySQL also requires `CREATE` and `INSERT` on the altered table and `REFERENCES` on the applicable parent tables, including `users` and `document_folders` for the shared library. Without `ALTER`, applying this update from schema 1.0.10 returns HTTP 503. Grant the privilege, then retry `/update` with the same package. Check the earlier migration sections for any additional grants required by the source version.
+3. Install the verified package using the file manager, preserving live private storage and host settings. Allow operator access, sign in as a verified administrator and open `/update`. Reauthenticate with the form and confirm the backup within five minutes.
+4. If the operation stops, keep the site restricted and reopen `/update` with the same package. The updater checks the existing tables and advances the marker only after the required changes pass. If it reports an incompatible table, keep the site restricted and use the error information and matched backup to plan recovery.
+5. Confirm schema 1.0.11 in the database manager. On the rehearsal site, verify that files from the backup are still at the root and can be downloaded. Create a folder, move a test file into it, then delete the folder and check that the file reappears at the root. If upgrading from before 1.0.9, also verify existing replies and draft sync with a synthetic account. Remove temporary migration grants and reopen traffic after verification.
+
+To roll back a schema-changing update, restore the previous application, database and private storage from the same backup point. Changes made after that point will be lost.
+
 ## Protect existing credentials
 
 Run this data-only operation on a compatible Causette database with API keys or integration settings from an earlier package. It also initializes protected storage on an existing installation without SMTP or VAPID credentials. Use the hosting panel to restrict traffic, allow active requests to finish, and save a matching database and private storage backup before uploading the package.
@@ -111,6 +125,8 @@ Use the same backup point for the database, files and private configuration when
 ## Verify attachment access and account recovery
 
 Administrators can enable XLS and XLSX under **Settings → Administration → Attachments**. Both formats are downloaded using their original filenames. The upload checks the detected [registered media type](https://www.iana.org/assignments/media-types) for the selected extension. Existing file-type settings are preserved.
+
+The same settings let administrators enable WebM and MKV for conversations and Documents. The Matroska check accepts the registered video media type and its older alias. Conversation videos start in a compact player. Select **Wide view** to use the available conversation width or use the player's native fullscreen control. The browser decodes the uploaded media, and each player retains a download action for files the browser cannot play. [Matroska media type](https://www.iana.org/assignments/media-types/video/matroska) · [Chromium codec and container support](https://www.chromium.org/audio-video/#codec-and-container-support)
 
 On the disposable site, download a private group's attachment as a member. Remove the test account from the group and verify that the same URL no longer grants access. A signed-in non-member can still read attachments linked to messages in a public group. Causette sends `Cache-Control: private, no-store` with attachment responses. Copies previously saved or cached on a device may remain accessible on that device.
 
@@ -174,3 +190,15 @@ Each account can register four devices. A permanently failed device can free a s
 Push is best effort. Each request can attempt four deliveries across all recipients and the site can reserve 60 attempts per minute. The HTTP requests share a 2.5-second budget after dispatch begins, with a maximum of 1.2 seconds per connection attempt including its response. DNS resolution uses the hosting resolver and its timeout. Transient errors delay the next attempt for that device by at least 60 seconds. After three consecutive failures, the subscription needs replacement. Notifications still appear in Causette when these limits are reached.
 
 On a disposable installation, enable push in a browser and send a message from a second account. If a delivery is missed, the hosting database manager can show the last outcome in `push_subscriptions.last_http_status` and `last_error`. New delivery errors use fixed codes. Do not export endpoint columns or historical delivery logs in a diagnostic report. They may contain private subscription URLs. The update uses the existing database schema.
+
+## Documents
+
+Documents is disabled by default. Enable it from the administration settings. Shared documents follow the attachment format and size settings. Members can leave files without an expiration or select 1 day, 1 week, 1 month (30 days, selected by default) or 1 year (365 days). The owner and administrators can delete a shared file, and the uploader can also allow other members to delete it. Group folders list available attachments from groups the current account has joined. Select a supported image, video or PDF to open it in a new browser tab, or use the download icon to save any file. Both actions check access before serving the file.
+
+For shared Documents and conversation uploads, Causette normalizes the filename used for display and download. Extra dots and unsupported characters before the final extension become underscores. Long names are shortened on a UTF-8 character boundary. The final extension must still be allowed.
+
+Uploads appear at the root of Shared files. Members can create up to 200 shared folders at the root of the library, with unique names up to 100 characters. The file owner or an administrator can use the icon to the left of Download to move a file to another folder or back to the root. The folder creator or an administrator can delete a folder. Its files return to the root and retain their expiration settings and download links. Name and format filters apply to the current folder or root listing.
+
+In the admin Documents settings, **Match content to file extension** is on by default. Causette compares the MIME type detected by PHP Fileinfo with the allowed type for the extension. A generic ZIP or binary identification does not establish an Office document type, and QuickTime content does not establish MP4. With the check off, uploads still use the configured extension allowlist and size limits. Files whose detected type differs from their extension are served as downloads with a generic binary type, including after the check is turned back on. The setting applies to shared Documents uploads. Conversation attachments use their existing validation policy.
+
+The disable action offers a choice to keep uploads or purge the Documents area. Purging requires the administrator’s password. The selected files become inaccessible at once. Physical removal proceeds in batches during administrative actions and authenticated visits, including while Documents is disabled. The Documents store lives alongside the private attachment directory. Include it with the database and other private storage when taking a backup.

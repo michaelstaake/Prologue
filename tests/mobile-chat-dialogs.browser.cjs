@@ -3,6 +3,54 @@ const { execFileSync } = require('node:child_process');
 const { resolve } = require('node:path');
 const { chromium } = require('playwright');
 
+async function checkThreadAppearance(page, visibleHeight) {
+    const panel = page.locator('#message-thread');
+    await panel.evaluate(dialog => {
+        const root = document.createElement('article');
+        root.textContent = 'Original message';
+        dialog.querySelector('[data-thread-root]').append(root);
+        const reply = document.createElement('li');
+        reply.textContent = 'Selected reply';
+        reply.setAttribute('aria-current', 'true');
+        dialog.querySelector('[data-thread-replies]').append(reply);
+        dialog.querySelector('[data-thread-form]').hidden = false;
+        dialog.showModal();
+    });
+
+    const accents = new Set();
+    for (const theme of ['dark', 'light', 'colorblind']) {
+        await page.locator('html').evaluate((html, name) => { html.dataset.theme = name; }, theme);
+        const styles = await panel.evaluate(dialog => {
+            const panelStyle = getComputedStyle(dialog);
+            const title = getComputedStyle(dialog.querySelector('h2'));
+            const root = getComputedStyle(dialog.querySelector('article'));
+            const reply = getComputedStyle(dialog.querySelector('[aria-current="true"]'));
+            return {
+                radius: panelStyle.borderRadius,
+                surface: panelStyle.backgroundColor,
+                titleColor: title.color,
+                accent: `rgb(${title.getPropertyValue('--color-emerald-400').trim().split(/\s+/).join(', ')})`,
+                rootBorder: root.borderInlineStartColor,
+                rootBackground: root.backgroundColor,
+                replyBorder: reply.borderInlineStartColor,
+                replyBackground: reply.backgroundColor,
+            };
+        });
+        assert.equal(styles.radius, '0px', `Thread panel has square corners in ${theme} mode`);
+        assert.match(styles.surface, /^rgb\(/, `Thread panel is opaque in ${theme} mode`);
+        assert.equal(styles.titleColor, styles.accent);
+        assert.equal(styles.rootBorder, styles.accent);
+        assert.equal(styles.replyBorder, styles.accent);
+        assert.notEqual(styles.rootBackground, styles.replyBackground);
+        accents.add(styles.accent);
+    }
+    assert.equal(accents.size, 3, 'Thread accents follow all three theme palettes');
+
+    const bounds = await panel.boundingBox();
+    assert.ok(bounds.y >= 0 && bounds.y + bounds.height <= visibleHeight);
+    await panel.evaluate(dialog => dialog.close());
+}
+
 async function run() {
     const html = execFileSync(process.env.PHP_BINARY || 'php', [
         resolve(__dirname, 'chat-bootstrap.test.php'), '--render-dialogs',
@@ -50,10 +98,11 @@ async function run() {
             await overlay.evaluate(element => element.classList.add('hidden'));
         }
         assert.deepEqual(failures, []);
+        await checkThreadAppearance(page, visibleHeight);
     } finally {
         await browser.close();
     }
-    console.log('Mobile chat dialogs fit the reduced viewport and their submit buttons are reachable.');
+    console.log('Mobile chat dialogs fit the reduced viewport and thread accents follow the active theme.');
 }
 
 run().catch(error => {

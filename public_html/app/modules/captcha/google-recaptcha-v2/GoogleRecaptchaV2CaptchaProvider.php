@@ -1,4 +1,6 @@
 <?php
+use Causette\Localization\Locale;
+
 class GoogleRecaptchaV2CaptchaProvider implements CaptchaProviderInterface {
     public function getName(): string {
         return 'google-recaptcha-v2';
@@ -14,11 +16,11 @@ class GoogleRecaptchaV2CaptchaProvider implements CaptchaProviderInterface {
         return $siteKey !== '' && $secretKey !== '';
     }
 
-    public function getScriptUrl(): string {
-        return 'https://www.google.com/recaptcha/api.js';
+    public function getScriptUrl(Locale $locale): string {
+        return 'https://www.google.com/recaptcha/api.js?hl=' . rawurlencode($locale->language());
     }
 
-    public function getWidgetHtml(string $siteKey): string {
+    public function getWidgetHtml(string $siteKey, Locale $locale): string {
         $escaped = htmlspecialchars($siteKey, ENT_QUOTES, 'UTF-8');
         return '<div class="g-recaptcha" data-sitekey="' . $escaped . '" data-theme="dark"></div>';
     }

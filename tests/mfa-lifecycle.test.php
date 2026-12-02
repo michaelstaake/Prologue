@@ -496,7 +496,12 @@ $recovery = TOTP::generateRecoveryCodes(1)[0];
 Database::query('INSERT INTO totp_recovery_codes (user_id, code_hash) VALUES (2, ?)', [hash('sha256', $recovery)]);
 $workers = [];
 for ($index = 0; $index < 2; $index++) {
-    $process = proc_open([PHP_BINARY, __FILE__, 'recovery-worker'], [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']], $pipes);
+    $process = proc_open(
+        [PHP_BINARY, '-d', 'pdo_mysql.default_socket=' . ini_get('pdo_mysql.default_socket'),
+            '-d', 'display_errors=stderr', __FILE__, 'recovery-worker'],
+        [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']],
+        $pipes,
+    );
     expectMfa(is_resource($process), 'Could not start recovery fixture client');
     $workers[] = [$process, $pipes];
 }
@@ -511,9 +516,10 @@ foreach ($workers as [, $pipes]) {
 }
 foreach ($workers as [$process, $pipes]) {
     $results[] = trim((string)fgets($pipes[1]));
+    $diagnostic = trim((string)stream_get_contents($pipes[2]));
     fclose($pipes[1]);
     fclose($pipes[2]);
-    expectMfa(proc_close($process) === 0, 'Recovery fixture client failed');
+    expectMfa(proc_close($process) === 0, 'Recovery fixture client failed' . ($diagnostic === '' ? '' : ': ' . $diagnostic));
 }
 sort($results);
 expectMfa($results === ['accepted', 'refused'], 'Exactly one concurrent recovery submission must be accepted');

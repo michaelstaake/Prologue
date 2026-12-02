@@ -5,6 +5,7 @@ import { createContext, runInContext } from 'node:vm';
 
 const notifications = readFileSync(new URL('../public_html/assets/js/notification.js', import.meta.url), 'utf8');
 const users = readFileSync(new URL('../public_html/assets/js/user.js', import.meta.url), 'utf8');
+const threads = readFileSync(new URL('../public_html/assets/js/threads.js', import.meta.url), 'utf8');
 
 test('permission badges use the account language without changing their state', () => {
     const labels = {
@@ -132,6 +133,91 @@ test('the newest search keeps its results when an older response arrives late', 
     assert.match(results.innerHTML, /no_saved_messages/);
 });
 
+test('message search opens ordinary messages and exact thread replies inside the mounted app', async () => {
+    const results = { innerHTML: '', isConnected: true, querySelectorAll: () => [] };
+    const commonFields = {
+        chat_title: 'Roadmap',
+        chat_type_normalized: 'group',
+        chat_number_formatted: '0000-0000-0000-0008',
+        sender_username: 'alex',
+    };
+    const messages = [
+        { ...commonFields, message_id: 12, content: 'Top-level roadmap message' },
+        { ...commonFields, thread_root_id: 5, thread_reply_id: 12, content: 'Roadmap reply' },
+    ];
+    const context = createContext({
+        document: { getElementById: () => results },
+        AbortController, URLSearchParams,
+        fetch: async () => ({ ok: true, json: async () => ({ messages }) }),
+        appPath: path => `/discussion${path}`,
+        uiText: key => key,
+        escapeHtml: text => text.replaceAll('&', '&amp;'),
+        stripMessageMentions: text => text,
+        formatCompactMessageTimestamp: text => text,
+        showToast: (message) => assert.fail(message),
+        window: {},
+    });
+    runInContext(users, context);
+    context.replaceElementMarkup = (target, markup) => { target.innerHTML = markup; };
+    await context.searchMessagesPage('Roadmap', 1);
+    assert.match(results.innerHTML, /href="\/discussion\/c\/0000-0000-0000-0008\?msg=12"/);
+    assert.match(results.innerHTML, /href="\/discussion\/c\/0000-0000-0000-0008\?thread=5&amp;reply=12"/);
+    assert.match(results.innerHTML, /search_thread_reply/);
+});
+
+test('a thread reply deep link requests the matching reply and brings it into view', async () => {
+    const nodes = new Map();
+    let scrolledReply;
+    function element() {
+        return {
+            dataset: {},
+            children: [],
+            setAttribute() {},
+            addEventListener() {},
+            append(...children) { this.children.push(...children); },
+            replaceChildren(...children) { this.children = children; },
+            insertBefore(child) { this.children.push(child); },
+            querySelector(selector) {
+                const existing = /^\[data-thread-reply="(\d+)"\]$/.exec(selector)?.[1];
+                if (existing) return this.children.find(child => child.dataset.threadReply === existing);
+                if (!nodes.has(selector)) nodes.set(selector, element());
+                return nodes.get(selector);
+            },
+            scrollIntoView() { scrolledReply = this.dataset.threadReply; },
+            focus() {},
+            showModal() { this.open = true; },
+        };
+    }
+    const dialog = element();
+    dialog.querySelector('[data-thread-form]').elements = { content: element() };
+    const urls = [];
+    const context = createContext({
+        document: { getElementById: () => dialog, createElement: element, addEventListener() {} },
+        location: { search: '?thread=5&reply=12' },
+        AbortController, URLSearchParams, queueMicrotask,
+        setInterval: () => 1,
+        registerRouteLifecycleHook() {},
+        appPath: path => `/discussion${path}`,
+        uiText: key => key,
+        currentChat: { id: 8 },
+        formatCompactMessageTimestamp: text => text,
+        decodeStoredMentionsToPlainText: text => text,
+        fetch: async url => {
+            urls.push(url);
+            return { ok: true, json: async () => ({
+                chat_id: 8,
+                root: { id: 5, content: 'Roadmap' },
+                replies: [{ id: 12, content: 'First reply' }],
+            }) };
+        },
+    });
+    runInContext(threads, context);
+    context.bindThreadDialog();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(urls, ['/discussion/api/threads/5?reply=12']);
+    assert.equal(scrolledReply, '12');
+});
+
 test('user search shows the appropriate localized direct message or friend action', () => {
     const labels = {
         search_open_direct_message: 'Message direct',
@@ -153,4 +239,26 @@ test('user search shows the appropriate localized direct message or friend actio
     });
     assert.match(direct, /Message direct/);
     assert.match(direct, /href="\/discussion\/c\/0000-0000-0000-0008"/);
+});
+
+test('browser API feedback uses catalog labels for codes in both languages', async () => {
+    const app = readFileSync(new URL('../public_html/assets/js/app.js', import.meta.url), 'utf8');
+    const functions = app.slice(app.indexOf('function uiText('), app.indexOf('function parseUtcTimestamp('));
+    const cases = [
+        ['fr', 'La pièce jointe est indisponible.', 'Impossible de supprimer la pièce jointe.', 'Une erreur est survenue.'],
+        ['en', 'Attachment unavailable.', 'Unable to delete the attachment.', 'An error occurred.'],
+    ];
+    for (const [language, unavailable, fallback, unexpected] of cases) {
+        const window = { CAUSETTE_UI: { language, labels: {
+            attachment_unavailable: unavailable,
+            failed_to_delete_attachment: fallback,
+            unexpected_error: unexpected,
+        } } };
+        const context = createContext({ window });
+        runInContext(functions, context);
+        assert.equal(context.uiActionError('attachment_unavailable', 'failed_to_delete_attachment'), unavailable);
+        assert.equal(context.uiActionError('new_unmapped_error', 'failed_to_delete_attachment'), fallback);
+        assert.equal(context.uiActionError('A server diagnostic in the wrong language', 'failed_to_delete_attachment'), fallback);
+        assert.equal(context.uiText('missing_translation_key'), unexpected);
+    }
 });

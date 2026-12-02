@@ -37,10 +37,7 @@
             <label for="register-invite-code" class="block text-sm text-zinc-300 mb-2"><?= $tr('ui.invite_code') ?></label>
             <input id="register-invite-code" type="text" name="invite_code" placeholder="<?= $tr('ui.invite_code_1234_5678') ?>" class="w-full bg-zinc-800 border border-zinc-700 rounded-2xl px-5 py-4 mb-6" required>
         <?php endif; ?>
-        <?php if (!empty($captchaWidgetHtml)): ?>
-            <div class="mb-4"><?= $captchaWidgetHtml ?></div>
-            <script nonce="<?= \Causette\Security\ContentSecurityPolicy::nonce() ?>" src="<?= htmlspecialchars($captchaScriptUrl, ENT_QUOTES, 'UTF-8') ?>" async defer></script>
-        <?php endif; ?>
+        <?php require __DIR__ . '/../partials/captcha.php'; ?>
         <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 py-4 rounded-2xl font-semibold"><?= $tr('ui.register') ?></button>
     </form>
 </div>

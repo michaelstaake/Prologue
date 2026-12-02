@@ -11,6 +11,7 @@ class Attachment extends Model {
         'webp' => ['image/webp'],
         'mp4'  => ['video/mp4', 'video/quicktime'],
         'webm' => ['video/webm'],
+        'mkv'  => ['video/matroska', 'video/x-matroska'],
         'pdf'  => ['application/pdf'],
         'odt'  => ['application/vnd.oasis.opendocument.text', 'application/zip'],
         'doc'  => ['application/msword', 'application/octet-stream'],
@@ -24,12 +25,20 @@ class Attachment extends Model {
     // Display category per extension
     private const EXT_CATEGORY = [
         'png' => 'image', 'jpg' => 'image', 'webp' => 'image',
-        'mp4' => 'video', 'webm' => 'video',
+        'mp4' => 'video', 'webm' => 'video', 'mkv' => 'video',
     ];
 
     private const DEFAULT_EXPIRY_HOURS = '24,720';
 
     private const DELETE_REASONS = ['manual', 'expired', 'message_deleted'];
+
+    public static function contentType(string $extension): string {
+        return self::EXT_ALLOWED_MIMES[$extension][0] ?? 'application/octet-stream';
+    }
+
+    public static function supportsDocumentPreview(string $mime): bool {
+        return in_array($mime, ['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'video/mp4', 'video/webm', 'video/matroska'], true);
+    }
 
     public static function extensionCategory(string $ext): string {
         return self::EXT_CATEGORY[$ext] ?? 'file';
@@ -157,24 +166,11 @@ class Attachment extends Model {
         return $rows;
     }
 
-    public static function createPendingFromUpload(
-        int $chatId, $user, array $file, int $expirySeconds = 0, ?callable $authorize = null
+    /** Validate a native multipart upload using the shared attachment policy. */
+    public static function inspectUpload(
+        array $file, int $maxFileSize, ?callable $logFailure = null, ?bool $verifyDocumentType = null
     ): array {
-        $expirySeconds = self::normalizeExpirySeconds($expirySeconds);
-        $expiresAt = self::expiryTimestampFromSeconds($expirySeconds);
-        $attachmentLogging = Setting::get('attachment_logging') === '1';
-        $logFailure = function(string $reason, string $step) use ($attachmentLogging, $chatId, $user, $file): void {
-            if (!$attachmentLogging) return;
-            ErrorHandler::logToDirectory('attachment.log', 'upload_failed', [
-                'step' => $step,
-                'reason' => $reason,
-                'chat_id' => $chatId,
-                'user_id' => (int)($user->id ?? 0),
-                'original_name' => $file['name'] ?? '',
-                'size' => $file['size'] ?? 0,
-            ]);
-        };
-
+        $logFailure ??= static function (): void {};
         $errorCode = (int)($file['error'] ?? UPLOAD_ERR_NO_FILE);
         if ($errorCode !== UPLOAD_ERR_OK) {
             if ($errorCode === UPLOAD_ERR_INI_SIZE || $errorCode === UPLOAD_ERR_FORM_SIZE) {
@@ -191,16 +187,16 @@ class Attachment extends Model {
         }
 
         $size = (int)($file['size'] ?? 0);
-        $maxFileSize = self::maxFileSizeBytes();
         if ($size <= 0 || $size > $maxFileSize) {
             $logFailure('attachment_too_large', 'size_check');
             return ['error' => 'attachment_too_large'];
         }
 
-        $originalName = self::normalizeOriginalName((string)($file['name'] ?? ''));
-        if ($originalName === null || substr_count($originalName, '.') !== 1) {
-            $logFailure('attachment_invalid_name', 'normalize_name');
-            return ['error' => 'attachment_invalid_name'];
+        $name = $file['name'] ?? '';
+        $originalName = is_string($name) ? self::normalizeOriginalName($name) : null;
+        if ($originalName === null) {
+            $logFailure('attachment_invalid_type', 'missing_or_invalid_extension');
+            return ['error' => 'attachment_invalid_type'];
         }
 
         // Determine extension from filename and normalize
@@ -222,21 +218,21 @@ class Attachment extends Model {
             return ['error' => 'attachment_upload_failed'];
         }
 
-        // Check detected MIME is allowlisted for this extension
         $allowedMimes = self::EXT_ALLOWED_MIMES[$nameExt] ?? [];
-        if (!in_array($mime, $allowedMimes, true)) {
+        if ($verifyDocumentType !== null) {
+            // Generic containers and binary data do not establish the claimed document format.
+            $allowedMimes = match ($nameExt) {
+                'doc', 'docx', 'odt', 'mp4' => [$allowedMimes[0]],
+                default => $allowedMimes,
+            };
+        }
+        $contentVerified = in_array($mime, $allowedMimes, true);
+        if (!$contentVerified && $verifyDocumentType !== false) {
             $logFailure('attachment_invalid_type', 'mime_not_allowed_for_ext:' . $mime . '_ext:' . $nameExt);
             return ['error' => 'attachment_invalid_type'];
         }
 
-        $userId = (int)$user->id;
-        $userNumber = preg_replace('/\D+/', '', (string)$user->user_number);
-        if (!preg_match('/^\d{16}$/', $userNumber)) {
-            $logFailure('attachment_upload_failed', 'invalid_user_number');
-            return ['error' => 'attachment_upload_failed'];
-        }
-
-        $isImage = self::extensionCategory($nameExt) === 'image';
+        $isImage = $contentVerified && self::extensionCategory($nameExt) === 'image';
         $width = null;
         $height = null;
         if ($isImage) {
@@ -251,6 +247,52 @@ class Attachment extends Model {
                 $logFailure('attachment_image_too_large', 'decode_budget');
                 return ['error' => 'attachment_image_too_large'];
             }
+        }
+
+        return compact('tmpPath', 'size', 'originalName', 'nameExt', 'mime', 'isImage', 'width', 'height', 'contentVerified');
+    }
+
+    /** @return resource|false */
+    public static function openValidatedUpload(string $tmpPath, string $mime, bool $isImage) {
+        $stream = $isImage ? fopen('php://memory', 'w+b') : @fopen($tmpPath, 'rb');
+        if (is_resource($stream) && $isImage && !self::writeSanitizedImage($tmpPath, $mime, $stream)) {
+            fclose($stream);
+            return false;
+        }
+        return $stream;
+    }
+
+    public static function createPendingFromUpload(
+        int $chatId, $user, array $file, int $expirySeconds = 0, ?callable $authorize = null
+    ): array {
+        $expirySeconds = self::normalizeExpirySeconds($expirySeconds);
+        $expiresAt = self::expiryTimestampFromSeconds($expirySeconds);
+        $attachmentLogging = Setting::get('attachment_logging') === '1';
+        $logFailure = function(string $reason, string $step) use ($attachmentLogging, $chatId, $user, $file): void {
+            if (!$attachmentLogging) return;
+            ErrorHandler::logToDirectory('attachment.log', 'upload_failed', [
+                'step' => $step,
+                'reason' => $reason,
+                'chat_id' => $chatId,
+                'user_id' => (int)($user->id ?? 0),
+                'original_name' => $file['name'] ?? '',
+                'size' => $file['size'] ?? 0,
+            ]);
+        };
+
+        $maxFileSize = self::maxFileSizeBytes();
+        $upload = self::inspectUpload($file, $maxFileSize, $logFailure);
+        if (isset($upload['error'])) {
+            return $upload;
+        }
+        ['tmpPath' => $tmpPath, 'size' => $size, 'originalName' => $originalName, 'nameExt' => $nameExt,
+            'mime' => $mime, 'isImage' => $isImage, 'width' => $width, 'height' => $height] = $upload;
+
+        $userId = (int)$user->id;
+        $userNumber = preg_replace('/\D+/', '', (string)$user->user_number);
+        if (!preg_match('/^\d{16}$/', $userNumber)) {
+            $logFailure('attachment_upload_failed', 'invalid_user_number');
+            return ['error' => 'attachment_upload_failed'];
         }
 
         $fileHash = hash_file('sha256', $tmpPath) ?: null;
@@ -289,8 +331,8 @@ class Attachment extends Model {
                 $published = false;
                 try {
                     if ($dedup === null) {
-                        $input = $isImage ? fopen('php://memory', 'w+b') : @fopen($tmpPath, 'rb');
-                        if (!$input || ($isImage && !self::writeSanitizedImage($tmpPath, $mime, $input))) {
+                        $input = self::openValidatedUpload($tmpPath, $mime, $isImage);
+                        if ($input === false) {
                             return ['error' => 'attachment_upload_failed'];
                         }
                         $storedSize = (int)(fstat($input)['size'] ?? 0);
@@ -967,25 +1009,22 @@ class Attachment extends Model {
     }
 
     private static function normalizeOriginalName(string $name): ?string {
-        $name = trim($name);
-        if ($name === '') {
+        $name = rtrim($name, ". \t\n\r\0\x0B");
+        $separator = strrpos($name, '.');
+        if ($separator === false) {
             return null;
         }
 
-        $base = basename($name);
-        if ($base !== $name) {
+        $extension = substr($name, $separator + 1);
+        if (preg_match('/\A[a-zA-Z0-9]{1,8}\z/', $extension) !== 1) {
             return null;
         }
 
-        if (!preg_match('/^[A-Za-z0-9 _.-]+$/', $base)) {
-            return null;
-        }
-
-        if (strpos($base, '..') !== false) {
-            return null;
-        }
-
-        return $base;
+        // Keep the extension available for type checks while normalizing the displayed stem.
+        $stem = mb_scrub(substr($name, 0, $separator), 'UTF-8');
+        $stem = trim(preg_replace('/[^\p{L}\p{M}\p{N} _-]+/u', '_', $stem) ?? '');
+        $stem = rtrim(mb_strcut($stem, 0, 255 - 1 - strlen($extension), 'UTF-8'));
+        return ($stem === '' ? 'file' : $stem) . '.' . $extension;
     }
 
     /** @param resource $output */

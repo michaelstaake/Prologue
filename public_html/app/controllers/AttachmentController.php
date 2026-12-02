@@ -10,6 +10,7 @@ class AttachmentController extends Controller {
         'webp' => 'image/webp',
         'mp4'  => 'video/mp4',
         'webm' => 'video/webm',
+        'mkv'  => 'video/matroska',
         'pdf'  => 'application/pdf',
         'odt'  => 'application/vnd.oasis.opendocument.text',
         'doc'  => 'application/msword',
@@ -20,10 +21,10 @@ class AttachmentController extends Controller {
         '7z'   => 'application/x-7z-compressed',
     ];
 
-    private const VIDEO_EXTENSIONS = ['mp4', 'webm'];
+    private const VIDEO_EXTENSIONS = ['mp4', 'webm', 'mkv'];
     private const INLINE_EXTENSIONS = ['jpg', 'png', 'webp', ...self::VIDEO_EXTENSIONS];
 
-    public function serve($params) {
+    public function serve($params, bool $documentsGroup = false) {
         header('Cache-Control: private, no-store');
         Auth::requireAuth();
         $viewer = Auth::user();
@@ -87,7 +88,13 @@ class AttachmentController extends Controller {
             'deleted_at' => $record->chat_deleted_at,
         ];
         $isMember = $record->viewer_member !== null;
+        if ($documentsGroup && (!$isMember || $chat->type !== 'group' || !empty($chat->deleted_at))) {
+            ErrorHandler::abort(404, 'Not found');
+        }
         $status = strtolower(trim((string)($record->status ?? '')));
+        if ($documentsGroup && $status !== 'submitted') {
+            ErrorHandler::abort(404, 'Not found');
+        }
         $mayDownload = match ($status) {
             'pending' => $isMember && empty($chat->deleted_at) && (int)$record->user_id === (int)$viewer->id,
             'submitted' => $record->linked_message_id !== null
@@ -113,9 +120,42 @@ class AttachmentController extends Controller {
         if ($file === false || ($stat = fstat($file)) === false) {
             ErrorHandler::abort(404, 'Not found');
         }
-        $size = $stat['size'];
+        $mime = self::EXT_CONTENT_TYPE[$ext];
+        $name = ((string)$record->original_name !== '') ? (string)$record->original_name : $filename;
+        $inline = $documentsGroup && self::documentPreviewRequested($mime);
+        if ($documentsGroup) {
+            self::sendDocumentHeaders($mime, $name, $inline);
+        } else {
+            header('Content-Type: ' . $mime);
+            header('X-Content-Type-Options: nosniff');
+            if (($_GET['download'] ?? '') === '1' || !in_array($ext, self::INLINE_EXTENSIONS, true)) {
+                header('Content-Disposition: ' . self::downloadDisposition($name));
+            }
+        }
+        self::stream($file, $stat['size'], (!$documentsGroup || $inline) && in_array($ext, self::VIDEO_EXTENSIONS, true));
+    }
+
+    public static function documentPreviewRequested(string $mime): bool
+    {
+        return ($_GET['preview'] ?? '') === '1'
+            && ($_GET['download'] ?? '') !== '1'
+            && Attachment::supportsDocumentPreview($mime);
+    }
+
+    public static function sendDocumentHeaders(string $mime, string $name, bool $inline): void
+    {
+        header('Content-Type: ' . $mime);
+        header('X-Content-Type-Options: nosniff');
+        header("Content-Security-Policy: sandbox; default-src 'none'; frame-ancestors 'none'");
+        header('Cross-Origin-Resource-Policy: same-origin');
+        header('Content-Disposition: ' . ($inline ? 'inline' : self::downloadDisposition($name)));
+    }
+
+    /** @param resource $file */
+    public static function stream($file, int $size, bool $allowRanges): never
+    {
         $range = null;
-        if (in_array($ext, self::VIDEO_EXTENSIONS, true)) {
+        if ($allowRanges) {
             header('Accept-Ranges: bytes');
             $header = $_SERVER['HTTP_RANGE'] ?? '';
             if ($header !== '') {
@@ -131,17 +171,8 @@ class AttachmentController extends Controller {
                 header("Content-Range: bytes $first-$last/$size");
             }
         }
-        header('Content-Type: ' . self::EXT_CONTENT_TYPE[$ext]);
-        header('X-Content-Type-Options: nosniff');
         $remaining = $range === null ? $size : $last - $first + 1;
         header('Content-Length: ' . $remaining);
-
-        if (!in_array($ext, self::INLINE_EXTENSIONS, true)) {
-            $downloadName = ((string)$record->original_name !== '')
-                ? preg_replace('/[^A-Za-z0-9 _.-]/', '_', (string)$record->original_name)
-                : preg_replace('/[^A-Za-z0-9 _.-]/', '_', $filename);
-            header('Content-Disposition: attachment; filename="' . $downloadName . '"');
-        }
 
         if (session_status() === PHP_SESSION_ACTIVE) {
             session_write_close();
@@ -159,6 +190,11 @@ class AttachmentController extends Controller {
         }
         fclose($file);
         exit;
+    }
+
+    public static function downloadDisposition(string $name): string {
+        $fallback = preg_replace('/[^A-Za-z0-9 _.-]/', '_', $name) ?: 'file';
+        return 'attachment; filename="' . $fallback . '"; filename*=UTF-8\'\'' . rawurlencode($name);
     }
 
     /** @return array{int, int}|null */

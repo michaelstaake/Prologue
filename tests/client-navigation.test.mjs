@@ -74,6 +74,7 @@ function navigationFixture({ withGroup = false } = {}) {
         }),
     });
     runInContext(app.slice(0, app.indexOf('window.sendFriendRequest =')), context);
+    context.formatCompactMessageTimestamp = String;
     context.replaceMainContentFromHtml = (html, _policy, target, options) => {
         options.beforeReplace?.();
         rendered.push(html);
@@ -112,6 +113,22 @@ test('conversation navigation requests the main fragment under the installed bas
     await settings;
     assert.equal(chatRequest.headers['X-Causette-View'], 'main');
     assert.equal(settingsRequest.headers['X-Causette-View'], undefined);
+});
+
+test('a short-lived navigation hook can unsubscribe after its request ends', async () => {
+    const { context, requests, reply } = navigationFixture();
+    let runs = 0;
+    const unregister = context.registerRouteLifecycleHook('before', () => { runs += 1; });
+    const first = context.navigateApp(firstChat);
+    reply(requests[0]);
+    await first;
+    assert.equal(runs, 1);
+
+    unregister();
+    const second = context.navigateApp(secondChat);
+    reply(requests[1]);
+    await second;
+    assert.equal(runs, 1);
 });
 
 test('the latest requested group wins even when the previous response arrives afterward', async () => {
@@ -222,23 +239,30 @@ async function revisitFirstGroup() {
     return { ...fixture, navigation, accessRequest, mainRequest };
 }
 
-test('a revisited group paints its cached messages before the fresh view only with a fresh grant', async () => {
+test('a revisited group paints only the text returned by the current preview request', async () => {
     const fixture = await revisitFirstGroup();
     assert.equal(fixture.content.length, 0);
-    fixture.accessRequest.resolve({ status: 204, headers: { get: () => '1' } });
+    fixture.accessRequest.resolve({
+        ok: true, status: 200, headers: { get: () => '1' },
+        json: async () => ({ title: 'Renamed group', rows: [{ text: 'Edited text' }] }),
+    });
     await setImmediate();
     const [preview] = fixture.content;
-    assert.equal(preview.children[1].children[0].children[0].textContent, 'A message in ' + firstChat);
+    assert.equal(preview?.children[0].textContent, 'Renamed group');
+    assert.deepEqual(preview.children[1].children.map(row => row.children[0].textContent), ['Edited text']);
     fixture.reply(fixture.mainRequest, async () => 'Fresh group');
     await fixture.navigation;
     assert.deepEqual(fixture.content, []);
     assert.equal(fixture.rendered.at(-1), 'Fresh group');
 });
 
-test('a denied grant or a grant for another account cannot paint cached messages', async () => {
-    for (const grant of [{ status: 404, viewer: null }, { status: 204, viewer: '2' }]) {
+test('a missing preview, a denied grant and a response for another account leave the timeline unchanged', async () => {
+    for (const grant of [{ status: 204, viewer: '1' }, { status: 404, viewer: null }, { status: 200, viewer: '2' }]) {
         const fixture = await revisitFirstGroup();
-        fixture.accessRequest.resolve({ status: grant.status, headers: { get: () => grant.viewer } });
+        fixture.accessRequest.resolve({
+            status: grant.status, headers: { get: () => grant.viewer },
+            json: async () => ({ title: 'Group', rows: [{ text: 'Preview' }] }),
+        });
         await setImmediate();
         assert.equal(fixture.content.length, 0);
         fixture.mainRequest.resolve({ ok: false, status: 404, redirected: false });

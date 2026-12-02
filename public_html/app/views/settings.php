@@ -35,6 +35,15 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
             $toastMessage = $locale->text('ui.attachments_expiry_invalid');
             $toastKind = 'error';
             $autoOpenModalId = 'cp-attachments-modal';
+        } elseif ($flashSuccess === 'documents_settings_saved') {
+            $toastMessage = $locale->text('documents.settings_saved');
+            $toastKind = 'success';
+            $autoOpenModalId = 'cp-documents-modal';
+        } elseif (in_array($flashError, ['documents_invalid_options', 'documents_busy', 'documents_delete_failed',
+            'documents_password_invalid', 'documents_password_rate_limited'], true)) {
+            $toastMessage = $locale->text('documents.' . substr($flashError, strlen('documents_')));
+            $toastKind = 'error';
+            $autoOpenModalId = 'cp-documents-modal';
         } elseif ($flashSuccess === 'email_saved') {
             $toastMessage = $locale->text('feedback.email_saved');
             $toastKind = 'success';
@@ -62,6 +71,9 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
             $toastKind = 'success';
         } elseif ($flashSuccess === 'preferences_saved') {
             $toastMessage = $locale->text('feedback.preferences_saved');
+            $toastKind = 'success';
+        } elseif ($flashSuccess === 'interface_style_saved') {
+            $toastMessage = $locale->text('ui.interface_style_saved');
             $toastKind = 'success';
         } elseif ($flashSuccess === 'invite_created') {
             $toastMessage = $locale->text('feedback.invite_created');
@@ -111,6 +123,10 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
         } elseif ($flashError === 'invite_disabled') {
             $toastMessage = $locale->text('feedback.invite_disabled');
             $toastKind = 'error';
+        } elseif ($flashError === 'invite_quota_invalid') {
+            $toastMessage = $locale->text('feedback.invite_quota_invalid');
+            $toastKind = 'error';
+            $autoOpenModalId = 'cp-accounts-modal';
         } elseif ($flashError === 'invite_delete_unavailable') {
             $toastMessage = $locale->text('feedback.invite_delete_unavailable');
             $toastKind = 'error';
@@ -299,6 +315,12 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
                     </button>
                 </li>
                 <li>
+                    <button type="button" data-modal-open="cp-interface-modal" aria-haspopup="dialog" aria-controls="cp-interface-modal" class="settings-link">
+                        <i class="fa-solid fa-palette settings-link-icon" aria-hidden="true"></i>
+                        <span><?= $tr('ui.interface_style') ?></span>
+                    </button>
+                </li>
+                <li>
                     <button type="button" data-modal-open="cp-accounts-modal" aria-haspopup="dialog" aria-controls="cp-accounts-modal" class="settings-link">
                         <i class="fa-solid fa-users-gear settings-link-icon" aria-hidden="true"></i>
                         <span><?= $tr('ui.accounts') ?></span>
@@ -308,6 +330,12 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
                     <button type="button" data-modal-open="cp-attachments-modal" aria-haspopup="dialog" aria-controls="cp-attachments-modal" class="settings-link">
                         <i class="fa-solid fa-paperclip settings-link-icon" aria-hidden="true"></i>
                         <span><?= $tr('ui.attachments') ?></span>
+                    </button>
+                </li>
+                <li>
+                    <button type="button" data-modal-open="cp-documents-modal" aria-haspopup="dialog" aria-controls="cp-documents-modal" class="settings-link">
+                        <i class="fa-solid fa-folder-open settings-link-icon" aria-hidden="true"></i>
+                        <span><?= $tr('documents.title') ?></span>
                     </button>
                 </li>
                 <li>
@@ -459,6 +487,28 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
 <!-- ==================== ADMIN MODALS ==================== -->
 <?php if (!empty($isAdmin)): ?>
 
+<div id="cp-interface-modal" class="<?= $modalOverlayClass ?>" role="dialog" aria-modal="true" aria-labelledby="cp-interface-title">
+    <div class="<?= $modalBackdropClass ?>" data-modal-close="cp-interface-modal"></div>
+    <div class="<?= $modalCenterClass ?>">
+        <div class="<?= $modalBoxClass ?>" data-modal-box>
+            <div class="mb-4 flex items-center justify-between">
+                <h3 id="cp-interface-title" class="text-xl font-semibold"><?= $tr('ui.interface_style') ?></h3>
+                <button type="button" data-modal-close="cp-interface-modal" aria-label="<?= $tr('ui.close') ?>" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
+            </div>
+            <form method="POST" action="<?= htmlspecialchars(base_path('/admin/interface'), ENT_QUOTES, 'UTF-8') ?>" class="space-y-4">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                <p id="interface-style-help" class="text-sm text-zinc-300"><?= $tr('ui.interface_style_help') ?></p>
+                <label for="interface-style" class="block font-medium"><?= $tr('ui.interface_style') ?></label>
+                <select id="interface-style" name="interface_style" required data-modal-autofocus aria-describedby="interface-style-help" class="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-3">
+                    <option value="classic"<?= empty($interfaceStyleModern) ? ' selected' : '' ?>><?= $tr('ui.interface_style_classic') ?></option>
+                    <option value="modern"<?= !empty($interfaceStyleModern) ? ' selected' : '' ?>><?= $tr('ui.interface_style_modern') ?></option>
+                </select>
+                <button type="submit" class="px-5 py-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-medium"><?= $tr('ui.save') ?></button>
+            </form>
+        </div>
+    </div>
+</div>
+
 <div id="cp-display-defaults-modal" class="<?= $modalOverlayClass ?>" role="dialog" aria-modal="true" aria-labelledby="cp-display-defaults-title">
     <div class="<?= $modalBackdropClass ?>" data-modal-close="cp-display-defaults-modal"></div>
     <div class="<?= $modalCenterClass ?>">
@@ -479,7 +529,7 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
         <div class="<?= $modalBoxClass ?>" data-modal-box>
             <div class="mb-4 flex items-center justify-between">
                 <h3 class="text-xl font-semibold"><?= $tr('ui.mail') ?></h3>
-                <button type="button" data-modal-close="cp-mail-modal" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
+                <button type="button" data-modal-close="cp-mail-modal" aria-label="<?= $tr('ui.close') ?>" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
             </div>
             <p class="text-sm text-zinc-400 mb-5"><?= $tr('ui.mail_settings_apply_to_account') ?></p>
             <form method="POST" action="<?= htmlspecialchars(base_path('/admin/mail'), ENT_QUOTES, 'UTF-8') ?>" class="space-y-4">
@@ -545,10 +595,11 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
         <div class="<?= $modalBoxClass ?>" data-modal-box>
             <div class="mb-4 flex items-center justify-between">
                 <h3 class="text-xl font-semibold"><?= $tr('ui.accounts') ?></h3>
-                <button type="button" data-modal-close="cp-accounts-modal" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
+                <button type="button" data-modal-close="cp-accounts-modal" aria-label="<?= $tr('ui.close') ?>" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
             </div>
             <p class="text-sm text-zinc-400 mb-5"><?= $tr('ui.control_how_new_accounts_are_created') ?></p>
-            <form method="POST" action="<?= htmlspecialchars(base_path('/admin/accounts'), ENT_QUOTES, 'UTF-8') ?>" class="space-y-4">
+            <form method="POST" action="<?= htmlspecialchars(base_path('/admin/accounts'), ENT_QUOTES, 'UTF-8') ?>" class="space-y-4"
+                  data-autosave data-save-validation="<?= $tr('feedback.invite_quota_invalid') ?>">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                 <label class="flex items-center justify-between gap-4 rounded-xl border border-zinc-700 bg-zinc-800/30 px-4 py-3 cursor-pointer">
                     <div>
@@ -566,7 +617,7 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
                 </label>
                 <div>
                     <label for="invite_codes_per_user" class="block text-sm text-zinc-400 mb-1"><?= $tr('ui.invite_codes_per_user') ?></label>
-                    <input type="number" id="invite_codes_per_user" name="invite_codes_per_user" value="<?= (int)($invite_codes_per_user ?? 3) ?>" min="0" max="100" class="w-32 bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-2.5 text-zinc-100">
+                    <input type="number" id="invite_codes_per_user" name="invite_codes_per_user" value="<?= (int)($invite_codes_per_user ?? 3) ?>" min="0" max="100" required class="w-32 bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-2.5 text-zinc-100">
                     <p class="text-xs text-zinc-500 mt-1"><?= $tr('ui.maximum_invite_codes_each_user_can') ?></p>
                 </div>
                 <label class="flex items-center justify-between gap-4 rounded-xl border border-zinc-700 bg-zinc-800/30 px-4 py-3 cursor-pointer">
@@ -614,7 +665,7 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
         <div class="<?= $modalBoxClass ?>" data-modal-box>
             <div class="mb-4 flex items-center justify-between">
                 <h3 class="text-xl font-semibold"><?= $tr('ui.attachments') ?></h3>
-                <button type="button" data-modal-close="cp-attachments-modal" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
+                <button type="button" data-modal-close="cp-attachments-modal" aria-label="<?= $tr('ui.close') ?>" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
             </div>
             <p class="text-sm text-zinc-400 mb-5"><?= $tr('ui.control_which_file_types_users_can') ?></p>
             <?php
@@ -624,7 +675,8 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
                     return isset($enabledTypes[$ext]) ? 'checked' : '';
                 };
             ?>
-            <form method="POST" action="<?= htmlspecialchars(base_path('/admin/attachments'), ENT_QUOTES, 'UTF-8') ?>" class="space-y-5" id="cp-attachments-type-form">
+            <form method="POST" action="<?= htmlspecialchars(base_path('/admin/attachments'), ENT_QUOTES, 'UTF-8') ?>" class="space-y-5" id="cp-attachments-type-form"
+                  data-autosave data-save-validation="<?= $tr('ui.attachments_expiry_invalid') ?>">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                 <div class="flex items-center justify-end">
                     <button type="button" id="cp-attachments-select-all-btn" class="text-xs text-zinc-400 hover:text-zinc-200 underline underline-offset-2"><?= $tr('ui.select_all') ?></button>
@@ -643,7 +695,7 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
                 <div>
                     <p class="text-xs uppercase tracking-wide text-zinc-500 mb-2"><?= $tr('ui.video') ?></p>
                     <div class="flex flex-wrap gap-3">
-                        <?php foreach ([['mp4', 'MP4'], ['webm', 'WebM']] as [$ext, $label]): ?>
+                        <?php foreach ([['mp4', 'MP4'], ['webm', 'WebM'], ['mkv', 'MKV']] as [$ext, $label]): ?>
                         <label class="flex items-center gap-2.5 rounded-xl border border-zinc-700 bg-zinc-800/30 px-4 py-3 cursor-pointer">
                             <input type="checkbox" name="type_<?= $ext ?>" value="1" <?= $typeCheck($ext) ?> class="w-4 h-4 accent-emerald-500">
                             <span class="text-zinc-100 text-sm"><?= $label ?></span>
@@ -683,6 +735,59 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
     </div>
 </div>
 
+<div id="cp-documents-modal" class="<?= $modalOverlayClass ?>" role="dialog" aria-modal="true" aria-labelledby="cp-documents-title">
+    <div class="<?= $modalBackdropClass ?>" data-modal-close="cp-documents-modal"></div>
+    <div class="<?= $modalCenterClass ?>">
+        <div class="<?= $modalBoxClass ?>" data-modal-box>
+            <div class="mb-4 flex items-center justify-between">
+                <h3 id="cp-documents-title" class="text-xl font-semibold"><?= $tr('documents.title') ?></h3>
+                <button type="button" data-modal-close="cp-documents-modal" aria-label="<?= $tr('ui.close') ?>" data-modal-autofocus class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
+            </div>
+            <?php
+            require_once __DIR__ . '/../core/Documents.php';
+            $documentsEnabled = Setting::get('documents_enabled') === '1';
+            $verifyDocumentContent = \Causette\Storage\Documents::verifyContent();
+            ?>
+            <p class="mb-4 text-zinc-300"><?= $tr('documents.settings_intro') ?></p>
+            <p class="mb-4 text-zinc-300"><?= $tr('documents.settings_limits') ?></p>
+            <p class="mb-4 font-medium"><?= $tr($documentsEnabled ? 'documents.enabled' : 'documents.disabled') ?></p>
+            <form method="post" action="<?= htmlspecialchars(base_path('/admin/documents'), ENT_QUOTES, 'UTF-8') ?>">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                <input type="hidden" name="documents_enabled" value="<?= $documentsEnabled ? '0' : '1' ?>">
+                <button type="submit" class="documents-button<?= $documentsEnabled ? '' : ' documents-primary' ?>">
+                    <?= $tr($documentsEnabled ? 'documents.disable_keep' : 'documents.activate') ?>
+                </button>
+            </form>
+            <form class="mt-4 space-y-3" method="post" action="<?= htmlspecialchars(base_path('/admin/documents/verification'), ENT_QUOTES, 'UTF-8') ?>">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                <label for="cp-documents-verify-content" class="block font-medium"><?= $tr('documents.verify_content') ?></label>
+                <p id="cp-documents-verify-help" class="text-sm text-zinc-300"><?= $tr('documents.verify_content_help') ?></p>
+                <select id="cp-documents-verify-content" name="verify_content" aria-describedby="cp-documents-verify-help"
+                        class="rounded-xl border border-zinc-700 bg-zinc-800 px-3 py-2">
+                    <option value="1"<?= $verifyDocumentContent ? ' selected' : '' ?>><?= $tr('documents.verify_content_on') ?></option>
+                    <option value="0"<?= $verifyDocumentContent ? '' : ' selected' ?>><?= $tr('documents.verify_content_off') ?></option>
+                </select>
+                <button class="documents-button" type="submit"><?= $tr('ui.save_changes') ?></button>
+            </form>
+            <?php if ($documentsEnabled): ?>
+                <details class="documents-purge mt-4"<?= in_array($flashError, ['documents_password_invalid', 'documents_password_rate_limited'], true) ? ' open' : '' ?>>
+                    <summary class="documents-button documents-danger"><?= $tr('documents.disable_purge_prompt') ?></summary>
+                    <form class="mt-4 space-y-3" method="post" action="<?= htmlspecialchars(base_path('/admin/documents'), ENT_QUOTES, 'UTF-8') ?>">
+                        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                        <input type="hidden" name="documents_enabled" value="0">
+                        <input type="hidden" name="purge_documents" value="1">
+                        <p id="cp-documents-purge-scope" class="text-zinc-300"><?= $tr('documents.purge_scope') ?></p>
+                        <label class="block" for="cp-documents-password"><?= $tr('documents.current_password') ?></label>
+                        <input id="cp-documents-password" class="documents-password" type="password" name="current_password"
+                               autocomplete="current-password" aria-describedby="cp-documents-purge-scope" required>
+                        <div><button type="submit" class="documents-button documents-danger"><?= $tr('documents.disable_purge') ?></button></div>
+                    </form>
+                </details>
+            <?php endif; ?>
+        </div>
+    </div>
+</div>
+
 <!-- Security Modal -->
 <div id="cp-security-modal" class="<?= $modalOverlayClass ?>" role="dialog" aria-modal="true">
     <div class="<?= $modalBackdropClass ?>" data-modal-close="cp-security-modal"></div>
@@ -690,7 +795,7 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
         <div class="<?= $modalBoxClass ?>" data-modal-box>
             <div class="mb-4 flex items-center justify-between">
                 <h3 class="text-xl font-semibold"><?= $tr('ui.security') ?></h3>
-                <button type="button" data-modal-close="cp-security-modal" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
+                <button type="button" data-modal-close="cp-security-modal" aria-label="<?= $tr('ui.close') ?>" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
             </div>
             <p class="text-sm text-zinc-400 mb-5"><?= $tr('ui.rate_limit_status_for_failed_authentication') ?></p>
             <div class="space-y-3">
@@ -742,7 +847,7 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
                         </div>
                         <div class="mb-4">
                             <label for="cp_captcha_secret_key" class="block text-sm text-zinc-400 mb-1"><?= $tr('ui.secret_key') ?></label>
-                            <input type="password" id="cp_captcha_secret_key" name="captcha_secret_key" placeholder="<?= ($captcha_provider ?? '') !== '' ? 'Unchanged' : '' ?>" class="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-2.5 text-zinc-100" autocomplete="off">
+                            <input type="password" id="cp_captcha_secret_key" name="captcha_secret_key" placeholder="<?= ($captcha_provider ?? '') !== '' ? $tr('ui.captcha_secret_unchanged') : '' ?>" class="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-2.5 text-zinc-100" autocomplete="off">
                         </div>
                     </div>
                     <div class="pt-2">
@@ -771,9 +876,9 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
         <div class="<?= $modalBoxClass ?>" data-modal-box>
             <div class="mb-4 flex items-center justify-between">
                 <h3 class="text-xl font-semibold"><?= $tr('ui.errors_logging') ?></h3>
-                <button type="button" data-modal-close="cp-errors-modal" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
+                <button type="button" data-modal-close="cp-errors-modal" aria-label="<?= $tr('ui.close') ?>" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
             </div>
-            <form method="POST" action="<?= htmlspecialchars(base_path('/admin/more'), ENT_QUOTES, 'UTF-8') ?>" class="space-y-4">
+            <form method="POST" action="<?= htmlspecialchars(base_path('/admin/more'), ENT_QUOTES, 'UTF-8') ?>" class="space-y-4" data-autosave>
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                 <label class="flex items-center justify-between gap-4 rounded-xl border border-zinc-700 bg-zinc-800/30 px-4 py-3 cursor-pointer">
                     <div>
@@ -804,7 +909,7 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
         <div class="<?= $modalBoxClass ?>" data-modal-box>
             <div class="mb-4 flex items-center justify-between">
                 <h3 class="text-xl font-semibold"><?= $tr('ui.updates') ?></h3>
-                <button type="button" data-modal-close="cp-updates-modal" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
+                <button type="button" data-modal-close="cp-updates-modal" aria-label="<?= $tr('ui.close') ?>" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
             </div>
             <p class="text-sm text-zinc-300"><?= $tr('ui.automatic_update_checks_are_unavailable_until') ?></p>
         </div>
@@ -818,10 +923,10 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
         <div class="<?= $modalBoxClass ?>" data-modal-box>
             <div class="mb-4 flex items-center justify-between">
                 <h3 class="text-xl font-semibold"><?= $tr('ui.announcement') ?></h3>
-                <button type="button" data-modal-close="cp-announcement-modal" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
+                <button type="button" data-modal-close="cp-announcement-modal" aria-label="<?= $tr('ui.close') ?>" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
             </div>
             <p class="text-sm text-zinc-400 mb-5"><?= $tr('ui.show_a_plain_text_alert_on') ?></p>
-            <form method="POST" action="<?= htmlspecialchars(base_path('/admin/announcement'), ENT_QUOTES, 'UTF-8') ?>" class="space-y-4">
+            <form method="POST" action="<?= htmlspecialchars(base_path('/admin/announcement'), ENT_QUOTES, 'UTF-8') ?>" class="space-y-4" data-autosave>
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                 <?php $currentAnnouncementStyle = (string)($announcement_style ?? 'orange'); ?>
                 <div>
@@ -854,13 +959,13 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
         <div class="<?= $modalBoxClass ?>" data-modal-box>
             <div class="mb-4 flex items-center justify-between">
                 <h3 class="text-xl font-semibold"><?= $tr('ui.push_notifications') ?></h3>
-                <button type="button" data-modal-close="cp-push-modal" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
+                <button type="button" data-modal-close="cp-push-modal" aria-label="<?= $tr('ui.close') ?>" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
             </div>
             <p class="text-sm text-zinc-400 mb-5"><?= $tr('ui.vapid_keys_are_used_to_send') ?></p>
             <?php if (!empty($push_vapid_configured)): ?>
                 <p class="text-sm text-emerald-400 mb-5"><i class="fa-solid fa-circle-check mr-1"></i> <?= $tr('ui.push_notifications_are_configured_and_active') ?></p>
             <?php endif; ?>
-            <form method="POST" action="<?= htmlspecialchars(base_path('/admin/push'), ENT_QUOTES, 'UTF-8') ?>" class="space-y-4">
+            <form method="POST" action="<?= htmlspecialchars(base_path('/admin/push'), ENT_QUOTES, 'UTF-8') ?>" class="space-y-4" data-autosave>
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                 <input type="hidden" name="push_provider_policy_present" value="1">
                 <fieldset class="space-y-2">
@@ -872,6 +977,10 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
                         </label>
                     <?php endforeach; ?>
                 </fieldset>
+                <button type="submit" class="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl font-medium transition"><?= $tr('ui.save') ?></button>
+            </form>
+            <form method="POST" action="<?= htmlspecialchars(base_path('/admin/push'), ENT_QUOTES, 'UTF-8') ?>" class="mt-4 space-y-4">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                 <div>
                     <label for="push_vapid_public_key" class="block text-sm text-zinc-400 mb-1"><?= $tr('ui.vapid_public_key') ?></label>
                     <input type="text" id="push_vapid_public_key" name="push_vapid_public_key" value="<?= htmlspecialchars((string)($push_vapid_public_key ?? ''), ENT_QUOTES, 'UTF-8') ?>" placeholder="<?= $tr('ui.base64url_encoded_public_key') ?>" autocomplete="off" class="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-2.5 text-zinc-100">
@@ -900,13 +1009,15 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
         <div class="<?= $modalBoxClass ?>" data-modal-box>
             <div class="mb-4 flex items-center justify-between">
                 <h3 class="text-xl font-semibold"><?= $tr('ui.invites') ?></h3>
-                <button type="button" data-modal-close="cp-invites-modal" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
+                <button type="button" data-modal-close="cp-invites-modal" aria-label="<?= $tr('ui.close') ?>" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
             </div>
             <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-                <p class="text-sm text-zinc-400"><?= $tr('ui.invite_generated_count', ['count' => (int)$inviteCount, 'limit' => (int)$inviteLimit]) ?></p>
+                <p class="text-sm text-zinc-400"><?= $inviteLimit === 0
+                    ? $tr('ui.invite_generated_count_unlimited', ['count' => (int)$inviteCount])
+                    : $tr('ui.invite_generated_count', ['count' => (int)$inviteCount, 'limit' => (int)$inviteLimit]) ?></p>
                 <form method="POST" action="<?= htmlspecialchars(base_path('/settings/invites/generate'), ENT_QUOTES, 'UTF-8') ?>">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
-                    <button type="submit" class="bg-emerald-600 hover:bg-emerald-500 px-4 py-2 rounded-lg disabled:bg-zinc-700 disabled:text-zinc-400 disabled:cursor-not-allowed" <?= $inviteCount >= $inviteLimit ? 'disabled' : '' ?>>
+                    <button type="submit" class="bg-emerald-600 hover:bg-emerald-500 px-4 py-2 rounded-lg disabled:bg-zinc-700 disabled:text-zinc-400 disabled:cursor-not-allowed" <?= $inviteLimit > 0 && $inviteCount >= $inviteLimit ? 'disabled' : '' ?>>
                         <?= $tr('ui.generate_invite_code') ?>
                     </button>
                 </form>
@@ -932,9 +1043,9 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
                                 <?php endif; ?>
                             </div>
                             <div class="text-right">
-                                <span class="block <?= $inviteUsed ? 'text-zinc-400' : 'text-emerald-400' ?>"><?= $inviteUsed ? 'Used' : 'Available' ?></span>
+                                <span class="block <?= $inviteUsed ? 'text-zinc-400' : 'text-emerald-400' ?>"><?= $tr($inviteUsed ? 'ui.invite_used' : 'ui.invite_available') ?></span>
                                 <?php if (!empty($invite->used_by_username)): ?>
-                                    <span class="block text-xs text-zinc-500">by <?= htmlspecialchars($invite->used_by_username, ENT_QUOTES, 'UTF-8') ?></span>
+                                    <span class="block text-xs text-zinc-500"><?= $tr('ui.invite_used_by', ['name' => $invite->used_by_username]) ?></span>
                                 <?php endif; ?>
                             </div>
                         </div>
@@ -953,7 +1064,7 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
         <div class="<?= $modalBoxClass ?>" data-modal-box>
             <div class="mb-4 flex items-center justify-between">
                 <h3 class="text-xl font-semibold"><?= $tr('ui.change_username') ?></h3>
-                <button type="button" data-modal-close="cp-username-modal" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
+                <button type="button" data-modal-close="cp-username-modal" aria-label="<?= $tr('ui.close') ?>" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
             </div>
             <div class="mb-4">
                 <p class="text-sm text-zinc-400 mb-1"><?= $tr('ui.current_username') ?></p>
@@ -982,7 +1093,7 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
         <div class="<?= $modalBoxClass ?>" data-modal-box>
             <div class="mb-4 flex items-center justify-between">
                 <h3 class="text-xl font-semibold"><?= $tr('ui.change_email') ?></h3>
-                <button type="button" data-modal-close="cp-email-modal" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
+                <button type="button" data-modal-close="cp-email-modal" aria-label="<?= $tr('ui.close') ?>" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
             </div>
             <?php
                 $pendingEmailValue = !empty($pendingEmailChange) ? (string)$pendingEmailChange->new_email : (string)$user->email;
@@ -1032,7 +1143,7 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
         <div class="<?= $modalBoxClass ?>" data-modal-box>
             <div class="mb-4 flex items-center justify-between">
                 <h3 class="text-xl font-semibold"><?= $tr('ui.change_password') ?></h3>
-                <button type="button" data-modal-close="cp-password-modal" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
+                <button type="button" data-modal-close="cp-password-modal" aria-label="<?= $tr('ui.close') ?>" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
             </div>
             <form method="POST" action="<?= htmlspecialchars(base_path('/settings/account/password'), ENT_QUOTES, 'UTF-8') ?>" class="space-y-3">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
@@ -1059,7 +1170,7 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
         <div class="<?= $modalBoxClass ?>" data-modal-box>
             <div class="mb-4 flex items-center justify-between">
                 <h3 class="text-xl font-semibold"><?= $tr('ui.avatar') ?></h3>
-                <button type="button" data-modal-close="cp-avatar-modal" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
+                <button type="button" data-modal-close="cp-avatar-modal" aria-label="<?= $tr('ui.close') ?>" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
             </div>
             <p class="text-sm text-zinc-400 mb-4"><?= $tr('ui.jpg_or_png_images_are_resized') ?></p>
             <div class="flex items-center gap-5">
@@ -1096,7 +1207,7 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
         <div class="w-full max-w-sm rounded-2xl border border-zinc-700 bg-zinc-900 p-6" data-modal-box>
             <div class="mb-4 flex items-center justify-between">
                 <h3 class="text-xl font-semibold"><?= $tr('ui.delete_avatar_2') ?></h3>
-                <button type="button" data-modal-close="cp-delete-avatar-modal" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
+                <button type="button" data-modal-close="cp-delete-avatar-modal" aria-label="<?= $tr('ui.close') ?>" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
             </div>
             <p class="text-sm text-zinc-300 mb-6"><?= $tr('ui.your_avatar_will_be_removed_and') ?></p>
             <div class="flex gap-3">
@@ -1114,9 +1225,9 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
         <div class="<?= $modalBoxClass ?>" data-modal-box>
             <div class="mb-4 flex items-center justify-between">
                 <h3 class="text-xl font-semibold"><?= $tr('ui.time_zone') ?></h3>
-                <button type="button" data-modal-close="cp-timezone-modal" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
+                <button type="button" data-modal-close="cp-timezone-modal" aria-label="<?= $tr('ui.close') ?>" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
             </div>
-            <form method="POST" action="<?= htmlspecialchars(base_path('/settings/timezone'), ENT_QUOTES, 'UTF-8') ?>">
+            <form method="POST" action="<?= htmlspecialchars(base_path('/settings/timezone'), ENT_QUOTES, 'UTF-8') ?>" data-autosave="timezone">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                 <p id="timezone-help-text" class="text-sm text-zinc-300 mb-3"><?= $tr('ui.all_times_are_stored_in_utc') ?></p>
                 <input type="hidden" name="timezone" id="timezone-hidden-input" value="<?= htmlspecialchars((string)($userTimezone ?? 'UTC+0'), ENT_QUOTES, 'UTF-8') ?>">
@@ -1162,7 +1273,7 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
                 </div>
                 <div class="mt-4 flex gap-2">
                     <button type="submit" class="bg-emerald-600 hover:bg-emerald-500 px-6 py-2 rounded-xl"><?= $tr('ui.save_time_zone') ?></button>
-                    <button type="button" data-modal-close="cp-timezone-modal" class="bg-zinc-700 hover:bg-zinc-600 px-6 py-2 rounded-xl"><?= $tr('ui.cancel') ?></button>
+                    <button type="button" data-modal-close="cp-timezone-modal" class="bg-zinc-700 hover:bg-zinc-600 px-6 py-2 rounded-xl"><?= $tr('ui.close') ?></button>
                 </div>
             </form>
         </div>
@@ -1219,7 +1330,7 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
         <div class="<?= $modalBoxClass ?>" data-modal-box>
             <div class="mb-4 flex items-center justify-between">
                 <h3 class="text-xl font-semibold"><?= $tr('ui.two_factor_authentication_2') ?></h3>
-                <button type="button" data-modal-close="cp-2fa-modal" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
+                <button type="button" data-modal-close="cp-2fa-modal" aria-label="<?= $tr('ui.close') ?>" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
             </div>
 
             <?php if (!empty($totpRecoveryCodes)): ?>
@@ -1322,7 +1433,7 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
         <div class="<?= $modalBoxClass ?>" data-modal-box>
             <div class="mb-4 flex items-center justify-between">
                 <h3 class="text-xl font-semibold"><?= $tr('ui.notifications') ?></h3>
-                <button type="button" data-modal-close="cp-notifications-modal" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
+                <button type="button" data-modal-close="cp-notifications-modal" aria-label="<?= $tr('ui.close') ?>" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
             </div>
             <p class="text-sm text-zinc-400 mb-5"><?= $tr('ui.changes_save_automatically') ?></p>
             <div class="space-y-4" id="notification-settings-toggles">
@@ -1378,12 +1489,12 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
         <div class="<?= $modalBoxClass ?>" data-modal-box>
             <div class="mb-4 flex items-center justify-between">
                 <h3 class="text-xl font-semibold"><?= $tr('ui.preferences') ?></h3>
-                <button type="button" data-modal-close="cp-preferences-modal" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
+                <button type="button" data-modal-close="cp-preferences-modal" aria-label="<?= $tr('ui.close') ?>" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
             </div>
             <div class="mb-4 pb-4 border-b border-zinc-700">
                 <?php $displayForSite = false; require __DIR__ . '/partials/display-preference-form.php'; ?>
             </div>
-            <form method="POST" action="<?= htmlspecialchars(base_path('/settings/preferences'), ENT_QUOTES, 'UTF-8') ?>" class="space-y-4">
+            <form method="POST" action="<?= htmlspecialchars(base_path('/settings/preferences'), ENT_QUOTES, 'UTF-8') ?>" class="space-y-4" data-autosave="preferences">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                 <label class="flex items-center justify-between gap-4 rounded-xl border border-zinc-700 bg-zinc-800/30 px-4 py-3 cursor-pointer">
                     <div>
@@ -1417,7 +1528,7 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
                 </div>
                 <div class="mt-4 flex gap-2">
                     <button type="submit" class="bg-emerald-600 hover:bg-emerald-500 px-6 py-2 rounded-xl"><?= $tr('ui.save_preferences') ?></button>
-                    <button type="button" data-modal-close="cp-preferences-modal" class="bg-zinc-700 hover:bg-zinc-600 px-6 py-2 rounded-xl"><?= $tr('ui.cancel') ?></button>
+                    <button type="button" data-modal-close="cp-preferences-modal" class="bg-zinc-700 hover:bg-zinc-600 px-6 py-2 rounded-xl"><?= $tr('ui.close') ?></button>
                 </div>
             </form>
         </div>
@@ -1436,7 +1547,7 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
                 <button type="button" data-modal-close="cp-call-video-modal" aria-label="<?= $tr('ui.close') ?>" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
             </div>
             <?php foreach (['camera' => 'ui.webcam_quality', 'screen' => 'ui.screen_share_quality'] as $media => $label): ?>
-                <form method="post" action="<?= htmlspecialchars(base_path('/settings/call-video'), ENT_QUOTES, 'UTF-8') ?>" class="mt-4 space-y-2">
+                <form method="post" action="<?= htmlspecialchars(base_path('/settings/call-video'), ENT_QUOTES, 'UTF-8') ?>" class="mt-4 space-y-2" data-autosave="video">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
                     <input type="hidden" name="media" value="<?= $media ?>">
                     <label for="cp-call-video-<?= $media ?>" class="block text-sm font-medium"><?= $tr($label) ?></label>
@@ -1460,7 +1571,7 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
         <div class="<?= $modalBoxClass ?>" data-modal-box>
             <div class="mb-4 flex items-center justify-between">
                 <h3 class="text-xl font-semibold"><?= $tr('ui.test_browser_features') ?></h3>
-                <button type="button" data-modal-close="cp-browser-modal" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
+                <button type="button" data-modal-close="cp-browser-modal" aria-label="<?= $tr('ui.close') ?>" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
             </div>
             <p class="text-sm text-zinc-400 mb-5"><?= $tr('ui.this_applies_to_your_current_browser') ?></p>
             <div class="space-y-3" id="browser-permissions-list">
@@ -1497,16 +1608,16 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
         <div class="<?= $modalBoxClass ?>" data-modal-box>
             <div class="mb-4 flex items-center justify-between">
                 <h3 class="text-xl font-semibold"><?= $tr('ui.about') ?></h3>
-                <button type="button" data-modal-close="cp-about-modal" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
+                <button type="button" data-modal-close="cp-about-modal" aria-label="<?= $tr('ui.close') ?>" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
             </div>
             <div class="space-y-3 text-zinc-200">
                 <div class="border border-zinc-700 bg-zinc-800/40 rounded-xl px-4 py-3">
                     <span class="text-zinc-400"><?= $tr('ui.current_app_version') ?></span>
-                    <div class="font-semibold mt-1"><?= htmlspecialchars((string)($app_version ?? 'unknown'), ENT_QUOTES, 'UTF-8') ?></div>
+                    <div class="font-semibold mt-1"><?= htmlspecialchars(($app_version ?? '') ?: $locale->text('error.version_unknown'), ENT_QUOTES, 'UTF-8') ?></div>
                 </div>
                 <div class="border border-zinc-700 bg-zinc-800/40 rounded-xl px-4 py-3">
                     <span class="text-zinc-400"><?= $tr('ui.current_database_version') ?></span>
-                    <div class="font-semibold mt-1"><?= htmlspecialchars((string)($database_version ?? 'unknown'), ENT_QUOTES, 'UTF-8') ?></div>
+                    <div class="font-semibold mt-1"><?= htmlspecialchars(($database_version ?? '') ?: $locale->text('error.version_unknown'), ENT_QUOTES, 'UTF-8') ?></div>
                 </div>
                 <div class="border border-zinc-700 bg-zinc-800/40 rounded-xl px-4 py-3">
                     <span class="text-zinc-400"><?= $tr('ui.open_source_license') ?></span>
@@ -1649,21 +1760,22 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
         document.body.classList.remove('overflow-hidden');
     });
 
-    var sessionsModal = document.getElementById('cp-sessions-modal');
-    sessionsModal.addEventListener('keydown', function (event) {
-        if (event.key === 'Escape') {
-            event.preventDefault();
-            event.stopPropagation();
-            closeModal(sessionsModal.id);
-        }
-        if (event.key !== 'Tab') return;
-        var controls = sessionsModal.querySelectorAll('button:not([disabled])');
-        var firstControl = controls[0];
-        var lastControl = controls[controls.length - 1];
-        if (event.target === (event.shiftKey ? firstControl : lastControl)) {
-            event.preventDefault();
-            (event.shiftKey ? lastControl : firstControl).focus();
-        }
+    document.querySelectorAll('#cp-sessions-modal, #cp-interface-modal').forEach(function (modal) {
+        modal.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') {
+                event.preventDefault();
+                event.stopPropagation();
+                closeModal(modal.id);
+            }
+            if (event.key !== 'Tab') return;
+            var controls = modal.querySelectorAll('button:not([disabled]), select:not([disabled])');
+            var firstControl = controls[0];
+            var lastControl = controls[controls.length - 1];
+            if (event.target === (event.shiftKey ? firstControl : lastControl)) {
+                event.preventDefault();
+                (event.shiftKey ? lastControl : firstControl).focus();
+            }
+        });
     });
 
     // ---- Auto-open modal from flash ----
@@ -1671,6 +1783,12 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
     if (autoloadModal) {
         var modalId = autoloadModal.getAttribute('data-modal-id');
         if (modalId) openModal(modalId);
+    } else if (['cp-display-defaults-modal', 'cp-preferences-modal'].includes(window.history.state?.savedDisplayModal)) {
+        var savedDisplayState = { ...window.history.state };
+        openModal(savedDisplayState.savedDisplayModal);
+        document.getElementById(savedDisplayState.savedDisplayModal)?.querySelector('[data-autosave="display"]')?.setAttribute('data-autosave-confirmed', '');
+        delete savedDisplayState.savedDisplayModal;
+        window.history.replaceState(savedDisplayState, '');
     }
 
     // ---- Email validation ----
@@ -1893,6 +2011,7 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
             var check = !allChecked();
             getBoxes().forEach(function (cb) { cb.checked = check; });
             updateAttachBtn();
+            attachForm.dispatchEvent(new Event('causette:settings-change'));
         });
         attachForm.addEventListener('change', updateAttachBtn);
     }

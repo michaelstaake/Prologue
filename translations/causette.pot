@@ -1,0 +1,7242 @@
+# English source messages for Causette.
+msgid ""
+msgstr ""
+"Project-Id-Version: Causette\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgctxt "api_help.example_message"
+msgid "Hello from the bot!"
+msgstr ""
+
+msgctxt "api_help.example_error_message"
+msgid "Description of the error"
+msgstr ""
+
+msgctxt "api_help.back"
+msgid "Back to API Keys"
+msgstr ""
+
+msgctxt "api_help.title"
+msgid "Bot API Documentation"
+msgstr ""
+
+msgctxt "api_help.intro"
+msgid "Use Bot API keys to send messages to group chats you own from external applications, scripts, or services. User keys will have more access but will come later."
+msgstr ""
+
+msgctxt "api_help.authentication"
+msgid "Authentication"
+msgstr ""
+
+#. Keep these placeholders unchanged: {parameter}, {header}.
+msgctxt "api_help.authentication_fields"
+msgid "Include your API key in the request as a {parameter} POST parameter, or as an {header} HTTP header."
+msgstr ""
+
+msgctxt "api_help.key_handling"
+msgid "API keys are 64-character hexadecimal strings. Copy a key when you create it and keep it private. If you lose it, create a replacement and expire the old key."
+msgstr ""
+
+msgctxt "api_help.send"
+msgid "Send Message"
+msgstr ""
+
+msgctxt "api_help.parameters"
+msgid "Parameters"
+msgstr ""
+
+msgctxt "api_help.parameter"
+msgid "Parameter"
+msgstr ""
+
+msgctxt "api_help.required"
+msgid "Required"
+msgstr ""
+
+msgctxt "api_help.description"
+msgid "Description"
+msgstr ""
+
+msgctxt "api_help.string"
+msgid "string"
+msgstr ""
+
+msgctxt "api_help.yes"
+msgid "Yes"
+msgstr ""
+
+#. Keep these placeholders unchanged: {header}.
+msgctxt "api_help.key_parameter"
+msgid "Your 64-character API key. Can also be sent via {header} header."
+msgstr ""
+
+#. Keep these placeholders unchanged: {formatted}, {digits}.
+msgctxt "api_help.chat_parameter"
+msgid "The 16-digit chat number of the target group chat. Dashes are optional (e.g. {formatted} or {digits})."
+msgstr ""
+
+msgctxt "api_help.text_parameter"
+msgid "The message content. Maximum 16,384 characters."
+msgstr ""
+
+msgctxt "api_help.example"
+msgid "Example Request"
+msgstr ""
+
+#. Keep these placeholders unchanged: {variable}.
+msgctxt "api_help.example_environment"
+msgid "Set the {variable} environment variable to your bot key before running an example."
+msgstr ""
+
+msgctxt "api_help.example_header"
+msgid "Or using the header for authentication:"
+msgstr ""
+
+msgctxt "api_help.success_response"
+msgid "Success Response"
+msgstr ""
+
+msgctxt "api_help.error_response"
+msgid "Error Response"
+msgstr ""
+
+msgctxt "api_help.errors"
+msgid "Error Codes"
+msgstr ""
+
+msgctxt "api_help.http_status"
+msgid "HTTP Status"
+msgstr ""
+
+msgctxt "api_help.meaning"
+msgid "Meaning"
+msgstr ""
+
+msgctxt "api_help.bad_request"
+msgid "Bad request — missing or invalid parameters (e.g. empty text, text too long, missing chat_number)."
+msgstr ""
+
+msgctxt "api_help.unauthorized"
+msgid "Unauthorized — invalid or missing API key."
+msgstr ""
+
+msgctxt "api_help.forbidden"
+msgid "Forbidden — API key is expired, account is banned, IP not allowed, chat not authorized, or you no longer own the chat."
+msgstr ""
+
+msgctxt "api_help.not_found"
+msgid "Not found — the specified chat does not exist or has been deleted."
+msgstr ""
+
+msgctxt "api_help.rate_limited"
+msgid "Rate limited — too many requests. Wait and try again."
+msgstr ""
+
+msgctxt "api_help.notes"
+msgid "Notes"
+msgstr ""
+
+msgctxt "api_help.ownership"
+msgid "Bot keys can only send messages to group chats that you own. If chat ownership is transferred, the bot key will lose access to that chat."
+msgstr ""
+
+msgctxt "api_help.identity"
+msgid "Messages sent via the Bot API appear as if sent by the API key owner."
+msgstr ""
+
+msgctxt "api_help.ip_restrictions"
+msgid "If you set IP restrictions on your API key, only requests from those IP addresses will be accepted."
+msgstr ""
+
+msgctxt "api_help.audit"
+msgid "All API key usage is logged with IP address and timestamp."
+msgstr ""
+
+msgctxt "api_help.retention"
+msgid "Expired keys remain visible in your API Keys page for up to one year before being automatically removed."
+msgstr ""
+
+msgctxt "api_help.banned"
+msgid "If your account is banned, all API keys are immediately expired."
+msgstr ""
+
+msgctxt "browser.search_open_direct_message"
+msgid "Direct message"
+msgstr ""
+
+msgctxt "browser.search_add_friend"
+msgid "Add friend"
+msgstr ""
+
+msgctxt "browser.search_pending"
+msgid "Searching…"
+msgstr ""
+
+msgctxt "browser.search_no_users"
+msgid "No users found."
+msgstr ""
+
+msgctxt "browser.search_no_posts"
+msgid "No posts found."
+msgstr ""
+
+msgctxt "browser.search_no_messages"
+msgid "No messages found."
+msgstr ""
+
+msgctxt "browser.sidebar_unread_section"
+msgid "Unread"
+msgstr ""
+
+msgctxt "browser.sidebar_other_section"
+msgid "Other conversations"
+msgstr ""
+
+msgctxt "browser.no_saved_messages"
+msgid "You have no saved messages."
+msgstr ""
+
+msgctxt "browser.save_message"
+msgid "Save message"
+msgstr ""
+
+msgctxt "browser.save_message_failed"
+msgid "Could not update the saved message."
+msgstr ""
+
+msgctxt "browser.thread_title"
+msgid "Message thread"
+msgstr ""
+
+#. Keep these placeholders unchanged: {count}.
+msgctxt "browser.thread_reply_count"
+msgid "Open thread ({count})"
+msgstr ""
+
+msgctxt "browser.thread_loading"
+msgid "Loading thread…"
+msgstr ""
+
+msgctxt "browser.thread_load_failed"
+msgid "Could not load the thread."
+msgstr ""
+
+msgctxt "browser.thread_send_failed"
+msgid "Could not send this reply. You can retry from your draft."
+msgstr ""
+
+msgctxt "browser.thread_follow_failed"
+msgid "Could not update the thread subscription."
+msgstr ""
+
+msgctxt "browser.chat_notifications_save_failed"
+msgid "Could not save this conversation’s notifications."
+msgstr ""
+
+msgctxt "browser.search_previous"
+msgid "Previous"
+msgstr ""
+
+msgctxt "browser.search_next"
+msgid "Next"
+msgstr ""
+
+#. Keep these placeholders unchanged: {page}, {total}.
+msgctxt "browser.search_position"
+msgid "Page {page} of {total}"
+msgstr ""
+
+msgctxt "browser.search_group_chat"
+msgid "Group chat"
+msgstr ""
+
+msgctxt "browser.search_private_chat"
+msgid "Private chat"
+msgstr ""
+
+#. Keep these placeholders unchanged: {name}.
+msgctxt "browser.search_sent_by"
+msgid "Sent by {name}"
+msgstr ""
+
+msgctxt "browser.search_thread_reply"
+msgid "Thread reply"
+msgstr ""
+
+msgctxt "browser.attachment_label"
+msgid "Attachment"
+msgstr ""
+
+#. Keep these placeholders unchanged: {size}.
+msgctxt "browser.file_size_kb"
+msgid "{size} KB"
+msgstr ""
+
+#. Keep these placeholders unchanged: {size}.
+msgctxt "browser.file_size_mb"
+msgid "{size} MB"
+msgstr ""
+
+msgctxt "browser.sidebar_favorites_count"
+msgid "Favorites ({count}/{limit})"
+msgstr ""
+
+#. Keep these placeholders unchanged: {number}.
+msgctxt "browser.sidebar_chat_number"
+msgid "Chat {number}"
+msgstr ""
+
+msgctxt "browser.sidebar_favorites_empty"
+msgid "No favorite conversations"
+msgstr ""
+
+msgctxt "browser.sidebar_group"
+msgid "Group"
+msgstr ""
+
+msgctxt "browser.sidebar_direct"
+msgid "PM"
+msgstr ""
+
+msgctxt "browser.friend_identity_self"
+msgid "You"
+msgstr ""
+
+msgctxt "browser.you"
+msgid "You"
+msgstr ""
+
+#. Keep these placeholders unchanged: {name}.
+msgctxt "browser.typing_one"
+msgid "{name} is typing"
+msgstr ""
+
+#. Keep these placeholders unchanged: {names}.
+msgctxt "browser.typing_many"
+msgid "{names} are typing"
+msgstr ""
+
+msgctxt "browser.friend_identity_friend"
+msgid "Friend"
+msgstr ""
+
+msgctxt "browser.friend_identity_other"
+msgid "Not a friend"
+msgstr ""
+
+msgctxt "browser.group_user_default"
+msgid "User"
+msgstr ""
+
+#. Keep these placeholders unchanged: {name}.
+msgctxt "browser.group_moderator_promoted"
+msgid "{name} is now a moderator"
+msgstr ""
+
+#. Keep these placeholders unchanged: {name}.
+msgctxt "browser.group_moderator_demoted"
+msgid "{name} is no longer a moderator"
+msgstr ""
+
+#. Keep these placeholders unchanged: {name}.
+msgctxt "browser.group_member_muted"
+msgid "{name} was muted"
+msgstr ""
+
+#. Keep these placeholders unchanged: {name}.
+msgctxt "browser.group_member_unmuted"
+msgid "{name} was unmuted"
+msgstr ""
+
+msgctxt "browser.avatar_change"
+msgid "Change avatar"
+msgstr ""
+
+msgctxt "browser.avatar_upload"
+msgid "Upload avatar"
+msgstr ""
+
+msgctxt "browser.avatar_invalid_type"
+msgid "Avatar must be a JPG or PNG image."
+msgstr ""
+
+msgctxt "browser.avatar_too_large"
+msgid "Image is too large. Maximum size is 2048 × 2048 pixels."
+msgstr ""
+
+msgctxt "browser.avatar_updated"
+msgid "Avatar updated."
+msgstr ""
+
+msgctxt "browser.avatar_upload_failed"
+msgid "Avatar upload failed. Please try again."
+msgstr ""
+
+msgctxt "browser.avatar_removed"
+msgid "Avatar removed."
+msgstr ""
+
+msgctxt "browser.avatar_remove_failed"
+msgid "Could not remove avatar. Please try again."
+msgstr ""
+
+msgctxt "browser.select_all"
+msgid "Select all"
+msgstr ""
+
+msgctxt "browser.deselect_all"
+msgid "Deselect all"
+msgstr ""
+
+msgctxt "browser.api_key_create_failed"
+msgid "Failed to create API key"
+msgstr ""
+
+msgctxt "browser.api_key_expired"
+msgid "API key expired successfully"
+msgstr ""
+
+msgctxt "browser.api_key_expire_failed"
+msgid "Failed to expire key"
+msgstr ""
+
+msgctxt "browser.api_key_updated"
+msgid "API key updated successfully"
+msgstr ""
+
+msgctxt "browser.api_key_update_failed"
+msgid "Failed to update API key"
+msgstr ""
+
+msgctxt "browser.unexpected_error"
+msgid "An error occurred"
+msgstr ""
+
+msgctxt "browser.favorite_added"
+msgid "Added to favorites"
+msgstr ""
+
+msgctxt "browser.favorite_removed"
+msgid "Removed from favorites"
+msgstr ""
+
+#. Keep these placeholders unchanged: {name}.
+msgctxt "browser.friend_request_sent_to"
+msgid "Friend request sent to {name}"
+msgstr ""
+
+msgctxt "browser.role_admin"
+msgid "Administrator"
+msgstr ""
+
+msgctxt "browser.role_user"
+msgid "User"
+msgstr ""
+
+msgctxt "browser.confirm"
+msgid "Confirm"
+msgstr ""
+
+msgctxt "browser.confirm_action"
+msgid "Confirm action"
+msgstr ""
+
+msgctxt "browser.are_you_sure"
+msgid "Are you sure?"
+msgstr ""
+
+msgctxt "browser.promote"
+msgid "Promote"
+msgstr ""
+
+msgctxt "browser.demote"
+msgid "Demote"
+msgstr ""
+
+msgctxt "browser.ban"
+msgid "Ban"
+msgstr ""
+
+msgctxt "browser.unban"
+msgid "Unban"
+msgstr ""
+
+msgctxt "browser.account_this_user"
+msgid "this user"
+msgstr ""
+
+msgctxt "browser.admin_promoted"
+msgid "User promoted to admin"
+msgstr ""
+
+msgctxt "browser.admin_demoted"
+msgid "User demoted to user"
+msgstr ""
+
+msgctxt "browser.admin_ban_failed"
+msgid "Unable to ban user"
+msgstr ""
+
+msgctxt "browser.admin_unban_failed"
+msgid "Unable to unban user"
+msgstr ""
+
+msgctxt "browser.admin_banned"
+msgid "User banned and sessions deleted"
+msgstr ""
+
+msgctxt "browser.admin_unbanned"
+msgid "User unbanned"
+msgstr ""
+
+msgctxt "browser.admin_deleted_retained"
+msgid "User deleted and messages retained"
+msgstr ""
+
+msgctxt "browser.admin_deleted"
+msgid "User deleted and sessions removed"
+msgstr ""
+
+msgctxt "browser.admin_promote_title"
+msgid "Promote user"
+msgstr ""
+
+msgctxt "browser.admin_demote_title"
+msgid "Demote user"
+msgstr ""
+
+msgctxt "browser.admin_ban_title"
+msgid "Ban user"
+msgstr ""
+
+msgctxt "browser.admin_unban_title"
+msgid "Unban user"
+msgstr ""
+
+msgctxt "browser.admin_delete_title"
+msgid "Delete user"
+msgstr ""
+
+#. Keep these placeholders unchanged: {name}.
+msgctxt "browser.admin_promote_confirm"
+msgid "Make {name} an administrator?"
+msgstr ""
+
+#. Keep these placeholders unchanged: {name}.
+msgctxt "browser.admin_demote_confirm"
+msgid "Remove the administrator role from {name}?"
+msgstr ""
+
+#. Keep these placeholders unchanged: {name}.
+msgctxt "browser.admin_ban_confirm"
+msgid "Ban {name}?"
+msgstr ""
+
+#. Keep these placeholders unchanged: {name}.
+msgctxt "browser.admin_unban_confirm"
+msgid "Lift the ban on {name}?"
+msgstr ""
+
+#. Keep these placeholders unchanged: {name}.
+msgctxt "browser.admin_delete_confirm"
+msgid "Delete {name}? This cannot be undone."
+msgstr ""
+
+msgctxt "browser.working"
+msgid "Working…"
+msgstr ""
+
+msgctxt "browser.report_target_user"
+msgid "this user"
+msgstr ""
+
+msgctxt "browser.report_target_chat"
+msgid "this chat"
+msgstr ""
+
+msgctxt "browser.report_target_message"
+msgid "this message"
+msgstr ""
+
+msgctxt "browser.report_target_content"
+msgid "this content"
+msgstr ""
+
+#. Keep these placeholders unchanged: {target}.
+msgctxt "browser.report_request_description"
+msgid "Explain what is wrong with {target}."
+msgstr ""
+
+msgctxt "browser.presence_busy"
+msgid "Busy"
+msgstr ""
+
+msgctxt "browser.presence_online"
+msgid "Online"
+msgstr ""
+
+msgctxt "browser.presence_offline"
+msgid "Offline"
+msgstr ""
+
+msgctxt "browser.presence_paused"
+msgid "Away"
+msgstr ""
+
+msgctxt "browser.reaction_search"
+msgid "Search emojis"
+msgstr ""
+
+msgctxt "browser.presence_system_unavailable"
+msgid "Device inactivity detection is unavailable or permission was declined."
+msgstr ""
+
+#. Keep these placeholders unchanged: {status}.
+msgctxt "browser.presence_status_saved"
+msgid "Status set to {status}"
+msgstr ""
+
+msgctxt "browser.delete_post_confirm"
+msgid "Delete this post? This cannot be undone."
+msgstr ""
+
+#. Keep these placeholders unchanged: {name}.
+msgctxt "browser.delete_post_by_user_confirm"
+msgid "Delete the post by @{name}? This cannot be undone."
+msgstr ""
+
+msgctxt "browser.permission_allowed"
+msgid "Allowed"
+msgstr ""
+
+msgctxt "browser.permission_ask_first"
+msgid "Ask first"
+msgstr ""
+
+msgctxt "browser.permission_blocked"
+msgid "Blocked"
+msgstr ""
+
+msgctxt "browser.permission_unknown"
+msgid "Unknown"
+msgstr ""
+
+msgctxt "browser.permission_needs_interaction"
+msgid "Needs interaction"
+msgstr ""
+
+msgctxt "browser.permission_unavailable"
+msgid "Unavailable"
+msgstr ""
+
+msgctxt "browser.permissions_media_unavailable"
+msgid "Media devices are unavailable in this browser."
+msgstr ""
+
+msgctxt "browser.permissions_camera_unsupported"
+msgid "Camera access is not supported in this browser."
+msgstr ""
+
+msgctxt "browser.permissions_microphone_unsupported"
+msgid "Microphone access is not supported in this browser."
+msgstr ""
+
+msgctxt "browser.notification_settings_saving"
+msgid "Saving…"
+msgstr ""
+
+msgctxt "browser.notification_settings_saved"
+msgid "Saved"
+msgstr ""
+
+msgctxt "browser.notification_settings_save_failed"
+msgid "Failed to save. Please try again."
+msgstr ""
+
+msgctxt "browser.call_video_quality_saved"
+msgid "Video quality saved."
+msgstr ""
+
+msgctxt "browser.call_video_quality_save_failed"
+msgid "Unable to save this video quality."
+msgstr ""
+
+msgctxt "browser.call_video_quality_applied"
+msgid "Video quality applied to this call."
+msgstr ""
+
+msgctxt "browser.call_video_quality_apply_failed"
+msgid "The camera could not apply this video quality."
+msgstr ""
+
+msgctxt "browser.push_status_unavailable"
+msgid "Unable to fetch push status"
+msgstr ""
+
+msgctxt "browser.push_service_worker_unsupported"
+msgid "Service workers are not supported in this browser"
+msgstr ""
+
+msgctxt "browser.push_service_worker_not_ready"
+msgid "The background notification worker could not start. Try again."
+msgstr ""
+
+msgctxt "browser.push_subscription_missing"
+msgid "Missing push subscription"
+msgstr ""
+
+msgctxt "browser.push_subscription_invalid"
+msgid "Invalid push subscription payload"
+msgstr ""
+
+msgctxt "browser.push_subscription_save_failed"
+msgid "Unable to save push subscription"
+msgstr ""
+
+msgctxt "browser.push_subscription_create_failed"
+msgid "The browser could not create the push notification subscription"
+msgstr ""
+
+msgctxt "browser.push_not_configured"
+msgid "Web push is not configured on the server"
+msgstr ""
+
+msgctxt "browser.push_not_supported"
+msgid "Push notifications are not supported in this browser"
+msgstr ""
+
+msgctxt "browser.browser_notifications_unavailable"
+msgid "Browser notifications are unavailable"
+msgstr ""
+
+msgctxt "browser.push_permission_required"
+msgid "Browser notification permission is required for web push"
+msgstr ""
+
+msgctxt "browser.push_permission_blocked"
+msgid "Browser notification permission is blocked"
+msgstr ""
+
+msgctxt "browser.push_vapid_key_invalid"
+msgid "Invalid VAPID public key"
+msgstr ""
+
+#. Keep these placeholders unchanged: {timezone}.
+msgctxt "browser.timezone_selected"
+msgid "Selected: {timezone}"
+msgstr ""
+
+msgctxt "browser.attachment_expiry"
+msgid "Expiry"
+msgstr ""
+
+msgctxt "browser.attachment_no_expiry"
+msgid "None"
+msgstr ""
+
+msgctxt "browser.attachment_expiry_one_hour"
+msgid "1 hour"
+msgstr ""
+
+msgctxt "browser.attachment_expiry_one_day"
+msgid "24 hours"
+msgstr ""
+
+msgctxt "browser.attachment_expiry_one_month"
+msgid "1 month"
+msgstr ""
+
+msgctxt "browser.call_noise_suppression_failed"
+msgid "This microphone could not apply noise suppression."
+msgstr ""
+
+#. Keep these placeholders unchanged: {count}.
+msgctxt "browser.attachment_expiry_days"
+msgid "{count} d"
+msgstr ""
+
+#. Keep these placeholders unchanged: {count}.
+msgctxt "browser.attachment_expiry_hours"
+msgid "{count} h"
+msgstr ""
+
+msgctxt "browser.attachment_expiry_short_hour"
+msgid "1h"
+msgstr ""
+
+msgctxt "browser.attachment_expiry_short_day"
+msgid "24h"
+msgstr ""
+
+msgctxt "browser.attachment_expired"
+msgid "Expired attachment"
+msgstr ""
+
+msgctxt "browser.attachment_deleted"
+msgid "Deleted attachment"
+msgstr ""
+
+msgctxt "browser.no_emoji_found"
+msgid "No emoji found"
+msgstr ""
+
+#. Keep these placeholders unchanged: {code}.
+msgctxt "browser.emoji_catalog_fallback"
+msgid "Emoji {code}"
+msgstr ""
+
+msgctxt "browser.drag_to_reorder"
+msgid "Drag to reorder"
+msgstr ""
+
+msgctxt "browser.group_owner_choose"
+msgid "Choose a new owner, then leave the group."
+msgstr ""
+
+msgctxt "browser.group_owner_none"
+msgid "You cannot leave this group because there are no other members to transfer ownership to."
+msgstr ""
+
+msgctxt "browser.group_owner_transfer_and_leave"
+msgid "Transfer & Leave"
+msgstr ""
+
+msgctxt "browser.select_member"
+msgid "Select member"
+msgstr ""
+
+msgctxt "browser.chat_name_reset"
+msgid "Chat name reset to chat number"
+msgstr ""
+
+msgctxt "browser.chat_renamed"
+msgid "Chat renamed"
+msgstr ""
+
+msgctxt "browser.use_group_number"
+msgid "Use Group Number"
+msgstr ""
+
+msgctxt "browser.messaging_muted"
+msgid "You are muted in this group."
+msgstr ""
+
+msgctxt "browser.messaging_join_required"
+msgid "Join this group to send messages."
+msgstr ""
+
+msgctxt "browser.messaging_public_read_only"
+msgid "This is a public read-only view. Join the group to participate."
+msgstr ""
+
+msgctxt "browser.messaging_target_banned"
+msgid "You can't send messages to a banned user."
+msgstr ""
+
+msgctxt "browser.messaging_friend_required"
+msgid "Messaging is disabled in this private chat until you add each other as friends again."
+msgstr ""
+
+msgctxt "browser.cancel"
+msgid "Cancel"
+msgstr ""
+
+msgctxt "browser.reaction_label"
+msgid "Reaction"
+msgstr ""
+
+msgctxt "browser.reaction_no_users"
+msgid "No users"
+msgstr ""
+
+#. Keep these placeholders unchanged: {reaction}, {users}.
+msgctxt "browser.reaction_tooltip"
+msgid "{reaction}: {users}"
+msgstr ""
+
+msgctxt "browser.reaction_categories"
+msgid "Reaction categories"
+msgstr ""
+
+msgctxt "browser.reaction_group_all"
+msgid "All"
+msgstr ""
+
+msgctxt "browser.reaction_group_common"
+msgid "Common"
+msgstr ""
+
+msgctxt "browser.reaction_group_faces"
+msgid "Faces"
+msgstr ""
+
+msgctxt "browser.reaction_group_hands"
+msgid "Hands"
+msgstr ""
+
+msgctxt "browser.reaction_group_hearts"
+msgid "Hearts"
+msgstr ""
+
+msgctxt "browser.reaction_group_extras"
+msgid "Symbols"
+msgstr ""
+
+msgctxt "browser.add_user"
+msgid "Add user"
+msgstr ""
+
+msgctxt "browser.adding"
+msgid "Adding..."
+msgstr ""
+
+msgctxt "browser.are_you_sure_you_want_to_leave_this"
+msgid "Are you sure you want to leave this group?"
+msgstr ""
+
+msgctxt "browser.attachment_upload_failed"
+msgid "Attachment upload failed"
+msgstr ""
+
+msgctxt "browser.attachment_uploading"
+msgid "Uploading attachments…"
+msgstr ""
+
+msgctxt "browser.attachment_processing"
+msgid "Processing the attachment…"
+msgstr ""
+
+msgctxt "browser.attachment_video_wide_view"
+msgid "Wide view"
+msgstr ""
+
+msgctxt "browser.attachment_invalid_type"
+msgid "This file type is unavailable."
+msgstr ""
+
+msgctxt "browser.attachment_too_large"
+msgid "The attachment exceeds the maximum file size."
+msgstr ""
+
+msgctxt "browser.attachment_image_too_large"
+msgid "The image is too large to process safely. Resize it and try again."
+msgstr ""
+
+msgctxt "browser.attachment_quota_exceeded"
+msgid "The attachment quota is full. Remove an attachment or contact an administrator."
+msgstr ""
+
+msgctxt "browser.attachment_upload_busy"
+msgid "Attachment storage is busy. Try again in a moment."
+msgstr ""
+
+msgctxt "browser.attachment_unavailable"
+msgid "An attachment is no longer available. Remove it from the draft or attach it again."
+msgstr ""
+
+msgctxt "browser.attachment_batch_too_large"
+msgid "There are too many attachments in this draft. Remove some and try again."
+msgstr ""
+
+msgctxt "browser.chat_context_changed"
+msgid "The active conversation changed. Reopen this conversation and try again."
+msgstr ""
+
+msgctxt "browser.call_in_progress"
+msgid "Call in progress"
+msgstr ""
+
+msgctxt "browser.call_muted"
+msgid "Call muted"
+msgstr ""
+
+msgctxt "browser.call_started"
+msgid "Call started"
+msgstr ""
+
+msgctxt "browser.chat_id_missing"
+msgid "Chat ID missing"
+msgstr ""
+
+msgctxt "browser.chat_unavailable"
+msgid "Chat unavailable"
+msgstr ""
+
+msgctxt "browser.choose_a_current_group_member_to_transfer_ownership"
+msgid "Choose a current group member to transfer ownership before leaving."
+msgstr ""
+
+msgctxt "browser.connecting_call"
+msgid "Connecting call"
+msgstr ""
+
+msgctxt "browser.could_not_enable_camera"
+msgid "Could not enable camera"
+msgstr ""
+
+msgctxt "browser.could_not_list_media_devices"
+msgid "Could not list media devices"
+msgstr ""
+
+msgctxt "browser.could_not_save_the_time_zone_please_try"
+msgid "Could not save the time zone. Please try again."
+msgstr ""
+
+msgctxt "browser.could_not_start_screen_share"
+msgid "Could not start screen share"
+msgstr ""
+
+msgctxt "browser.could_not_switch_camera"
+msgid "Could not switch camera"
+msgstr ""
+
+msgctxt "browser.could_not_switch_microphone"
+msgid "Could not switch microphone"
+msgstr ""
+
+msgctxt "browser.sidebar_favorites_limit"
+msgid "You can add up to {limit} conversations to favorites."
+msgstr ""
+
+msgctxt "browser.delete_chat"
+msgid "Delete chat"
+msgstr ""
+
+msgctxt "browser.delete_group"
+msgid "Delete Group"
+msgstr ""
+
+msgctxt "browser.delete_permanently"
+msgid "Delete Permanently"
+msgstr ""
+
+msgctxt "browser.deleting"
+msgid "Deleting..."
+msgstr ""
+
+msgctxt "browser.enter_a_username"
+msgid "Enter a username"
+msgstr ""
+
+msgctxt "browser.failed_to_clear_notifications"
+msgid "Failed to clear notifications"
+msgstr ""
+
+msgctxt "browser.failed_to_delete_attachment"
+msgid "Failed to delete attachment"
+msgstr ""
+
+msgctxt "browser.failed_to_delete_message"
+msgid "Failed to delete message"
+msgstr ""
+
+msgctxt "browser.failed_to_edit_message"
+msgid "Failed to edit message"
+msgstr ""
+
+msgctxt "browser.failed_to_save_settings"
+msgid "Failed to save settings"
+msgstr ""
+
+msgctxt "browser.failed_to_send_message"
+msgid "Failed to send message"
+msgstr ""
+
+msgctxt "browser.random_usage"
+msgid "Use /random members or enter choices like /random red, blue."
+msgstr ""
+
+msgctxt "browser.random_members_group_only"
+msgid "You can only draw a member in a group conversation."
+msgstr ""
+
+msgctxt "browser.random_no_members"
+msgid "No group member is eligible for the draw."
+msgstr ""
+
+msgctxt "browser.message_sending"
+msgid "Sending…"
+msgstr ""
+
+msgctxt "browser.message_send_timeout"
+msgid "Sending timed out. Check the conversation before sending again."
+msgstr ""
+
+msgctxt "browser.failed_to_submit_report"
+msgid "Failed to submit report"
+msgstr ""
+
+msgctxt "browser.favorite"
+msgid "Favorite"
+msgstr ""
+
+msgctxt "browser.friend_removed"
+msgid "Friend removed"
+msgstr ""
+
+msgctxt "browser.friend_request_cancelled"
+msgid "Friend request cancelled"
+msgstr ""
+
+msgctxt "browser.friend_request_sent"
+msgid "Friend request sent"
+msgstr ""
+
+msgctxt "browser.group_link_copied"
+msgid "Group link copied"
+msgstr ""
+
+msgctxt "browser.group_number_copied"
+msgid "Group number copied"
+msgstr ""
+
+msgctxt "browser.group_owner_cannot_be_removed"
+msgid "Group owner cannot be removed"
+msgstr ""
+
+msgctxt "browser.group_settings_saved"
+msgid "Group settings saved"
+msgstr ""
+
+msgctxt "browser.incoming_call"
+msgid "Incoming call"
+msgstr ""
+
+msgctxt "browser.invalid_post"
+msgid "Invalid post"
+msgstr ""
+
+msgctxt "browser.invalid_user"
+msgid "Invalid user"
+msgstr ""
+
+msgctxt "browser.invalid_user_selected"
+msgid "Invalid user selected"
+msgstr ""
+
+msgctxt "browser.invite_code_copied"
+msgid "Invite code copied"
+msgstr ""
+
+msgctxt "browser.join_request_approved"
+msgid "Join request approved"
+msgstr ""
+
+msgctxt "browser.join_request_cancelled"
+msgid "Join request cancelled"
+msgstr ""
+
+msgctxt "browser.join_request_denied"
+msgid "Join request denied"
+msgstr ""
+
+msgctxt "browser.join_request_sent"
+msgid "Join request sent"
+msgstr ""
+
+msgctxt "browser.just_now"
+msgid "Just a moment ago"
+msgstr ""
+
+msgctxt "browser.leave_group"
+msgid "Leave Group"
+msgstr ""
+
+msgctxt "browser.leaving"
+msgid "Leaving..."
+msgstr ""
+
+msgctxt "browser.message"
+msgid "Message..."
+msgstr ""
+
+msgctxt "browser.message_cannot_be_empty"
+msgid "Message cannot be empty"
+msgstr ""
+
+msgctxt "browser.message_exceeds_the_maximum_length_of_16_384"
+msgid "Message exceeds the maximum length of 16,384 characters"
+msgstr ""
+
+msgctxt "browser.no_active_call_to_join"
+msgid "No active call to join"
+msgstr ""
+
+msgctxt "browser.no_screen_selected"
+msgid "No screen selected"
+msgstr ""
+
+msgctxt "browser.only_group_chats_can_add_or_remove_members"
+msgid "Only group chats can add or remove members"
+msgstr ""
+
+msgctxt "browser.only_group_chats_can_be_deleted"
+msgid "Only group chats can be deleted"
+msgstr ""
+
+msgctxt "browser.only_group_chats_can_be_left"
+msgid "Only group chats can be left"
+msgstr ""
+
+msgctxt "browser.only_group_chats_can_be_renamed"
+msgid "Only group chats can be renamed"
+msgstr ""
+
+msgctxt "browser.only_group_chats_can_change_ownership"
+msgid "Only group chats can change ownership"
+msgstr ""
+
+msgctxt "browser.pause"
+msgid "Pause"
+msgstr ""
+
+msgctxt "browser.please_enter_a_reason"
+msgid "Please enter a reason"
+msgstr ""
+
+msgctxt "browser.please_enter_at_least_2_characters"
+msgid "Please enter at least 2 characters"
+msgstr ""
+
+msgctxt "browser.please_wait"
+msgid "Please wait..."
+msgstr ""
+
+msgctxt "browser.poke_is_only_available_in_group_chats"
+msgid "Poke is only available in group chats"
+msgstr ""
+
+msgctxt "browser.post_content_is_required"
+msgid "Post content is required"
+msgstr ""
+
+msgctxt "browser.post_deleted"
+msgid "Post deleted"
+msgstr ""
+
+msgctxt "browser.post_published"
+msgid "Post published"
+msgstr ""
+
+msgctxt "browser.posts_can_be_at_most_500_characters"
+msgid "Posts can be at most 500 characters"
+msgstr ""
+
+msgctxt "browser.preview"
+msgid "Preview"
+msgstr ""
+
+msgctxt "browser.publish"
+msgid "Publish"
+msgstr ""
+
+msgctxt "browser.publishing"
+msgid "Publishing..."
+msgstr ""
+
+msgctxt "browser.quoted_message_is_not_in_the_loaded_history"
+msgid "Quoted message is not in the loaded history"
+msgstr ""
+
+msgctxt "browser.removing"
+msgid "Removing..."
+msgstr ""
+
+msgctxt "browser.report_form_is_unavailable_on_this_page"
+msgid "Report form is unavailable on this page"
+msgstr ""
+
+msgctxt "browser.report_submitted"
+msgid "Report submitted"
+msgstr ""
+
+msgctxt "browser.ringing"
+msgid "Ringing..."
+msgstr ""
+
+msgctxt "browser.save"
+msgid "Save"
+msgstr ""
+
+msgctxt "browser.saving"
+msgid "Saving..."
+msgstr ""
+
+msgctxt "browser.saving_time_zone"
+msgid "Saving time zone…"
+msgstr ""
+
+msgctxt "browser.search_failed"
+msgid "Search failed"
+msgstr ""
+
+msgctxt "browser.sending"
+msgid "Sending..."
+msgstr ""
+
+msgctxt "browser.start_a_call_first"
+msgid "Start a call first"
+msgstr ""
+
+msgctxt "browser.submit_report"
+msgid "Submit report"
+msgstr ""
+
+msgctxt "browser.submitting"
+msgid "Submitting..."
+msgstr ""
+
+msgctxt "browser.take_ownership"
+msgid "Take Ownership"
+msgstr ""
+
+msgctxt "browser.taking"
+msgid "Taking..."
+msgstr ""
+
+msgctxt "browser.testing"
+msgid "Testing…"
+msgstr ""
+
+msgctxt "browser.test_permission"
+msgid "Test"
+msgstr ""
+
+msgctxt "browser.that_call_already_ended"
+msgid "That call already ended"
+msgstr ""
+
+msgctxt "browser.unable_to_accept_request"
+msgid "Unable to accept request"
+msgstr ""
+
+msgctxt "browser.unable_to_add_member"
+msgid "Unable to add member"
+msgstr ""
+
+msgctxt "browser.unable_to_approve_request"
+msgid "Unable to approve request"
+msgstr ""
+
+msgctxt "browser.unable_to_cancel_request"
+msgid "Unable to cancel request"
+msgstr ""
+
+msgctxt "browser.unable_to_change_user_group"
+msgid "Unable to change user group"
+msgstr ""
+
+msgctxt "browser.unable_to_complete_action"
+msgid "Unable to complete action"
+msgstr ""
+
+msgctxt "browser.unable_to_copy_invite_code"
+msgid "Unable to copy invite code"
+msgstr ""
+
+msgctxt "browser.unable_to_create_group_chat"
+msgid "Unable to create group chat"
+msgstr ""
+
+msgctxt "browser.unable_to_create_post"
+msgid "Unable to create post"
+msgstr ""
+
+msgctxt "browser.unable_to_create_report_for_this_item"
+msgid "Unable to create report for this item"
+msgstr ""
+
+msgctxt "browser.unable_to_decline_call"
+msgid "Unable to decline call"
+msgstr ""
+
+msgctxt "browser.unable_to_delete_attachment"
+msgid "Unable to delete attachment"
+msgstr ""
+
+msgctxt "browser.unable_to_delete_group"
+msgid "Unable to delete group"
+msgstr ""
+
+msgctxt "browser.unable_to_delete_post"
+msgid "Unable to delete post"
+msgstr ""
+
+msgctxt "browser.unable_to_delete_user"
+msgid "Unable to delete user"
+msgstr ""
+
+msgctxt "browser.unable_to_demote_moderator"
+msgid "Unable to demote moderator"
+msgstr ""
+
+msgctxt "browser.unable_to_deny_request"
+msgid "Unable to deny request"
+msgstr ""
+
+msgctxt "browser.unable_to_leave_group"
+msgid "Unable to leave group"
+msgstr ""
+
+msgctxt "browser.unable_to_mute_member"
+msgid "Unable to mute member"
+msgstr ""
+
+msgctxt "browser.unable_to_promote_moderator"
+msgid "Unable to promote moderator"
+msgstr ""
+
+msgctxt "browser.unable_to_react_to_message"
+msgid "Unable to react to message"
+msgstr ""
+
+msgctxt "browser.unable_to_react_to_post"
+msgid "Unable to react to post"
+msgstr ""
+
+msgctxt "browser.unable_to_remove_member"
+msgid "Unable to remove member"
+msgstr ""
+
+msgctxt "browser.unable_to_remove_reaction"
+msgid "Unable to remove reaction"
+msgstr ""
+
+msgctxt "browser.unable_to_rename_chat"
+msgid "Unable to rename chat"
+msgstr ""
+
+msgctxt "browser.unable_to_request_access"
+msgid "Unable to request access"
+msgstr ""
+
+msgctxt "browser.sidebar_favorites_order_failed"
+msgid "Unable to save the order of your favorites."
+msgstr ""
+
+msgctxt "browser.unable_to_save_notification_setting"
+msgid "Unable to save notification setting"
+msgstr ""
+
+msgctxt "browser.unable_to_send_friend_request"
+msgid "Unable to send friend request"
+msgstr ""
+
+msgctxt "browser.unable_to_send_poke"
+msgid "Unable to send poke"
+msgstr ""
+
+msgctxt "browser.unable_to_start_call"
+msgid "Unable to start call"
+msgstr ""
+
+msgctxt "browser.unable_to_submit_report_right_now"
+msgid "Unable to submit report right now"
+msgstr ""
+
+msgctxt "browser.unable_to_take_ownership"
+msgid "Unable to take ownership"
+msgstr ""
+
+msgctxt "browser.unable_to_test_permission"
+msgid "Unable to test permission"
+msgstr ""
+
+msgctxt "browser.unable_to_unfriend_user"
+msgid "Unable to unfriend user"
+msgstr ""
+
+msgctxt "browser.unable_to_unmute_member"
+msgid "Unable to unmute member"
+msgstr ""
+
+msgctxt "browser.unable_to_update_attachment_expiry"
+msgid "Unable to update attachment expiry"
+msgstr ""
+
+msgctxt "browser.sidebar_favorites_update_failed"
+msgid "Unable to update your favorites."
+msgstr ""
+
+msgctxt "browser.unable_to_update_favorite"
+msgid "Unable to update favorite"
+msgstr ""
+
+msgctxt "browser.unable_to_update_reaction"
+msgid "Unable to update reaction"
+msgstr ""
+
+msgctxt "browser.unable_to_update_status"
+msgid "Unable to update status"
+msgstr ""
+
+msgctxt "browser.use_only_letters_numbers_and_dashes"
+msgid "Use only letters, numbers, and dashes."
+msgstr ""
+
+msgctxt "browser.user_added_to_group"
+msgid "User added to group"
+msgstr ""
+
+msgctxt "browser.user_removed_from_group"
+msgid "User removed from group"
+msgstr ""
+
+msgctxt "browser.you_already_own_this_group"
+msgid "You already own this group"
+msgstr ""
+
+msgctxt "browser.you_are_already_in_an_active_call"
+msgid "You are already in an active call"
+msgstr ""
+
+msgctxt "browser.you_can_t_call_a_banned_user"
+msgid "You can't call a banned user"
+msgstr ""
+
+msgctxt "browser.you_cannot_leave_a_group_you_own_with"
+msgid "You cannot leave a group you own with no other members. Delete the group instead."
+msgstr ""
+
+msgctxt "browser.you_now_own_this_group"
+msgid "You now own this group"
+msgstr ""
+
+msgctxt "browser.delete_attachment"
+msgid "Delete attachment"
+msgstr ""
+
+msgctxt "browser.download"
+msgid "Download"
+msgstr ""
+
+msgctxt "browser.delete_pending_attachment"
+msgid "Delete pending attachment"
+msgstr ""
+
+msgctxt "browser.goto_quoted_message"
+msgid "Go to quoted message"
+msgstr ""
+
+msgctxt "browser.edit"
+msgid "Edit"
+msgstr ""
+
+msgctxt "browser.delete"
+msgid "Delete"
+msgstr ""
+
+msgctxt "browser.quote"
+msgid "Quote"
+msgstr ""
+
+msgctxt "browser.bot"
+msgid "Bot"
+msgstr ""
+
+#. Keep these placeholders unchanged: {name}.
+msgctxt "browser.bot_name"
+msgid "Bot: {name}"
+msgstr ""
+
+msgctxt "browser.react"
+msgid "React"
+msgstr ""
+
+msgctxt "browser.video_calling"
+msgid "Video calling"
+msgstr ""
+
+msgctxt "browser.screen_sharing"
+msgid "Screen sharing"
+msgstr ""
+
+msgctxt "browser.no_messages_yet"
+msgid "No messages yet"
+msgstr ""
+
+msgctxt "browser.no_chats"
+msgid "No chats"
+msgstr ""
+
+msgctxt "browser.default_chat"
+msgid "Chat"
+msgstr ""
+
+msgctxt "browser.default_user"
+msgid "User"
+msgstr ""
+
+msgctxt "browser.edited"
+msgid "(edited)"
+msgstr ""
+
+msgctxt "browser.public_read_only"
+msgid "Public read-only view. Join the group to post messages and interact."
+msgstr ""
+
+msgctxt "browser.delete_chat_confirm"
+msgid "Are you sure you want to permanently delete this chat and all associated data?"
+msgstr ""
+
+#. Keep these placeholders unchanged: {name}.
+msgctxt "browser.delete_named_chat_confirm"
+msgid "Permanently delete “{name}” and all associated data?"
+msgstr ""
+
+#. Keep these placeholders unchanged: {zone}.
+msgctxt "browser.timezone_updated"
+msgid "Time zone updated to {zone}."
+msgstr ""
+
+msgctxt "browser.new_message"
+msgid "New message"
+msgstr ""
+
+msgctxt "browser.no_notifications_yet"
+msgid "No notifications yet"
+msgstr ""
+
+msgctxt "browser.new_notification"
+msgid "New notification"
+msgstr ""
+
+msgctxt "browser.notifications_disabled"
+msgid "Notifications are disabled"
+msgstr ""
+
+msgctxt "browser.no_chats_yet"
+msgid "No chats yet"
+msgstr ""
+
+msgctxt "browser.no_unread_chats"
+msgid "No unread conversations"
+msgstr ""
+
+msgctxt "calls.reconnecting_call"
+msgid "Reconnecting call"
+msgstr ""
+
+msgctxt "calls.leave_group_call"
+msgid "Leave group call"
+msgstr ""
+
+msgctxt "calls.end_call"
+msgid "End call"
+msgstr ""
+
+msgctxt "calls.incoming_notification_body"
+msgid "Someone is calling you."
+msgstr ""
+
+msgctxt "calls.you"
+msgid "You"
+msgstr ""
+
+msgctxt "calls.access_denied"
+msgid "Access denied."
+msgstr ""
+
+msgctxt "calls.already_in_another_call"
+msgid "You are already in an active call."
+msgstr ""
+
+msgctxt "calls.busy_state"
+msgid "Busy"
+msgstr ""
+
+#. Keep these placeholders unchanged: {caller}, {callee}, {duration}.
+msgctxt "calls.call_completed"
+msgid "{caller} called {callee} ({duration})"
+msgstr ""
+
+#. Keep these placeholders unchanged: {caller}, {duration}.
+msgctxt "calls.call_group_completed"
+msgid "{caller} started a call ({duration})"
+msgstr ""
+
+msgctxt "calls.someone"
+msgid "Someone"
+msgstr ""
+
+#. Keep these placeholders unchanged: {name}.
+msgctxt "calls.call_declined"
+msgid "{name} declined the call"
+msgstr ""
+
+#. Keep these placeholders unchanged: {name}.
+msgctxt "calls.call_joined"
+msgid "{name} joined the call"
+msgstr ""
+
+#. Keep these placeholders unchanged: {name}.
+msgctxt "calls.call_left"
+msgid "{name} left the call"
+msgstr ""
+
+msgctxt "calls.call_not_found"
+msgid "The call was not found."
+msgstr ""
+
+msgctxt "calls.call_participant_limit"
+msgid "This call has reached its participant limit."
+msgstr ""
+
+#. Keep these placeholders unchanged: {number}.
+msgctxt "calls.camera_number"
+msgid "Camera {number}"
+msgstr ""
+
+msgctxt "calls.cannot_call_banned_user"
+msgid "You cannot call a banned user."
+msgstr ""
+
+msgctxt "calls.cannot_poke_self"
+msgid "You cannot poke yourself."
+msgstr ""
+
+msgctxt "calls.chat_not_found"
+msgid "The conversation was not found."
+msgstr ""
+
+msgctxt "calls.hide_participants"
+msgid "Hide the participant panel"
+msgstr ""
+
+#. Keep these placeholders unchanged: {name}.
+msgctxt "calls.incoming_from"
+msgid "Incoming call from {name}…"
+msgstr ""
+
+msgctxt "calls.invalid_call"
+msgid "The call is invalid."
+msgstr ""
+
+msgctxt "calls.invalid_chat"
+msgid "The conversation is invalid."
+msgstr ""
+
+msgctxt "calls.invalid_poke"
+msgid "The call invitation is invalid."
+msgstr ""
+
+msgctxt "calls.invalid_signal"
+msgid "The call signal is invalid."
+msgstr ""
+
+msgctxt "calls.invalid_signal_cursor"
+msgid "The call signal cursor is invalid."
+msgstr ""
+
+msgctxt "calls.join_before_poking"
+msgid "Join the call before inviting other members."
+msgstr ""
+
+#. Keep these placeholders unchanged: {number}.
+msgctxt "calls.microphone_number"
+msgid "Microphone {number}"
+msgstr ""
+
+msgctxt "calls.microphone_unavailable"
+msgid "Allow microphone access to start or join a call."
+msgstr ""
+
+msgctxt "calls.no_active_group_call"
+msgid "There is no active group call."
+msgstr ""
+
+msgctxt "calls.no_cameras"
+msgid "No cameras found"
+msgstr ""
+
+msgctxt "calls.no_microphones"
+msgid "No microphones found"
+msgstr ""
+
+msgctxt "calls.participant"
+msgid "Participant"
+msgstr ""
+
+#. Keep these placeholders unchanged: {name}.
+msgctxt "calls.peer_already_joined"
+msgid "{name} is already in the call."
+msgstr ""
+
+msgctxt "calls.peer_already_in_call"
+msgid "This user is already in the call."
+msgstr ""
+
+msgctxt "calls.peer_not_in_group"
+msgid "This user is not in the group."
+msgstr ""
+
+msgctxt "calls.peer_not_joined"
+msgid "This user has not joined the call."
+msgstr ""
+
+#. Keep these placeholders unchanged: {name}.
+msgctxt "calls.poke_sent"
+msgid "Call invitation sent to {name}."
+msgstr ""
+
+msgctxt "calls.pokes_require_group"
+msgid "Call invitations are only available in group conversations."
+msgstr ""
+
+msgctxt "calls.ringing_barking"
+msgid "Barking…"
+msgstr ""
+
+msgctxt "calls.ringing_booping"
+msgid "Booping…"
+msgstr ""
+
+msgctxt "calls.ringing_pouncing"
+msgid "Pouncing…"
+msgstr ""
+
+msgctxt "calls.ringing_wagging"
+msgid "Wagging…"
+msgstr ""
+
+#. Keep these placeholders unchanged: {name}.
+msgctxt "calls.self_name"
+msgid "{name} (you)"
+msgstr ""
+
+msgctxt "calls.show_call_screen"
+msgid "Show the call screen"
+msgstr ""
+
+msgctxt "calls.show_participants"
+msgid "Show the participant panel"
+msgstr ""
+
+msgctxt "calls.signal_budget_exceeded"
+msgid "This call is sending too many signals. Try again later."
+msgstr ""
+
+msgctxt "calls.signal_busy"
+msgid "Call signaling is busy. Try again shortly."
+msgstr ""
+
+msgctxt "calls.signal_too_large"
+msgid "The call signal is too large."
+msgstr ""
+
+msgctxt "calls.start_call"
+msgid "Start a call"
+msgstr ""
+
+#. Keep these placeholders unchanged: {count}.
+msgctxt "chat.system_events_show_one"
+msgid "Show {count} more event"
+msgstr ""
+
+#. Keep these placeholders unchanged: {count}.
+msgctxt "chat.system_events_show_other"
+msgid "Show {count} more events"
+msgstr ""
+
+#. Keep these placeholders unchanged: {count}.
+msgctxt "chat.system_events_hide_one"
+msgid "Hide {count} event"
+msgstr ""
+
+#. Keep these placeholders unchanged: {count}.
+msgctxt "chat.system_events_hide_other"
+msgid "Hide {count} events"
+msgstr ""
+
+msgctxt "chat.actions_menu"
+msgid "Open chat actions menu"
+msgstr ""
+
+msgctxt "chat.channel_members"
+msgid "Members"
+msgstr ""
+
+#. Keep these placeholders unchanged: {count}.
+msgctxt "chat.channel_members_count"
+msgid "Members ({count})"
+msgstr ""
+
+msgctxt "chat.channel_documents"
+msgid "Documents"
+msgstr ""
+
+#. Keep these placeholders unchanged: {count}.
+msgctxt "chat.channel_documents_count"
+msgid "Documents ({count})"
+msgstr ""
+
+msgctxt "chat.channel_documents_empty"
+msgid "No documents in this channel."
+msgstr ""
+
+msgctxt "chat.channel_documents_failed"
+msgid "Could not load the channel documents."
+msgstr ""
+
+msgctxt "chat.channel_documents_more"
+msgid "Show more documents"
+msgstr ""
+
+msgctxt "chat.channel_documents_retry"
+msgid "Try again"
+msgstr ""
+
+msgctxt "chat.active_poll"
+msgid "Active poll"
+msgstr ""
+
+msgctxt "chat.add_option"
+msgid "Add an option"
+msgstr ""
+
+msgctxt "chat.cancel"
+msgid "Cancel"
+msgstr ""
+
+msgctxt "chat.create"
+msgid "Create"
+msgstr ""
+
+msgctxt "chat.create_poll"
+msgid "Create Poll"
+msgstr ""
+
+msgctxt "chat.creating"
+msgid "Creating..."
+msgstr ""
+
+msgctxt "chat.duration_days"
+msgid "Days"
+msgstr ""
+
+msgctxt "chat.duration_hours"
+msgid "Hours"
+msgstr ""
+
+msgctxt "chat.duration_unit"
+msgid "Duration unit"
+msgstr ""
+
+msgctxt "chat.expiry"
+msgid "Poll duration"
+msgstr ""
+
+msgctxt "chat.expire"
+msgid "Expire"
+msgstr ""
+
+msgctxt "chat.expire_poll"
+msgid "Expire poll"
+msgstr ""
+
+msgctxt "chat.goto_pin"
+msgid "Go to message"
+msgstr ""
+
+msgctxt "chat.no_votes"
+msgid "No votes yet"
+msgstr ""
+
+#. Keep these placeholders unchanged: {option}, {votes}.
+msgctxt "chat.option_vote_label"
+msgid "{option} ({votes})"
+msgstr ""
+
+msgctxt "chat.pin"
+msgid "Pin"
+msgstr ""
+
+msgctxt "chat.pin_already"
+msgid "That message is already pinned"
+msgstr ""
+
+msgctxt "chat.pin_error"
+msgid "Unable to pin message"
+msgstr ""
+
+msgctxt "chat.pin_not_available"
+msgid "Pinned message not available"
+msgstr ""
+
+msgctxt "chat.pin_not_loaded"
+msgid "Pinned message is not in the loaded history"
+msgstr ""
+
+msgctxt "chat.pin_removed"
+msgid "Pinned message removed"
+msgstr ""
+
+msgctxt "chat.pin_replaced"
+msgid "Pinned message replaced"
+msgstr ""
+
+msgctxt "chat.pinned"
+msgid "Pinned message"
+msgstr ""
+
+msgctxt "chat.pinned_success"
+msgid "Message pinned"
+msgstr ""
+
+msgctxt "chat.poll_create_error"
+msgid "Unable to create poll"
+msgstr ""
+
+msgctxt "chat.poll_created"
+msgid "Poll created"
+msgstr ""
+
+#. Keep these placeholders unchanged: {creator}.
+msgctxt "chat.poll_created_by"
+msgid "Poll created by {creator}"
+msgstr ""
+
+#. Keep these placeholders unchanged: {hours}, {days}.
+msgctxt "chat.poll_duration_invalid"
+msgid "Enter a duration from 1 to {hours} hours or 1 to {days} days"
+msgstr ""
+
+msgctxt "chat.poll_expire_error"
+msgid "Unable to expire poll"
+msgstr ""
+
+msgctxt "chat.poll_expired"
+msgid "Poll expired"
+msgstr ""
+
+#. Keep these placeholders unchanged: {time}.
+msgctxt "chat.poll_expired_at"
+msgid "Expired {time}"
+msgstr ""
+
+#. Keep these placeholders unchanged: {time}.
+msgctxt "chat.poll_expires_at"
+msgid "Expires {time}"
+msgstr ""
+
+msgctxt "chat.poll_group_only"
+msgid "Only group members can create polls"
+msgstr ""
+
+#. Keep these placeholders unchanged: {expiry}, {votes}, {creator}.
+msgctxt "chat.poll_meta"
+msgid "{expiry} · {votes} · by {creator}"
+msgstr ""
+
+msgctxt "chat.poll_option_empty"
+msgid "Fill in every option or remove the unused fields"
+msgstr ""
+
+#. Keep these placeholders unchanged: {number}.
+msgctxt "chat.poll_option_label"
+msgid "Option {number}"
+msgstr ""
+
+msgctxt "chat.poll_option_length"
+msgid "Each option must be 40 characters or fewer"
+msgstr ""
+
+msgctxt "chat.poll_options"
+msgid "Options"
+msgstr ""
+
+#. Keep these placeholders unchanged: {min}, {max}.
+msgctxt "chat.poll_options_count"
+msgid "Add between {min} and {max} options"
+msgstr ""
+
+msgctxt "chat.poll_options_unique"
+msgid "Poll options must be unique"
+msgstr ""
+
+msgctxt "chat.poll_question_empty"
+msgid "Enter a poll question"
+msgstr ""
+
+msgctxt "chat.poll_question_label"
+msgid "Question (max 40)"
+msgstr ""
+
+msgctxt "chat.poll_question_length"
+msgid "Question must be 40 characters or fewer"
+msgstr ""
+
+msgctxt "chat.poll_vote_error"
+msgid "Unable to submit vote"
+msgstr ""
+
+msgctxt "chat.replace"
+msgid "Replace"
+msgstr ""
+
+msgctxt "chat.remove_option"
+msgid "Remove"
+msgstr ""
+
+#. Keep these placeholders unchanged: {number}.
+msgctxt "chat.remove_numbered_option"
+msgid "Remove option {number}"
+msgstr ""
+
+msgctxt "chat.replace_pin"
+msgid "Replace pinned message?"
+msgstr ""
+
+msgctxt "chat.replace_pin_help"
+msgid "This chat already has a pinned message. Do you want to replace it?"
+msgstr ""
+
+msgctxt "chat.replacing"
+msgid "Replacing..."
+msgstr ""
+
+msgctxt "chat.unknown_user"
+msgid "Unknown user"
+msgstr ""
+
+#. Keep these placeholders unchanged: {name}.
+msgctxt "chat.deleted_user_label"
+msgid "{name} (deleted user)"
+msgstr ""
+
+msgctxt "chat.unpin"
+msgid "Unpin"
+msgstr ""
+
+msgctxt "chat.unpin_error"
+msgid "Unable to unpin message"
+msgstr ""
+
+#. Keep these placeholders unchanged: {count}.
+msgctxt "chat.vote_count_one"
+msgid "{count} vote"
+msgstr ""
+
+#. Keep these placeholders unchanged: {count}.
+msgctxt "chat.vote_count_other"
+msgid "{count} votes"
+msgstr ""
+
+msgctxt "common.language"
+msgid "Language"
+msgstr ""
+
+#. Keep these placeholders unchanged: {month}, {day}, {year}.
+msgctxt "dates.compact_date"
+msgid "{month} {day}, {year}"
+msgstr ""
+
+#. Keep these placeholders unchanged: {date}, {time}.
+msgctxt "dates.compact_date_time"
+msgid "{date}, {time}"
+msgstr ""
+
+msgctxt "dates.today"
+msgid "today"
+msgstr ""
+
+msgctxt "dates.yesterday"
+msgid "yesterday"
+msgstr ""
+
+msgctxt "dates.weekday_1"
+msgid "Monday"
+msgstr ""
+
+msgctxt "dates.weekday_2"
+msgid "Tuesday"
+msgstr ""
+
+msgctxt "dates.weekday_3"
+msgid "Wednesday"
+msgstr ""
+
+msgctxt "dates.weekday_4"
+msgid "Thursday"
+msgstr ""
+
+msgctxt "dates.weekday_5"
+msgid "Friday"
+msgstr ""
+
+msgctxt "dates.weekday_6"
+msgid "Saturday"
+msgstr ""
+
+msgctxt "dates.weekday_7"
+msgid "Sunday"
+msgstr ""
+
+msgctxt "dates.month_01"
+msgid "Jan"
+msgstr ""
+
+msgctxt "dates.month_02"
+msgid "Feb"
+msgstr ""
+
+msgctxt "dates.month_03"
+msgid "Mar"
+msgstr ""
+
+msgctxt "dates.month_04"
+msgid "Apr"
+msgstr ""
+
+msgctxt "dates.month_05"
+msgid "May"
+msgstr ""
+
+msgctxt "dates.month_06"
+msgid "Jun"
+msgstr ""
+
+msgctxt "dates.month_07"
+msgid "Jul"
+msgstr ""
+
+msgctxt "dates.month_08"
+msgid "Aug"
+msgstr ""
+
+msgctxt "dates.month_09"
+msgid "Sep"
+msgstr ""
+
+msgctxt "dates.month_10"
+msgid "Oct"
+msgstr ""
+
+msgctxt "dates.month_11"
+msgid "Nov"
+msgstr ""
+
+msgctxt "dates.month_12"
+msgid "Dec"
+msgstr ""
+
+msgctxt "documents.title"
+msgid "Documents"
+msgstr ""
+
+msgctxt "documents.upgrade"
+msgid "This update creates the shared documents table."
+msgstr ""
+
+msgctxt "documents.shared"
+msgid "Shared files"
+msgstr ""
+
+msgctxt "documents.groups"
+msgid "Groups"
+msgstr ""
+
+msgctxt "documents.folders"
+msgid "Group folders"
+msgstr ""
+
+msgctxt "documents.scope"
+msgid "Browse documents"
+msgstr ""
+
+msgctxt "documents.verify_content"
+msgid "Match content to file extension"
+msgstr ""
+
+msgctxt "documents.verify_content_help"
+msgid "When this check is off, files whose content does not match their extension are available as downloads only."
+msgstr ""
+
+msgctxt "documents.verify_content_on"
+msgid "On"
+msgstr ""
+
+msgctxt "documents.verify_content_off"
+msgid "Off"
+msgstr ""
+
+msgctxt "documents.search"
+msgid "File name"
+msgstr ""
+
+msgctxt "documents.type"
+msgid "File type"
+msgstr ""
+
+msgctxt "documents.all_types"
+msgid "All types"
+msgstr ""
+
+msgctxt "documents.type_images"
+msgid "Images"
+msgstr ""
+
+msgctxt "documents.type_video"
+msgid "Video"
+msgstr ""
+
+msgctxt "documents.type_audio"
+msgid "Audio"
+msgstr ""
+
+msgctxt "documents.type_pdf"
+msgid "PDF"
+msgstr ""
+
+msgctxt "documents.type_office"
+msgid "Office files"
+msgstr ""
+
+msgctxt "documents.type_archives"
+msgid "Archives"
+msgstr ""
+
+msgctxt "documents.type_other"
+msgid "Other files"
+msgstr ""
+
+msgctxt "documents.filter"
+msgid "Filter"
+msgstr ""
+
+msgctxt "documents.clear_filters"
+msgid "Clear filters"
+msgstr ""
+
+msgctxt "documents.no_shared"
+msgid "No shared files yet."
+msgstr ""
+
+msgctxt "documents.no_groups"
+msgid "Your groups have no attachments yet."
+msgstr ""
+
+msgctxt "documents.no_group_files"
+msgid "This group has no attachments yet."
+msgstr ""
+
+msgctxt "documents.no_matches"
+msgid "No files match these filters."
+msgstr ""
+
+msgctxt "documents.no_page_results"
+msgid "No results on this page."
+msgstr ""
+
+msgctxt "documents.folder_missing"
+msgid "This folder is unavailable."
+msgstr ""
+
+msgctxt "documents.folder_upgrade"
+msgid "This update adds shared document folders. Existing files stay at the root."
+msgstr ""
+
+msgctxt "documents.shared_folders"
+msgid "Shared folders"
+msgstr ""
+
+msgctxt "documents.root"
+msgid "Root"
+msgstr ""
+
+msgctxt "documents.new_folder"
+msgid "New folder"
+msgstr ""
+
+msgctxt "documents.folder_name"
+msgid "Folder name"
+msgstr ""
+
+msgctxt "documents.create_folder"
+msgid "Create folder"
+msgstr ""
+
+msgctxt "documents.delete_folder"
+msgid "Delete folder"
+msgstr ""
+
+msgctxt "documents.confirm_folder_delete"
+msgid "Delete this folder? Its files will return to the root."
+msgstr ""
+
+msgctxt "documents.no_folder_files"
+msgid "This folder is empty."
+msgstr ""
+
+msgctxt "documents.upload_to_root"
+msgid "The file will be uploaded to the root."
+msgstr ""
+
+msgctxt "documents.move_title"
+msgid "Move file"
+msgstr ""
+
+#. Keep these placeholders unchanged: {name}.
+msgctxt "documents.move_file"
+msgid "Move {name}"
+msgstr ""
+
+msgctxt "documents.destination"
+msgid "Destination"
+msgstr ""
+
+msgctxt "documents.choose_destination"
+msgid "Choose a destination"
+msgstr ""
+
+msgctxt "documents.move"
+msgid "Move"
+msgstr ""
+
+msgctxt "documents.folder_created"
+msgid "Folder created."
+msgstr ""
+
+msgctxt "documents.folder_deleted"
+msgid "Folder deleted."
+msgstr ""
+
+msgctxt "documents.moved"
+msgid "File moved."
+msgstr ""
+
+msgctxt "documents.invalid_folder_name"
+msgid "Enter a folder name of up to 100 characters."
+msgstr ""
+
+msgctxt "documents.folder_exists"
+msgid "A folder with this name already exists."
+msgstr ""
+
+msgctxt "documents.folder_delete_forbidden"
+msgid "You cannot delete this folder."
+msgstr ""
+
+msgctxt "documents.move_forbidden"
+msgid "You cannot move this file."
+msgstr ""
+
+msgctxt "documents.folder_limit"
+msgid "The shared library has reached its folder limit."
+msgstr ""
+
+msgctxt "documents.pagination"
+msgid "Document result pages"
+msgstr ""
+
+#. Keep these placeholders unchanged: {page}.
+msgctxt "documents.page_number"
+msgid "Page {page}"
+msgstr ""
+
+msgctxt "documents.previous_page"
+msgid "Previous page"
+msgstr ""
+
+msgctxt "documents.next_page"
+msgid "Next page"
+msgstr ""
+
+#. Keep these placeholders unchanged: {count}.
+msgctxt "documents.file_count"
+msgid "Files: {count}"
+msgstr ""
+
+#. Keep these placeholders unchanged: {name}.
+msgctxt "documents.download_file"
+msgid "Download {name}"
+msgstr ""
+
+#. Keep these placeholders unchanged: {name}.
+msgctxt "documents.preview_file"
+msgid "Open {name} in a new tab"
+msgstr ""
+
+msgctxt "documents.open_message"
+msgid "View message"
+msgstr ""
+
+msgctxt "documents.unknown_author"
+msgid "Unknown author"
+msgstr ""
+
+#. Keep these placeholders unchanged: {time}.
+msgctxt "documents.expires_at"
+msgid "Expires {time}"
+msgstr ""
+
+msgctxt "documents.add"
+msgid "Add a file"
+msgstr ""
+
+msgctxt "documents.drop_hint"
+msgid "Choose a file or drop it anywhere on this page."
+msgstr ""
+
+msgctxt "documents.drop_many"
+msgid "Choose one file at a time."
+msgstr ""
+
+msgctxt "documents.drop_unsupported"
+msgid "Could not add the dropped file. Use the file picker."
+msgstr ""
+
+msgctxt "documents.choose_file"
+msgid "File to upload"
+msgstr ""
+
+#. Keep these placeholders unchanged: {size}, {types}.
+msgctxt "documents.upload_limits"
+msgid "Maximum file size: {size}. Allowed formats: {types}."
+msgstr ""
+
+msgctxt "documents.ephemeral"
+msgid "Expiration"
+msgstr ""
+
+msgctxt "documents.expiration_duration"
+msgid "Expires after"
+msgstr ""
+
+msgctxt "documents.expiration_day"
+msgid "1 day"
+msgstr ""
+
+msgctxt "documents.expiration_week"
+msgid "1 week"
+msgstr ""
+
+msgctxt "documents.expiration_month"
+msgid "1 month"
+msgstr ""
+
+msgctxt "documents.expiration_year"
+msgid "1 year"
+msgstr ""
+
+msgctxt "documents.member_delete"
+msgid "Allow other members to delete this file"
+msgstr ""
+
+msgctxt "documents.upload"
+msgid "Upload"
+msgstr ""
+
+msgctxt "documents.uploading"
+msgid "Uploading the file…"
+msgstr ""
+
+#. Keep these placeholders unchanged: {name}.
+msgctxt "documents.delete_file"
+msgid "Delete {name}"
+msgstr ""
+
+msgctxt "documents.confirm_delete"
+msgid "Delete this file permanently?"
+msgstr ""
+
+msgctxt "documents.settings_intro"
+msgid "Make shared files and group attachment folders available to members."
+msgstr ""
+
+msgctxt "documents.settings_limits"
+msgid "Set allowed file types and the upload limit in Attachment settings."
+msgstr ""
+
+msgctxt "documents.enabled"
+msgid "Documents are available to members."
+msgstr ""
+
+msgctxt "documents.disabled"
+msgid "Documents are hidden."
+msgstr ""
+
+msgctxt "documents.activate"
+msgid "Enable Documents"
+msgstr ""
+
+msgctxt "documents.disable_keep"
+msgid "Disable and keep files"
+msgstr ""
+
+msgctxt "documents.disable_purge"
+msgid "Disable and delete files"
+msgstr ""
+
+msgctxt "documents.disable_purge_prompt"
+msgid "Permanently delete shared files"
+msgstr ""
+
+msgctxt "documents.purge_scope"
+msgid "Shared uploads become unavailable immediately. The server finishes deleting them in batches during subsequent visits. Conversation attachments are kept."
+msgstr ""
+
+msgctxt "documents.current_password"
+msgid "Current password"
+msgstr ""
+
+msgctxt "documents.uploaded"
+msgid "File uploaded."
+msgstr ""
+
+msgctxt "documents.deleted"
+msgid "File deleted."
+msgstr ""
+
+msgctxt "documents.settings_saved"
+msgid "Document settings saved."
+msgstr ""
+
+msgctxt "documents.invalid_options"
+msgid "Check the options and try again."
+msgstr ""
+
+msgctxt "documents.busy"
+msgid "Document storage is busy. Try again in a moment."
+msgstr ""
+
+msgctxt "documents.not_found"
+msgid "This file is unavailable."
+msgstr ""
+
+msgctxt "documents.delete_forbidden"
+msgid "You cannot delete this file."
+msgstr ""
+
+msgctxt "documents.delete_failed"
+msgid "Could not delete the file. Try again."
+msgstr ""
+
+msgctxt "documents.password_invalid"
+msgid "The current password is incorrect."
+msgstr ""
+
+msgctxt "documents.password_rate_limited"
+msgid "Too many attempts. Try again later."
+msgstr ""
+
+msgctxt "error.session_auto_start"
+msgid "Causette requires PHP sessions with automatic session start disabled."
+msgstr ""
+
+msgctxt "error.configured_https_required"
+msgid "Open Causette using the configured HTTPS address."
+msgstr ""
+
+msgctxt "error.invalid_proxy_scheme"
+msgid "The approved proxy did not report a valid request scheme."
+msgstr ""
+
+msgctxt "error.https_page_required"
+msgid "Open the HTTPS page before submitting this request."
+msgstr ""
+
+msgctxt "error.session_start_failed"
+msgid "Causette could not start a protected session."
+msgstr ""
+
+msgctxt "error.database_configuration_mismatch"
+msgid "The Causette private configuration does not match the selected database."
+msgstr ""
+
+msgctxt "error.forbidden"
+msgid "Forbidden"
+msgstr ""
+
+msgctxt "error.forbidden_help"
+msgid "You do not have permission to access this resource."
+msgstr ""
+
+msgctxt "error.not_found"
+msgid "Not Found"
+msgstr ""
+
+msgctxt "error.not_found_help"
+msgid "The page you are looking for could not be found."
+msgstr ""
+
+msgctxt "error.session_expired"
+msgid "Session Expired"
+msgstr ""
+
+msgctxt "error.session_expired_help"
+msgid "Your session has expired or the request could not be verified. Please go back and try again."
+msgstr ""
+
+msgctxt "error.failed_dependency"
+msgid "Failed Dependency"
+msgstr ""
+
+msgctxt "error.failed_dependency_help"
+msgid "Causette has not been installed yet. Please initialize the application."
+msgstr ""
+
+msgctxt "error.server_error"
+msgid "Server Error"
+msgstr ""
+
+msgctxt "error.server_error_help"
+msgid "Something went wrong on our side."
+msgstr ""
+
+msgctxt "error.error"
+msgid "Error"
+msgstr ""
+
+msgctxt "error.error_help"
+msgid "An unexpected error occurred."
+msgstr ""
+
+msgctxt "error.back_home"
+msgid "Back to home"
+msgstr ""
+
+msgctxt "error.too_many_requests"
+msgid "Too Many Requests"
+msgstr ""
+
+#. Keep these placeholders unchanged: {value}.
+msgctxt "error.debug_message"
+msgid "Message: {value}"
+msgstr ""
+
+#. Keep these placeholders unchanged: {value}.
+msgctxt "error.debug_application_version"
+msgid "App Version: {value}"
+msgstr ""
+
+#. Keep these placeholders unchanged: {value}.
+msgctxt "error.debug_database_version"
+msgid "Database Version: {value}"
+msgstr ""
+
+msgctxt "error.version_unknown"
+msgid "unknown"
+msgstr ""
+
+msgctxt "error.version_unavailable"
+msgid "unavailable"
+msgstr ""
+
+#. Keep these placeholders unchanged: {value}.
+msgctxt "error.debug_file"
+msgid "File: {value}"
+msgstr ""
+
+#. Keep these placeholders unchanged: {value}.
+msgctxt "error.debug_line"
+msgid "Line: {value}"
+msgstr ""
+
+msgctxt "error.debug_trace"
+msgid "Trace:"
+msgstr ""
+
+msgctxt "feedback.mail_test_missing_settings"
+msgid "Configure the delivery method and its required settings before sending a test email."
+msgstr ""
+
+msgctxt "feedback.mail_test_delivery_failed"
+msgid "The selected delivery method could not send the test message."
+msgstr ""
+
+msgctxt "feedback.mail_settings_invalid"
+msgid "Check the delivery method, sender address and SMTP settings."
+msgstr ""
+
+msgctxt "feedback.api_key_expired"
+msgid "API key expired successfully."
+msgstr ""
+
+msgctxt "feedback.chat_not_found"
+msgid "That chat was not found."
+msgstr ""
+
+msgctxt "feedback.report_handled"
+msgid "Report marked as handled."
+msgstr ""
+
+msgctxt "feedback.report_invalid_selection"
+msgid "Invalid report."
+msgstr ""
+
+msgctxt "feedback.report_missing_or_handled"
+msgid "Report not found or already handled."
+msgstr ""
+
+msgctxt "feedback.trash_permanently_deleted"
+msgid "Chat permanently deleted."
+msgstr ""
+
+msgctxt "feedback.trash_chat_not_found"
+msgid "Deleted chat not found."
+msgstr ""
+
+msgctxt "feedback.trash_delete_failed"
+msgid "Unable to permanently delete chat."
+msgstr ""
+
+msgctxt "feedback.user_not_found"
+msgid "That user was not found."
+msgstr ""
+
+msgctxt "feedback.update_complete"
+msgid "Database updated successfully."
+msgstr ""
+
+msgctxt "feedback.invalid_or_expired_code"
+msgid "Invalid or expired code."
+msgstr ""
+
+msgctxt "feedback.verification_exhausted"
+msgid "This code expired or reached its attempt limit. Request a new code."
+msgstr ""
+
+msgctxt "feedback.verification_rate_limit"
+msgid "Too many code requests. Please wait before requesting another code."
+msgstr ""
+
+msgctxt "feedback.verification_email_failed"
+msgid "The verification email could not be sent. Try again later."
+msgstr ""
+
+msgctxt "feedback.verification_email_sent"
+msgid "Verification code sent to your email."
+msgstr ""
+
+msgctxt "feedback.verification_code_renewed"
+msgid "A new verification code was sent."
+msgstr ""
+
+msgctxt "feedback.integration_storage_error"
+msgid "Could not protect the integration settings. Check the private encryption key file and credential upgrade."
+msgstr ""
+
+msgctxt "feedback.email_saved"
+msgid "Email updated successfully."
+msgstr ""
+
+msgctxt "feedback.email_change_sent"
+msgid "Verification code sent to your new email address."
+msgstr ""
+
+msgctxt "feedback.password_saved"
+msgid "Password updated. Other devices were signed out."
+msgstr ""
+
+msgctxt "feedback.username_saved"
+msgid "Username updated successfully."
+msgstr ""
+
+msgctxt "feedback.avatar_saved"
+msgid "Avatar updated successfully."
+msgstr ""
+
+msgctxt "feedback.avatar_removed"
+msgid "Avatar removed successfully."
+msgstr ""
+
+msgctxt "feedback.notifications_saved"
+msgid "Notification settings saved successfully."
+msgstr ""
+
+msgctxt "feedback.timezone_saved"
+msgid "Time zone saved successfully."
+msgstr ""
+
+msgctxt "feedback.preferences_saved"
+msgid "Preferences saved successfully."
+msgstr ""
+
+msgctxt "feedback.invite_created"
+msgid "Invite code generated."
+msgstr ""
+
+msgctxt "feedback.invite_deleted"
+msgid "Invite code deleted."
+msgstr ""
+
+msgctxt "feedback.session_exited"
+msgid "Session ended successfully."
+msgstr ""
+
+msgctxt "feedback.mail_saved"
+msgid "Mail settings saved."
+msgstr ""
+
+msgctxt "feedback.push_saved"
+msgid "Push notification settings saved."
+msgstr ""
+
+msgctxt "feedback.mail_test_sent"
+msgid "Test email sent — check your inbox to confirm it arrived."
+msgstr ""
+
+msgctxt "feedback.accounts_saved"
+msgid "Account settings saved."
+msgstr ""
+
+msgctxt "feedback.settings_saved"
+msgid "Settings saved."
+msgstr ""
+
+msgctxt "feedback.attachments_saved"
+msgid "Attachment settings saved."
+msgstr ""
+
+msgctxt "feedback.captcha_saved"
+msgid "Captcha settings saved."
+msgstr ""
+
+msgctxt "feedback.announcement_saved"
+msgid "Announcement saved."
+msgstr ""
+
+msgctxt "feedback.storage_recalculated"
+msgid "Storage size recalculated."
+msgstr ""
+
+msgctxt "feedback.invite_limit"
+msgid "Invite limit reached. You cannot generate more codes right now."
+msgstr ""
+
+msgctxt "feedback.invite_quota_invalid"
+msgid "Enter a whole number from 0 to 100 for the invitation quota."
+msgstr ""
+
+msgctxt "feedback.invite_disabled"
+msgid "Invite generation is currently disabled."
+msgstr ""
+
+msgctxt "feedback.invite_delete_unavailable"
+msgid "This invite code cannot be deleted."
+msgstr ""
+
+msgctxt "feedback.email_invalid"
+msgid "Please enter a valid email address."
+msgstr ""
+
+msgctxt "feedback.email_taken"
+msgid "That email address is already in use."
+msgstr ""
+
+msgctxt "feedback.email_change_code_invalid"
+msgid "Verification code is invalid."
+msgstr ""
+
+msgctxt "feedback.email_change_expired"
+msgid "Email change request expired. Please start again."
+msgstr ""
+
+msgctxt "feedback.email_change_limit"
+msgid "Too many verification requests. Try again in a few minutes."
+msgstr ""
+
+msgctxt "feedback.email_change_delivery_failed"
+msgid "Could not send the verification email."
+msgstr ""
+
+msgctxt "feedback.email_change_password_invalid"
+msgid "Enter your current password and try again."
+msgstr ""
+
+msgctxt "feedback.password_current_invalid"
+msgid "Current password is incorrect."
+msgstr ""
+
+msgctxt "feedback.password_invalid"
+msgid "New password must be at least 8 characters."
+msgstr ""
+
+msgctxt "feedback.password_mismatch"
+msgid "Password confirmation does not match."
+msgstr ""
+
+msgctxt "feedback.username_invalid"
+msgid "Username must be 4-32 characters, start with a letter, and only contain lowercase letters and numbers."
+msgstr ""
+
+msgctxt "feedback.username_same"
+msgid "New username must be different from your current username."
+msgstr ""
+
+msgctxt "feedback.username_taken"
+msgid "That username is unavailable."
+msgstr ""
+
+msgctxt "feedback.username_cooldown"
+msgid "Username was changed recently. Please try again after the cooldown period."
+msgstr ""
+
+msgctxt "feedback.avatar_invalid_type"
+msgid "Avatar must be a JPG or PNG image."
+msgstr ""
+
+msgctxt "feedback.avatar_too_large"
+msgid "Image is too large. Maximum size is 2048 x 2048 pixels."
+msgstr ""
+
+msgctxt "feedback.avatar_upload_failed"
+msgid "Avatar upload failed. Please try again."
+msgstr ""
+
+msgctxt "feedback.session_not_found"
+msgid "Session no longer exists or cannot be ended."
+msgstr ""
+
+msgctxt "feedback.storage_recalculate_failed"
+msgid "Could not recalculate storage size right now."
+msgstr ""
+
+msgctxt "feedback.totp_enabled"
+msgid "Authenticator app enabled successfully."
+msgstr ""
+
+msgctxt "feedback.totp_disabled"
+msgid "Authenticator app disabled."
+msgstr ""
+
+msgctxt "feedback.totp_trust_revoked"
+msgid "Trusted browsers revoked."
+msgstr ""
+
+msgctxt "feedback.totp_frequency_saved"
+msgid "Verification preference saved."
+msgstr ""
+
+msgctxt "feedback.totp_challenge_limit"
+msgid "Too many setup requests. Try again in a few minutes."
+msgstr ""
+
+msgctxt "feedback.totp_frequency_invalid"
+msgid "This verification preference is unavailable."
+msgstr ""
+
+msgctxt "feedback.totp_already_enabled"
+msgid "Authenticator app is already enabled."
+msgstr ""
+
+msgctxt "feedback.totp_setup_expired"
+msgid "Setup session expired. Please try again."
+msgstr ""
+
+msgctxt "feedback.totp_invalid_code"
+msgid "Invalid code. Please try again."
+msgstr ""
+
+msgctxt "feedback.totp_password_invalid"
+msgid "Incorrect password."
+msgstr ""
+
+#. Keep these placeholders unchanged: {actor}.
+msgctxt "history.user_auto_joined"
+msgid "{actor} automatically joined the group"
+msgstr ""
+
+#. Keep these placeholders unchanged: {actor}.
+msgctxt "history.group_created"
+msgid "{actor} created the group"
+msgstr ""
+
+#. Keep these placeholders unchanged: {actor}, {member}.
+msgctxt "history.user_added"
+msgid "{actor} added {member} to group"
+msgstr ""
+
+#. Keep these placeholders unchanged: {actor}, {member}.
+msgctxt "history.user_removed"
+msgid "{actor} removed {member} from group"
+msgstr ""
+
+#. Keep these placeholders unchanged: {actor}, {member}.
+msgctxt "history.ownership_transferred"
+msgid "{actor} transferred group ownership to {member}"
+msgstr ""
+
+#. Keep these placeholders unchanged: {actor}.
+msgctxt "history.user_left"
+msgid "{actor} left the group"
+msgstr ""
+
+#. Keep these placeholders unchanged: {path}.
+msgctxt "history.user_deleted"
+msgid "User deleted. {path}"
+msgstr ""
+
+#. Keep these placeholders unchanged: {actor}.
+msgctxt "history.ownership_taken"
+msgid "{actor} took group ownership"
+msgstr ""
+
+#. Keep these placeholders unchanged: {actor}, {member}.
+msgctxt "history.ownership_taken_from"
+msgid "{actor} took group ownership from {member}"
+msgstr ""
+
+#. Keep these placeholders unchanged: {actor}, {member}.
+msgctxt "history.moderator_promoted"
+msgid "{actor} promoted {member} to moderator"
+msgstr ""
+
+#. Keep these placeholders unchanged: {actor}, {member}.
+msgctxt "history.moderator_demoted"
+msgid "{actor} removed moderator role from {member}"
+msgstr ""
+
+#. Keep these placeholders unchanged: {actor}, {member}.
+msgctxt "history.user_muted"
+msgid "{actor} muted {member}"
+msgstr ""
+
+#. Keep these placeholders unchanged: {actor}, {member}.
+msgctxt "history.user_unmuted"
+msgid "{actor} unmuted {member}"
+msgstr ""
+
+#. Keep these placeholders unchanged: {actor}, {member}.
+msgctxt "history.join_request_approved"
+msgid "{actor} approved join request for {member}"
+msgstr ""
+
+#. Keep these placeholders unchanged: {actor}, {member}.
+msgctxt "history.join_request_denied"
+msgid "{actor} denied join request for {member}"
+msgstr ""
+
+#. Keep these placeholders unchanged: {previous}, {current}.
+msgctxt "history.chat_renamed"
+msgid "Chat renamed from {previous} to {current}"
+msgstr ""
+
+#. Keep these placeholders unchanged: {actor}.
+msgctxt "history.poll_expired"
+msgid "Poll expired by {actor}"
+msgstr ""
+
+#. Keep these placeholders unchanged: {actor}, {question}.
+msgctxt "history.poll_expired_with_question"
+msgid "Poll expired by {actor}: {question}"
+msgstr ""
+
+#. Keep these placeholders unchanged: {option}, {votes}.
+msgctxt "history.poll_result"
+msgid "• {option} — {votes}"
+msgstr ""
+
+msgctxt "install.import_title"
+msgid "Import Prologue 1.0.1"
+msgstr ""
+
+msgctxt "install.import_intro"
+msgid "Use an existing administrator account from the restored database. The import retires the old sessions, API keys and pending sign-in codes."
+msgstr ""
+
+msgctxt "install.import_backup"
+msgid "I have a separate backup of the database and private files, and this site uses a restored copy."
+msgstr ""
+
+msgctxt "install.import_submit"
+msgid "Prepare the imported data"
+msgstr ""
+
+msgctxt "install.import_success"
+msgid "Prologue data is ready for the Causette update."
+msgstr ""
+
+msgctxt "install.import_next"
+msgid "Sign in again as an administrator and open the update page to finish."
+msgstr ""
+
+msgctxt "install.import_source"
+msgid "Choose the supported Prologue 1.0.1 import source in the private setup file."
+msgstr ""
+
+msgctxt "install.import_administrator"
+msgid "Use the username and password of an active, verified administrator from the backup."
+msgstr ""
+
+msgctxt "install.import_schema"
+msgid "The database does not match the supported Prologue 1.0.1 schema."
+msgstr ""
+
+msgctxt "install.import_charset"
+msgid "Some restored tables or text columns are not UTF-8. Convert the restored copy to utf8mb4 in phpMyAdmin, verify the text, and retry."
+msgstr ""
+
+msgctxt "install.import_keys"
+msgid "Restore the private import journal and integration key file that belong to this database, then retry."
+msgstr ""
+
+msgctxt "install.import_reauthorize"
+msgid "There were too many administrator sign-in attempts. Enter the operator token again to continue."
+msgstr ""
+
+msgctxt "install.import_version"
+msgid "Select a Prologue 1.0.1 database backup and a Causette package that supports its update."
+msgstr ""
+
+msgctxt "install.import_space"
+msgid "Free at least 1 MiB in private storage for the import files, then retry."
+msgstr ""
+
+msgctxt "install.import_attachments"
+msgid "A sampled attachment is missing, unreadable or has a different size. Restore the matching private files and retry."
+msgstr ""
+
+msgctxt "install.import_totp"
+msgid "Set the original Prologue encryption secret in the private setup file. Confirmed authenticator records could not be read."
+msgstr ""
+
+msgctxt "install.title"
+msgid "Causette setup"
+msgstr ""
+
+msgctxt "install.unavailable"
+msgid "Causette setup is unavailable."
+msgstr ""
+
+msgctxt "install.unavailable_config"
+msgid "Causette setup is unavailable. Check the private setup configuration."
+msgstr ""
+
+msgctxt "install.configuration_error"
+msgid "Causette could not validate its private site configuration."
+msgstr ""
+
+msgctxt "install.required"
+msgid "Causette setup is required."
+msgstr ""
+
+msgctxt "install.csrf"
+msgid "Reload the setup page before submitting the form."
+msgstr ""
+
+msgctxt "install.token_required"
+msgid "Enter the operator token before starting setup."
+msgstr ""
+
+msgctxt "install.rate_limit"
+msgid "Too many attempts in this session. Try again in 15 minutes."
+msgstr ""
+
+msgctxt "install.token_rejected"
+msgid "The operator token was not accepted."
+msgstr ""
+
+msgctxt "install.protected_session"
+msgid "Setup could not start a protected session."
+msgstr ""
+
+msgctxt "install.php_version"
+msgid "Select PHP 8.4 or later in the hosting panel."
+msgstr ""
+
+#. Keep these placeholders unchanged: {extensions}.
+msgctxt "install.extensions"
+msgid "Enable the required PHP extensions in the hosting panel: {extensions}."
+msgstr ""
+
+msgctxt "install.storage_writable"
+msgid "The private storage directories must exist and be writable."
+msgstr ""
+
+msgctxt "install.lock_open"
+msgid "The private setup lock could not be opened."
+msgstr ""
+
+msgctxt "install.lock_busy"
+msgid "Setup is already running. Try again after it finishes."
+msgstr ""
+
+msgctxt "install.database_error"
+msgid "MySQL could not complete setup. Check the dedicated database account and permissions in the hosting panel."
+msgstr ""
+
+msgctxt "install.retry"
+msgid "Setup stopped. Use the same private file and database to retry."
+msgstr ""
+
+msgctxt "install.error_summary"
+msgid "Check the information below"
+msgstr ""
+
+msgctxt "install.operator_intro"
+msgid "Enter the token you placed in the private setup file through your hosting panel."
+msgstr ""
+
+msgctxt "install.operator_token"
+msgid "Operator token"
+msgstr ""
+
+msgctxt "install.continue"
+msgid "Continue"
+msgstr ""
+
+msgctxt "install.admin_intro"
+msgid "Create the first administrator. Setup will use the dedicated database configured in the private file."
+msgstr ""
+
+msgctxt "install.username"
+msgid "Administrator username"
+msgstr ""
+
+msgctxt "install.username_help"
+msgid "Use 4 to 32 lowercase letters (a–z) or digits. Start with a letter."
+msgstr ""
+
+msgctxt "install.username_invalid"
+msgid "The username must contain 4 to 32 lowercase letters (a–z) or digits and start with a letter."
+msgstr ""
+
+msgctxt "install.email"
+msgid "Administrator email"
+msgstr ""
+
+msgctxt "install.email_invalid"
+msgid "Enter a valid administrator email address."
+msgstr ""
+
+msgctxt "install.password"
+msgid "Administrator password"
+msgstr ""
+
+msgctxt "install.password_help"
+msgid "Use a unique password of 15–72 bytes. Accented letters and emoji can take more than one byte each."
+msgstr ""
+
+msgctxt "install.password_invalid"
+msgid "The password must be between 15 and 72 bytes and contain no null character."
+msgstr ""
+
+msgctxt "install.submit"
+msgid "Install Causette"
+msgstr ""
+
+msgctxt "install.success"
+msgid "Causette is installed. You can now sign in with the administrator account."
+msgstr ""
+
+msgctxt "install.database_version"
+msgid "Database server"
+msgstr ""
+
+msgctxt "install.sign_in"
+msgid "Sign in"
+msgstr ""
+
+msgctxt "install.private_permissions"
+msgid "A private setup file is missing or its permissions are too broad."
+msgstr ""
+
+msgctxt "install.private_read"
+msgid "A private setup file is unreadable or exceeds its size limit."
+msgstr ""
+
+msgctxt "install.private_invalid"
+msgid "A private setup file is invalid."
+msgstr ""
+
+msgctxt "install.private_writable"
+msgid "The private directory is not writable."
+msgstr ""
+
+msgctxt "install.private_protect"
+msgid "Could not protect a private setup file."
+msgstr ""
+
+msgctxt "install.private_write"
+msgid "Could not write a private setup file."
+msgstr ""
+
+msgctxt "install.database_config"
+msgid "Configure the database in the private setup file."
+msgstr ""
+
+msgctxt "install.database_account"
+msgid "Configure a dedicated MySQL account in the private setup file."
+msgstr ""
+
+msgctxt "install.private_key"
+msgid "A private key is invalid."
+msgstr ""
+
+msgctxt "install.installation_identity"
+msgid "The installation identity is invalid."
+msgstr ""
+
+msgctxt "install.canonical_https"
+msgid "Configure the canonical HTTPS address and any trusted proxies in the private setup file."
+msgstr ""
+
+msgctxt "install.innodb"
+msgid "Setup requires a selected database with InnoDB pages of at least 16 KiB."
+msgstr ""
+
+msgctxt "install.database_lock"
+msgid "The database setup lock is unavailable. Try again after the other request finishes."
+msgstr ""
+
+msgctxt "install.schema_missing"
+msgid "The installation package is missing its initial schema."
+msgstr ""
+
+msgctxt "install.schema_step"
+msgid "The installation package contains an unrecognized schema step."
+msgstr ""
+
+msgctxt "install.schema_incomplete"
+msgid "The installation package contains an incomplete schema."
+msgstr ""
+
+msgctxt "install.progress_mismatch"
+msgid "The saved setup progress does not match this database and package."
+msgstr ""
+
+msgctxt "install.database_not_empty"
+msgid "Select a new, empty database for a fresh installation."
+msgstr ""
+
+msgctxt "install.interrupted_schema"
+msgid "The database tables do not match the interrupted setup. Restore the test database or select a new one."
+msgstr ""
+
+msgctxt "install.schema_verification"
+msgid "The initial schema could not be verified after creation."
+msgstr ""
+
+msgctxt "install.database_identity"
+msgid "The database has a different installation identity."
+msgstr ""
+
+msgctxt "install.original_administrator"
+msgid "Resume setup with the administrator details from the original submission."
+msgstr ""
+
+msgctxt "install.unexpected_table"
+msgid "The database contains a table outside the expected installation layout."
+msgstr ""
+
+msgctxt "install.database_changed"
+msgid "The database was modified outside the installer. Restore it or select a dedicated database."
+msgstr ""
+
+msgctxt "login.welcome"
+msgid "Welcome back!"
+msgstr ""
+
+msgctxt "login.banned"
+msgid "Your account has been banned."
+msgstr ""
+
+msgctxt "login.too_many"
+msgid "Too many attempts - please try again in a few minutes."
+msgstr ""
+
+msgctxt "login.captcha"
+msgid "Captcha verification failed. Please try again."
+msgstr ""
+
+msgctxt "login.mfa_unavailable"
+msgid "Sign-in verification could not start. Please try again later."
+msgstr ""
+
+msgctxt "login.mfa_expired"
+msgid "The verification request expired or reached its attempt limit. Sign in again."
+msgstr ""
+
+msgctxt "login.failed"
+msgid "Login failed. Check your credentials."
+msgstr ""
+
+msgctxt "login.installed"
+msgid "Installation complete. You can now log in."
+msgstr ""
+
+msgctxt "login.reset"
+msgid "Password reset successfully. Log in with your new password."
+msgstr ""
+
+msgctxt "login.verified"
+msgid "Email verified. Sign in to continue."
+msgstr ""
+
+msgctxt "login.registered"
+msgid "Account created. Sign in to continue."
+msgstr ""
+
+msgctxt "login.session_exited"
+msgid "Session ended successfully."
+msgstr ""
+
+msgctxt "login.update_complete"
+msgid "Database updated successfully."
+msgstr ""
+
+msgctxt "login.identifier"
+msgid "Email or username"
+msgstr ""
+
+msgctxt "login.password"
+msgid "Password"
+msgstr ""
+
+msgctxt "login.remember"
+msgid "Remember me"
+msgstr ""
+
+msgctxt "login.submit"
+msgid "Log in"
+msgstr ""
+
+msgctxt "login.join"
+msgid "Join this community"
+msgstr ""
+
+msgctxt "login.create_account"
+msgid "Create account"
+msgstr ""
+
+msgctxt "login.forgot"
+msgid "Forgot your password?"
+msgstr ""
+
+msgctxt "login.reset_request"
+msgid "Request password reset"
+msgstr ""
+
+msgctxt "mail.smtp_test_subject"
+msgid "Causette mail test"
+msgstr ""
+
+msgctxt "mail.smtp_test_body"
+msgid "This is a test email from your Causette installation. If you received this, mail is configured correctly."
+msgstr ""
+
+msgctxt "mail.registration_subject"
+msgid "New user registered"
+msgstr ""
+
+msgctxt "mail.registration_intro"
+msgid "A new user has registered on Causette."
+msgstr ""
+
+msgctxt "mail.registration_username"
+msgid "Username:"
+msgstr ""
+
+msgctxt "mail.registration_email"
+msgid "Email:"
+msgstr ""
+
+msgctxt "mail.registration_ip"
+msgid "IP address:"
+msgstr ""
+
+msgctxt "mail.registration_referrer"
+msgid "Referred by:"
+msgstr ""
+
+msgctxt "mail.registration_no_referrer"
+msgid "None"
+msgstr ""
+
+msgctxt "mail.password_reset_subject"
+msgid "Causette Password Reset"
+msgstr ""
+
+#. Keep these placeholders unchanged: {link}.
+msgctxt "mail.password_reset_body"
+msgid "Reset your password: {link}"
+msgstr ""
+
+msgctxt "mail.account_verification_subject"
+msgid "Verify your Causette account"
+msgstr ""
+
+#. Keep these placeholders unchanged: {code}, {minutes}.
+msgctxt "mail.account_verification_body"
+msgid "Your verification code is {code} (valid {minutes} minutes)."
+msgstr ""
+
+msgctxt "mail.email_change_subject"
+msgid "Confirm your new Causette email"
+msgstr ""
+
+#. Keep these placeholders unchanged: {code}, {minutes}.
+msgctxt "mail.email_change_body"
+msgid "Your email change verification code is {code} (valid {minutes} minutes)."
+msgstr ""
+
+msgctxt "mail.login_code_subject"
+msgid "Your Causette 2FA Code"
+msgstr ""
+
+#. Keep these placeholders unchanged: {code}, {minutes}.
+msgctxt "mail.login_code_body"
+msgid "Your login code is {code} (valid {minutes} minutes)."
+msgstr ""
+
+msgctxt "notifications.friend_request_title"
+msgid "Friend Request"
+msgstr ""
+
+#. Keep these placeholders unchanged: {username}.
+msgctxt "notifications.friend_request_message"
+msgid "{username} sent you a friend request"
+msgstr ""
+
+msgctxt "notifications.friend_request_accepted_title"
+msgid "Friend Request Accepted"
+msgstr ""
+
+#. Keep these placeholders unchanged: {username}.
+msgctxt "notifications.friend_request_accepted_message"
+msgid "{username} accepted your request"
+msgstr ""
+
+msgctxt "notifications.new_message_title"
+msgid "New Message"
+msgstr ""
+
+#. Keep these placeholders unchanged: {username}.
+msgctxt "notifications.direct_message_title"
+msgid "{username} sent you a message"
+msgstr ""
+
+#. Keep these placeholders unchanged: {username}.
+msgctxt "notifications.group_message_title"
+msgid "New message from {username}"
+msgstr ""
+
+msgctxt "notifications.group_join_request_title"
+msgid "Group join request"
+msgstr ""
+
+#. Keep these placeholders unchanged: {username}.
+msgctxt "notifications.group_join_request_message"
+msgid "{username} requested to join this group"
+msgstr ""
+
+msgctxt "notifications.group_join_approved_title"
+msgid "Group request approved"
+msgstr ""
+
+msgctxt "notifications.group_join_approved_message"
+msgid "Your request to join this group was approved"
+msgstr ""
+
+msgctxt "notifications.group_join_denied_title"
+msgid "Group request denied"
+msgstr ""
+
+msgctxt "notifications.group_join_denied_message"
+msgid "Your request to join this group was denied"
+msgstr ""
+
+msgctxt "notifications.call_declined_title"
+msgid "Call Declined"
+msgstr ""
+
+#. Keep these placeholders unchanged: {username}.
+msgctxt "notifications.call_declined_message"
+msgid "{username} declined your call"
+msgstr ""
+
+msgctxt "notifications.call_poke_title"
+msgid "Call Poke"
+msgstr ""
+
+#. Keep these placeholders unchanged: {username}.
+msgctxt "notifications.call_poke_message"
+msgid "{username} poked you to join the call"
+msgstr ""
+
+msgctxt "notifications.post_reaction_title"
+msgid "Post Reaction"
+msgstr ""
+
+#. Keep these placeholders unchanged: {username}, {reaction}.
+msgctxt "notifications.post_reaction_message"
+msgid "{username} reacted with {reaction} to your post"
+msgstr ""
+
+msgctxt "notifications.report_title"
+msgid "New Report"
+msgstr ""
+
+msgctxt "notifications.report_message"
+msgid "A new report was submitted and is pending review."
+msgstr ""
+
+msgctxt "notifications.browser_notice_title"
+msgid "Browser Notice"
+msgstr ""
+
+msgctxt "notifications.safari_desktop_notice"
+msgid "Some features may be limited or behave differently in Safari. Recommended browsers include Firefox, Edge, and Chrome."
+msgstr ""
+
+msgctxt "notifications.someone"
+msgid "Someone"
+msgstr ""
+
+msgctxt "notifications.a_user"
+msgid "A user"
+msgstr ""
+
+msgctxt "reactions.1f44d"
+msgid "Like"
+msgstr ""
+
+msgctxt "reactions.1f44e"
+msgid "Dislike"
+msgstr ""
+
+msgctxt "reactions.2665"
+msgid "Love"
+msgstr ""
+
+msgctxt "reactions.1f923"
+msgid "Laugh"
+msgstr ""
+
+msgctxt "reactions.1f622"
+msgid "Cry"
+msgstr ""
+
+msgctxt "reactions.1f436"
+msgid "Pup"
+msgstr ""
+
+msgctxt "reactions.1f4a9"
+msgid "Poop"
+msgstr ""
+
+msgctxt "reactions.1f389"
+msgid "Celebrate"
+msgstr ""
+
+msgctxt "reactions.1f525"
+msgid "Fire"
+msgstr ""
+
+msgctxt "reactions.1f44f"
+msgid "Applaud"
+msgstr ""
+
+msgctxt "reactions.1f64c"
+msgid "Hooray"
+msgstr ""
+
+msgctxt "reactions.1f62e"
+msgid "Surprised"
+msgstr ""
+
+msgctxt "reactions.1f914"
+msgid "Thinking"
+msgstr ""
+
+msgctxt "reactions.1f602"
+msgid "Tears of joy"
+msgstr ""
+
+msgctxt "reactions.1f60d"
+msgid "Heart eyes"
+msgstr ""
+
+msgctxt "reactions.1f929"
+msgid "Amazed"
+msgstr ""
+
+msgctxt "reactions.1f60e"
+msgid "Cool"
+msgstr ""
+
+msgctxt "reactions.1f64f"
+msgid "Thank you"
+msgstr ""
+
+msgctxt "reactions.1f680"
+msgid "Rocket"
+msgstr ""
+
+msgctxt "reactions.1f4af"
+msgid "Hundred points"
+msgstr ""
+
+msgctxt "reactions.2728"
+msgid "Sparkles"
+msgstr ""
+
+msgctxt "reactions.1f600"
+msgid "Grin"
+msgstr ""
+
+msgctxt "reactions.1f601"
+msgid "Beaming"
+msgstr ""
+
+msgctxt "reactions.1f605"
+msgid "Nervous laugh"
+msgstr ""
+
+msgctxt "reactions.1f642"
+msgid "Smile"
+msgstr ""
+
+msgctxt "reactions.1f609"
+msgid "Wink"
+msgstr ""
+
+msgctxt "reactions.1f970"
+msgid "Feeling loved"
+msgstr ""
+
+msgctxt "reactions.1f618"
+msgid "Kiss"
+msgstr ""
+
+msgctxt "reactions.1f917"
+msgid "Hug"
+msgstr ""
+
+msgctxt "reactions.1f60f"
+msgid "Smirk"
+msgstr ""
+
+msgctxt "reactions.1fae0"
+msgid "Melting"
+msgstr ""
+
+msgctxt "reactions.1fae1"
+msgid "Salute"
+msgstr ""
+
+msgctxt "reactions.1f644"
+msgid "Eye roll"
+msgstr ""
+
+msgctxt "reactions.1f610"
+msgid "Neutral"
+msgstr ""
+
+msgctxt "reactions.1f615"
+msgid "Confused"
+msgstr ""
+
+msgctxt "reactions.1f612"
+msgid "Unimpressed"
+msgstr ""
+
+msgctxt "reactions.1f629"
+msgid "Exhausted"
+msgstr ""
+
+msgctxt "reactions.1f62d"
+msgid "Sobbing"
+msgstr ""
+
+msgctxt "reactions.1f631"
+msgid "Terrified"
+msgstr ""
+
+msgctxt "reactions.1f621"
+msgid "Furious"
+msgstr ""
+
+msgctxt "reactions.1f624"
+msgid "Frustrated"
+msgstr ""
+
+msgctxt "reactions.1f973"
+msgid "Party time"
+msgstr ""
+
+msgctxt "reactions.1f92f"
+msgid "Mind blown"
+msgstr ""
+
+msgctxt "reactions.1f97a"
+msgid "Pleading"
+msgstr ""
+
+msgctxt "reactions.1f636"
+msgid "Speechless"
+msgstr ""
+
+msgctxt "reactions.1f44b"
+msgid "Wave"
+msgstr ""
+
+msgctxt "reactions.1f44c"
+msgid "OK"
+msgstr ""
+
+msgctxt "reactions.270c"
+msgid "Victory"
+msgstr ""
+
+msgctxt "reactions.1f91d"
+msgid "Handshake"
+msgstr ""
+
+msgctxt "reactions.1f4aa"
+msgid "Strength"
+msgstr ""
+
+msgctxt "reactions.1f91e"
+msgid "Fingers crossed"
+msgstr ""
+
+msgctxt "reactions.1f44a"
+msgid "Fist bump"
+msgstr ""
+
+msgctxt "reactions.1f590"
+msgid "Open hand"
+msgstr ""
+
+msgctxt "reactions.1f918"
+msgid "Rock on"
+msgstr ""
+
+msgctxt "reactions.2764"
+msgid "Red heart"
+msgstr ""
+
+msgctxt "reactions.1f494"
+msgid "Broken heart"
+msgstr ""
+
+msgctxt "reactions.1f49b"
+msgid "Yellow heart"
+msgstr ""
+
+msgctxt "reactions.1f49a"
+msgid "Green heart"
+msgstr ""
+
+msgctxt "reactions.1f499"
+msgid "Blue heart"
+msgstr ""
+
+msgctxt "reactions.1f49c"
+msgid "Purple heart"
+msgstr ""
+
+msgctxt "reactions.1f90d"
+msgid "White heart"
+msgstr ""
+
+msgctxt "reactions.1fa77"
+msgid "Pink heart"
+msgstr ""
+
+msgctxt "reactions.1f495"
+msgid "Two hearts"
+msgstr ""
+
+msgctxt "reactions.1f440"
+msgid "Eyes"
+msgstr ""
+
+msgctxt "reactions.1f3c6"
+msgid "Trophy"
+msgstr ""
+
+msgctxt "reactions.1f31f"
+msgid "Glowing star"
+msgstr ""
+
+msgctxt "reactions.1f308"
+msgid "Rainbow"
+msgstr ""
+
+msgctxt "reactions.1f382"
+msgid "Birthday cake"
+msgstr ""
+
+msgctxt "reactions.2615"
+msgid "Hot drink"
+msgstr ""
+
+msgctxt "reactions.1f431"
+msgid "Cat"
+msgstr ""
+
+msgctxt "reactions.1f480"
+msgid "Skull"
+msgstr ""
+
+msgctxt "reactions.1f9e0"
+msgid "Brain"
+msgstr ""
+
+msgctxt "reactions.1f33b"
+msgid "Sunflower"
+msgstr ""
+
+msgctxt "reactions.1f381"
+msgid "Gift"
+msgstr ""
+
+msgctxt "reactions.1f388"
+msgid "Balloon"
+msgstr ""
+
+msgctxt "response.group_user_limit"
+msgid "User limit reached. Please try again later."
+msgstr ""
+
+msgctxt "response.messaging_target_banned"
+msgid "You can't send messages to a banned user"
+msgstr ""
+
+msgctxt "response.access_denied"
+msgid "Access denied"
+msgstr ""
+
+msgctxt "response.attachment_not_found"
+msgid "Attachment not found"
+msgstr ""
+
+msgctxt "response.bot_keys_require_at_least_one_chat"
+msgid "Bot keys require at least one chat"
+msgstr ""
+
+msgctxt "response.cannot_delete_a_message_that_has_been_quoted"
+msgid "Cannot delete a message that has been quoted"
+msgstr ""
+
+msgctxt "response.cannot_edit_a_message_that_has_been_quoted"
+msgid "Cannot edit a message that has been quoted"
+msgstr ""
+
+msgctxt "response.cannot_update_an_expired_key"
+msgid "Cannot update an expired key"
+msgstr ""
+
+msgctxt "response.chat_already_deleted"
+msgid "Chat already deleted"
+msgstr ""
+
+msgctxt "response.chat_name_must_be_80_characters_or_fewer"
+msgid "Chat name must be 80 characters or fewer"
+msgstr ""
+
+msgctxt "response.chat_not_found"
+msgid "Chat not found"
+msgstr ""
+
+msgctxt "response.chat_rename_is_not_available_until_the_database_update_is_applied"
+msgid "Chat rename is not available until the database update is applied"
+msgstr ""
+
+msgctxt "response.choose_a_current_group_member_to_transfer_ownership_before_leaving"
+msgid "Choose a current group member to transfer ownership before leaving."
+msgstr ""
+
+msgctxt "response.delete_window_has_expired"
+msgid "Delete window has expired"
+msgstr ""
+
+msgctxt "response.each_poll_option_must_be_40_characters_or_fewer"
+msgid "Each poll option must be 40 characters or fewer"
+msgstr ""
+
+msgctxt "response.edit_window_has_expired"
+msgid "Edit window has expired"
+msgstr ""
+
+msgctxt "response.friend_relationship_already_exists"
+msgid "Friend relationship already exists"
+msgstr ""
+
+msgctxt "response.friendship_not_found"
+msgid "Friendship not found"
+msgstr ""
+
+msgctxt "response.group_chat_not_found"
+msgid "Group chat not found"
+msgstr ""
+
+msgctxt "response.group_delete_requires_database_update_for_chat_trash_support"
+msgid "Group delete requires database update for chat trash support"
+msgstr ""
+
+msgctxt "response.group_join_requests_require_a_database_update"
+msgid "Group join requests require a database update"
+msgstr ""
+
+msgctxt "response.group_mute_requires_a_database_update"
+msgid "Group mute requires a database update"
+msgstr ""
+
+msgctxt "response.group_owner_already_has_elevated_permissions"
+msgid "Group owner already has elevated permissions"
+msgstr ""
+
+msgctxt "response.group_owner_cannot_be_muted"
+msgid "Group owner cannot be muted"
+msgstr ""
+
+msgctxt "response.group_owner_cannot_be_removed"
+msgid "Group owner cannot be removed"
+msgstr ""
+
+msgctxt "response.group_owner_role_cannot_be_changed"
+msgid "Group owner role cannot be changed"
+msgstr ""
+
+msgctxt "response.group_roles_require_a_database_update"
+msgid "Group roles require a database update"
+msgstr ""
+
+#. Keep these placeholders unchanged: {address}.
+msgctxt "response.invalid_ip_address_address"
+msgid "Invalid IP address: {address}"
+msgstr ""
+
+msgctxt "response.invalid_key"
+msgid "Invalid key"
+msgstr ""
+
+msgctxt "response.invalid_key_type"
+msgid "Invalid key type"
+msgstr ""
+
+msgctxt "response.invalid_notification"
+msgid "Invalid notification"
+msgstr ""
+
+msgctxt "response.invalid_notification_setting"
+msgid "Invalid notification setting"
+msgstr ""
+
+msgctxt "response.invalid_payload"
+msgid "Invalid payload"
+msgstr ""
+
+msgctxt "response.invalid_reaction"
+msgid "Invalid reaction"
+msgstr ""
+
+msgctxt "response.invalid_report"
+msgid "Invalid report"
+msgstr ""
+
+msgctxt "response.invalid_report_target"
+msgid "Invalid report target"
+msgstr ""
+
+msgctxt "response.invalid_request_target"
+msgid "Invalid request target"
+msgstr ""
+
+msgctxt "response.invalid_requester"
+msgid "Invalid requester"
+msgstr ""
+
+msgctxt "response.invalid_role"
+msgid "Invalid role"
+msgstr ""
+
+msgctxt "response.invalid_status"
+msgid "Invalid status"
+msgstr ""
+
+msgctxt "response.invalid_subscription_payload"
+msgid "Invalid subscription payload"
+msgstr ""
+
+msgctxt "response.push_subscription_limit"
+msgid "Push subscription limit reached"
+msgstr ""
+
+msgctxt "response.push_subscription_unavailable"
+msgid "Push subscription is unavailable"
+msgstr ""
+
+msgctxt "response.invalid_user"
+msgid "Invalid user"
+msgstr ""
+
+msgctxt "response.join_request_not_found"
+msgid "Join request not found"
+msgstr ""
+
+msgctxt "response.key_not_found"
+msgid "Key not found"
+msgstr ""
+
+msgctxt "response.maximum_of_25_active_api_keys_reached"
+msgid "Maximum of 25 active API keys reached"
+msgstr ""
+
+msgctxt "response.message_exceeds_the_maximum_length_of_16_384_characters"
+msgid "Message exceeds the maximum length of 16,384 characters"
+msgstr ""
+
+msgctxt "response.message_not_found"
+msgid "Message not found"
+msgstr ""
+
+msgctxt "response.moderators_cannot_be_muted"
+msgid "Moderators cannot be muted"
+msgstr ""
+
+msgctxt "response.name_is_required_max_100_characters"
+msgid "Name is required (max 100 characters)"
+msgstr ""
+
+msgctxt "response.no_file_uploaded"
+msgid "No file uploaded"
+msgstr ""
+
+msgctxt "response.only_accepted_friends_can_be_favorited"
+msgid "Only accepted friends can be favorited"
+msgstr ""
+
+msgctxt "response.only_admins_can_take_group_ownership"
+msgid "Only admins can take group ownership"
+msgstr ""
+
+msgctxt "response.only_friends_can_react_to_posts"
+msgid "Only friends can react to posts"
+msgstr ""
+
+msgctxt "response.only_group_chats_can_be_deleted"
+msgid "Only group chats can be deleted"
+msgstr ""
+
+msgctxt "response.only_group_chats_can_be_left"
+msgid "Only group chats can be left"
+msgstr ""
+
+msgctxt "response.only_group_chats_can_be_renamed"
+msgid "Only group chats can be renamed"
+msgstr ""
+
+msgctxt "response.only_group_chats_can_change_ownership"
+msgid "Only group chats can change ownership"
+msgstr ""
+
+msgctxt "response.only_group_members_can_create_polls"
+msgid "Only group members can create polls"
+msgstr ""
+
+msgctxt "response.only_group_members_can_vote"
+msgid "Only group members can vote"
+msgstr ""
+
+msgctxt "response.only_group_owner_can_demote_moderators"
+msgid "Only group owner can demote moderators"
+msgstr ""
+
+msgctxt "response.only_group_owner_can_promote_moderators"
+msgid "Only group owner can promote moderators"
+msgstr ""
+
+msgctxt "response.only_group_owner_can_remove_a_moderator"
+msgid "Only group owner can remove a moderator"
+msgstr ""
+
+msgctxt "response.only_group_owner_can_unmute_a_moderator"
+msgid "Only group owner can unmute a moderator"
+msgstr ""
+
+msgctxt "response.only_group_owner_or_admin_can_add_users"
+msgid "Only group owner or admin can add users"
+msgstr ""
+
+msgctxt "response.only_group_owners_or_moderators_can_pin_messages"
+msgid "Only group owners or moderators can pin messages"
+msgstr ""
+
+msgctxt "response.only_group_owners_or_moderators_can_unpin_messages"
+msgid "Only group owners or moderators can unpin messages"
+msgstr ""
+
+msgctxt "response.only_one_active_poll_is_allowed_per_group"
+msgid "Only one active poll is allowed per group"
+msgstr ""
+
+msgctxt "response.only_the_creator_owner_moderator_or_admin_can_expire_this_poll"
+msgid "Only the creator, owner, moderator, or admin can expire this poll"
+msgstr ""
+
+msgctxt "response.only_the_group_owner_can_delete_this_group"
+msgid "Only the group owner can delete this group"
+msgstr ""
+
+msgctxt "response.only_the_group_owner_can_rename_this_chat"
+msgid "Only the group owner can rename this chat"
+msgstr ""
+
+msgctxt "response.personal_chats_cannot_add_or_remove_users"
+msgid "Personal chats cannot add or remove users"
+msgstr ""
+
+msgctxt "response.poll_must_have_between_2_and_10_options"
+msgid "Poll must have between 2 and 10 options"
+msgstr ""
+
+msgctxt "response.poll_not_found"
+msgid "Poll not found"
+msgstr ""
+
+msgctxt "response.poll_option_not_found"
+msgid "Poll option not found"
+msgstr ""
+
+msgctxt "response.poll_options_must_be_unique"
+msgid "Poll options must be unique"
+msgstr ""
+
+msgctxt "response.poll_question_must_be_40_characters_or_fewer"
+msgid "Poll question must be 40 characters or fewer"
+msgstr ""
+
+msgctxt "response.polls_are_not_available_until_the_database_is_updated"
+msgid "Polls are not available until the database is updated"
+msgstr ""
+
+msgctxt "response.post_not_found"
+msgid "Post not found"
+msgstr ""
+
+msgctxt "response.posts_must_be_between_1_and_500_characters"
+msgid "Posts must be between 1 and 500 characters"
+msgstr ""
+
+msgctxt "response.quoted_message_not_found"
+msgid "Quoted message not found"
+msgstr ""
+
+msgctxt "response.request_not_found"
+msgid "Request not found"
+msgstr ""
+
+msgctxt "response.request_not_found_or_already_accepted"
+msgid "Request not found or already accepted"
+msgstr ""
+
+msgctxt "response.sign_in_again_to_create_an_api_key"
+msgid "Sign in again to create an API key"
+msgstr ""
+
+msgctxt "response.this_group_does_not_accept_join_requests"
+msgid "This group does not accept join requests"
+msgstr ""
+
+msgctxt "response.this_poll_is_closed"
+msgid "This poll is closed"
+msgstr ""
+
+msgctxt "response.unable_to_create_poll"
+msgid "Unable to create poll"
+msgstr ""
+
+msgctxt "response.unable_to_create_post"
+msgid "Unable to create post"
+msgstr ""
+
+msgctxt "response.unable_to_delete_attachment"
+msgid "Unable to delete attachment"
+msgstr ""
+
+msgctxt "response.unable_to_delete_attachments_for_this_message"
+msgid "Unable to delete attachments for this message"
+msgstr ""
+
+msgctxt "response.unable_to_delete_post"
+msgid "Unable to delete post"
+msgstr ""
+
+msgctxt "response.unable_to_submit_vote"
+msgid "Unable to submit vote"
+msgstr ""
+
+msgctxt "response.use_only_letters_numbers_and_dashes"
+msgid "Use only letters, numbers, and dashes."
+msgstr ""
+
+msgctxt "response.user_is_not_in_this_group"
+msgid "User is not in this group"
+msgstr ""
+
+msgctxt "response.user_not_found"
+msgid "User not found"
+msgstr ""
+
+msgctxt "response.web_push_is_not_configured_on_this_server"
+msgid "Web push is not configured on this server"
+msgstr ""
+
+msgctxt "response.you_already_own_this_group"
+msgid "You already own this group"
+msgstr ""
+
+msgctxt "response.you_are_already_a_group_member"
+msgid "You are already a group member"
+msgstr ""
+
+msgctxt "response.you_are_muted_in_this_group"
+msgid "You are muted in this group"
+msgstr ""
+
+msgctxt "response.you_are_not_allowed_to_delete_this_post"
+msgid "You are not allowed to delete this post"
+msgstr ""
+
+msgctxt "response.you_can_only_grant_bot_access_to_group_chats_you_own"
+msgid "You can only grant bot access to group chats you own"
+msgstr ""
+
+msgctxt "response.you_can_only_message_friends_in_personal_chats"
+msgid "You can only message friends in personal chats"
+msgstr ""
+
+msgctxt "response.you_cannot_leave_a_group_you_own_with_no_other_members_delete_the_group_instead"
+msgid "You cannot leave a group you own with no other members. Delete the group instead."
+msgstr ""
+
+msgctxt "response.you_cannot_report_your_own_content"
+msgid "You cannot report your own content"
+msgstr ""
+
+msgctxt "response.you_cannot_report_yourself"
+msgid "You cannot report yourself"
+msgstr ""
+
+msgctxt "response.you_cannot_send_a_friend_request_to_yourself"
+msgid "You cannot send a friend request to yourself"
+msgstr ""
+
+msgctxt "response.you_have_already_voted_in_this_poll"
+msgid "You have already voted in this poll"
+msgstr ""
+
+#. Keep these placeholders unchanged: {name}.
+msgctxt "ui.invite_used_by"
+msgid "Used by {name}"
+msgstr ""
+
+msgctxt "ui.invite_used"
+msgid "Used"
+msgstr ""
+
+msgctxt "ui.invite_available"
+msgid "Available"
+msgstr ""
+
+msgctxt "ui.captcha_secret_unchanged"
+msgid "Unchanged"
+msgstr ""
+
+msgctxt "ui.browser_unknown"
+msgid "Unknown browser"
+msgstr ""
+
+msgctxt "ui.ip_unrestricted"
+msgid "Any"
+msgstr ""
+
+msgctxt "ui.api_key_active"
+msgid "Active"
+msgstr ""
+
+msgctxt "ui.api_key_expired_status"
+msgid "Expired"
+msgstr ""
+
+msgctxt "ui.avatar_change"
+msgid "Change avatar"
+msgstr ""
+
+msgctxt "ui.avatar_upload"
+msgid "Upload avatar"
+msgstr ""
+
+msgctxt "ui.friend_status"
+msgid "Friend"
+msgstr ""
+
+msgctxt "ui.not_friend_status"
+msgid "Not a friend"
+msgstr ""
+
+msgctxt "ui.messaging_disabled"
+msgid "Messaging is currently disabled."
+msgstr ""
+
+msgctxt "ui.remove_favorite"
+msgid "Remove from favorites"
+msgstr ""
+
+msgctxt "ui.add_to_favorites"
+msgid "Add to favorites"
+msgstr ""
+
+#. Keep these placeholders unchanged: {date}.
+msgctxt "ui.api_key_expired_on"
+msgid "Expired: {date}"
+msgstr ""
+
+#. Keep these placeholders unchanged: {date}.
+msgctxt "ui.api_key_expires_on"
+msgid "Expires: {date}"
+msgstr ""
+
+msgctxt "ui.group_unnamed"
+msgid "Unnamed group"
+msgstr ""
+
+#. Keep these placeholders unchanged: {number}.
+msgctxt "ui.report_user_number"
+msgid "User #{number}"
+msgstr ""
+
+#. Keep these placeholders unchanged: {number}.
+msgctxt "ui.report_chat_number"
+msgid "Chat #{number}"
+msgstr ""
+
+#. Keep these placeholders unchanged: {number}.
+msgctxt "ui.report_message_number"
+msgid "Message #{number}"
+msgstr ""
+
+#. Keep these placeholders unchanged: {number}, {chat}.
+msgctxt "ui.report_message_in_chat"
+msgid "Message #{number} in chat {chat}"
+msgstr ""
+
+#. Keep these placeholders unchanged: {number}.
+msgctxt "ui.report_target_number"
+msgid "Content #{number}"
+msgstr ""
+
+#. Keep these placeholders unchanged: {page}, {total}.
+msgctxt "ui.pagination_position"
+msgid "Page {page} of {total}"
+msgstr ""
+
+msgctxt "ui.no_posts_on_server_yet"
+msgid "No posts on this server yet."
+msgstr ""
+
+#. Keep these placeholders unchanged: {count}.
+msgctxt "ui.post_total"
+msgid "{count} total"
+msgstr ""
+
+#. Keep these placeholders unchanged: {name}.
+msgctxt "ui.user_avatar"
+msgid "Avatar of {name}"
+msgstr ""
+
+msgctxt "ui.reaction_label"
+msgid "Reaction"
+msgstr ""
+
+msgctxt "ui.reaction_no_users"
+msgid "No users"
+msgstr ""
+
+#. Keep these placeholders unchanged: {reaction}, {users}.
+msgctxt "ui.reaction_tooltip"
+msgid "{reaction}: {users}"
+msgstr ""
+
+#. Keep these placeholders unchanged: {date}.
+msgctxt "ui.chat_deleted_on"
+msgid "Deleted on {date}"
+msgstr ""
+
+#. Keep these placeholders unchanged: {name}, {date}.
+msgctxt "ui.chat_deleted_by"
+msgid "Deleted by {name} on {date}"
+msgstr ""
+
+#. Keep these placeholders unchanged: {count}.
+msgctxt "ui.message_count_one"
+msgid "{count} message"
+msgstr ""
+
+#. Keep these placeholders unchanged: {count}.
+msgctxt "ui.message_count_other"
+msgid "{count} messages"
+msgstr ""
+
+#. Keep these placeholders unchanged: {count}.
+msgctxt "ui.attachment_count_one"
+msgid "{count} attachment"
+msgstr ""
+
+#. Keep these placeholders unchanged: {count}.
+msgctxt "ui.attachment_count_other"
+msgid "{count} attachments"
+msgstr ""
+
+#. Keep these placeholders unchanged: {name}.
+msgctxt "ui.invite_referred_by"
+msgid "You were referred by {name}"
+msgstr ""
+
+#. Keep these placeholders unchanged: {members}, {messages}.
+msgctxt "ui.chat_summary"
+msgid "Members: {members} · Messages: {messages}"
+msgstr ""
+
+#. Keep these placeholders unchanged: {types}, {size}.
+msgctxt "ui.attachment_types_and_limit"
+msgid "Attachments ({types}, maximum {size} MB)"
+msgstr ""
+
+#. Keep these placeholders unchanged: {date}.
+msgctxt "ui.api_key_created_on"
+msgid "Created: {date}"
+msgstr ""
+
+#. Keep these placeholders unchanged: {addresses}.
+msgctxt "ui.api_key_ips"
+msgid "IPs: {addresses}"
+msgstr ""
+
+#. Keep these placeholders unchanged: {count}, {limit}.
+msgctxt "ui.invite_generated_count"
+msgid "Generated: {count} / {limit}"
+msgstr ""
+
+#. Keep this placeholder unchanged: {count}.
+msgctxt "ui.invite_generated_count_unlimited"
+msgid "Codes generated ({count}). No limit."
+msgstr ""
+
+#. Keep these placeholders unchanged: {count}.
+msgctxt "ui.email_verify_within_one"
+msgid "Enter the verification code within {count} minute."
+msgstr ""
+
+#. Keep these placeholders unchanged: {count}.
+msgctxt "ui.email_verify_within_other"
+msgid "Enter the verification code within {count} minutes."
+msgstr ""
+
+#. Keep these placeholders unchanged: {count}.
+msgctxt "ui.time_remaining_minute_one"
+msgid "{count} minute left"
+msgstr ""
+
+#. Keep these placeholders unchanged: {count}.
+msgctxt "ui.time_remaining_minute_other"
+msgid "{count} minutes left"
+msgstr ""
+
+#. Keep these placeholders unchanged: {timezone}.
+msgctxt "ui.timezone_selected"
+msgid "Selected: {timezone}"
+msgstr ""
+
+msgctxt "ui.1_year"
+msgid "1 Year"
+msgstr ""
+
+msgctxt "ui.1080p_30_fps"
+msgid "1080P · 30 FPS"
+msgstr ""
+
+msgctxt "ui.24_hours"
+msgid "24 Hours"
+msgstr ""
+
+msgctxt "ui.30_days"
+msgid "30 Days"
+msgstr ""
+
+msgctxt "ui.7_days"
+msgid "7 Days"
+msgstr ""
+
+msgctxt "ui.video_quality_eco"
+msgid "Eco mode · 720p at 25 fps"
+msgstr ""
+
+msgctxt "ui.video_quality_automatic"
+msgid "Automatic"
+msgstr ""
+
+msgctxt "ui.video_quality_ask"
+msgid "Ask each time"
+msgstr ""
+
+msgctxt "ui.call_video_quality"
+msgid "Call video quality"
+msgstr ""
+
+msgctxt "ui.webcam_quality"
+msgid "Webcam quality"
+msgstr ""
+
+msgctxt "ui.screen_share_quality"
+msgid "Screen sharing quality"
+msgstr ""
+
+msgctxt "ui.remember_video_quality"
+msgid "Remember this choice"
+msgstr ""
+
+msgctxt "ui.apply_video_quality"
+msgid "Apply"
+msgstr ""
+
+msgctxt "ui.about"
+msgid "About"
+msgstr ""
+
+msgctxt "ui.accept"
+msgid "Accept"
+msgstr ""
+
+msgctxt "ui.accept_request"
+msgid "Accept Request"
+msgstr ""
+
+msgctxt "ui.account"
+msgid "Account"
+msgstr ""
+
+msgctxt "ui.accounts"
+msgid "Accounts"
+msgstr ""
+
+msgctxt "ui.actions"
+msgid "Actions"
+msgstr ""
+
+msgctxt "ui.sidebar_favorites_help"
+msgid "Right-click a conversation to add it to your favorites."
+msgstr ""
+
+msgctxt "ui.add_an_extra_layer_of_security"
+msgid "Add an extra layer of security by using an authenticator app like Google Authenticator, Duo, or Authy."
+msgstr ""
+
+msgctxt "ui.add_friend"
+msgid "Add Friend"
+msgstr ""
+
+msgctxt "ui.add_user"
+msgid "Add User"
+msgstr ""
+
+msgctxt "ui.add_user_2"
+msgid "Add user"
+msgstr ""
+
+msgctxt "ui.add_user_to_group"
+msgid "Add user to group"
+msgstr ""
+
+msgctxt "ui.administration"
+msgid "Administration"
+msgstr ""
+
+msgctxt "ui.all"
+msgid "All"
+msgstr ""
+
+msgctxt "ui.unread"
+msgid "Unread"
+msgstr ""
+
+msgctxt "ui.all_posts"
+msgid "All Posts"
+msgstr ""
+
+msgctxt "ui.all_times_are_stored_in_utc"
+msgid "All times are stored in UTC. Search by region, city, or UTC offset to choose your display time zone."
+msgstr ""
+
+msgctxt "ui.allow_manually_trusted_browsers"
+msgid "Allow manually trusted browsers"
+msgstr ""
+
+msgctxt "ui.allow_users_to_generate_invite_codes"
+msgid "Allow users to generate invite codes"
+msgstr ""
+
+msgctxt "ui.allowed_group_chats"
+msgid "Allowed Group Chats"
+msgstr ""
+
+msgctxt "ui.an_administrator_needs_to_confirm_the"
+msgid "An administrator needs to confirm the update before Causette can reopen."
+msgstr ""
+
+msgctxt "ui.announcement"
+msgid "Announcement"
+msgstr ""
+
+msgctxt "ui.api_key_created"
+msgid "API Key Created"
+msgstr ""
+
+msgctxt "ui.api_keys"
+msgid "API Keys"
+msgstr ""
+
+msgctxt "ui.api_keys_allow_you_to_integrate"
+msgid "API keys allow you to integrate your Causette account with other applications and systems. Build something fun!"
+msgstr ""
+
+msgctxt "ui.apply_update"
+msgid "Apply update"
+msgstr ""
+
+msgctxt "ui.approve"
+msgid "Approve"
+msgstr ""
+
+msgctxt "ui.are_you_sure"
+msgid "Are you sure?"
+msgstr ""
+
+msgctxt "ui.are_you_sure_you_want_to"
+msgid "Are you sure you want to leave this group?"
+msgstr ""
+
+msgctxt "ui.are_you_sure_you_want_to_2"
+msgid "Are you sure you want to take ownership of this group?"
+msgstr ""
+
+msgctxt "ui.are_you_sure_you_want_to_3"
+msgid "Are you sure you want to delete this message? This cannot be undone."
+msgstr ""
+
+msgctxt "ui.are_you_sure_you_want_to_4"
+msgid "Are you sure you want to permanently delete this chat?"
+msgstr ""
+
+msgctxt "ui.are_you_sure_you_want_to_5"
+msgid "Are you sure you want to permanently delete this chat and all associated data?"
+msgstr ""
+
+msgctxt "ui.are_you_sure_you_want_to_6"
+msgid "Are you sure you want to delete this post? This cannot be undone."
+msgstr ""
+
+msgctxt "ui.are_you_sure_you_want_to_7"
+msgid "Are you sure you want to expire"
+msgstr ""
+
+msgctxt "ui.are_you_sure_you_wish_to"
+msgid "Are you sure you wish to delete this group chat?"
+msgstr ""
+
+msgctxt "ui.attachment_preview"
+msgid "Attachment preview"
+msgstr ""
+
+msgctxt "ui.attachments"
+msgid "Attachments"
+msgstr ""
+
+msgctxt "ui.authenticator_app_is_enabled"
+msgid "Authenticator app is enabled"
+msgstr ""
+
+msgctxt "ui.auto_combine_system_messages_in_chats"
+msgid "Auto-combine system messages in chats"
+msgstr ""
+
+msgctxt "ui.auto_join_new_users_to_group"
+msgid "Auto-join new users to group chat"
+msgstr ""
+
+msgctxt "ui.automatic_update_checks_are_unavailable_until"
+msgid "Automatic update checks are unavailable until Causette has a release feed."
+msgstr ""
+
+msgctxt "ui.automatically_add_new_users_to_this"
+msgid "Automatically add new users to this group chat after registration."
+msgstr ""
+
+msgctxt "ui.avatar"
+msgid "Avatar"
+msgstr ""
+
+msgctxt "ui.back_to_login"
+msgid "Back to login"
+msgstr ""
+
+msgctxt "ui.back_to_settings"
+msgid "Back to Settings"
+msgstr ""
+
+msgctxt "ui.call_hide_self_view"
+msgid "Hide my own tile"
+msgstr ""
+
+msgctxt "ui.call_noise_suppression"
+msgid "Reduce microphone background noise"
+msgstr ""
+
+msgctxt "ui.attachments_expiry_enabled"
+msgid "Allow attachment expiry"
+msgstr ""
+
+msgctxt "ui.attachments_expiry_hours"
+msgid "Expiry choices in hours, separated by commas (for example, 24,720)"
+msgstr ""
+
+msgctxt "ui.attachments_expiry_invalid"
+msgid "Enter up to 12 durations between 1 and 8,760 hours."
+msgstr ""
+
+msgctxt "ui.back_to_trash"
+msgid "Back to Trash"
+msgstr ""
+
+msgctxt "ui.balanced_quality_and_performance"
+msgid "Balanced quality and performance"
+msgstr ""
+
+msgctxt "ui.banned"
+msgid "banned"
+msgstr ""
+
+msgctxt "ui.base64url_encoded_public_key"
+msgid "Base64url-encoded public key"
+msgstr ""
+
+msgctxt "ui.blue"
+msgid "Blue"
+msgstr ""
+
+msgctxt "ui.bot"
+msgid "Bot"
+msgstr ""
+
+msgctxt "ui.browser"
+msgid "Browser:"
+msgstr ""
+
+msgctxt "ui.browser_notifications"
+msgid "Browser notifications"
+msgstr ""
+
+msgctxt "ui.busy"
+msgid "Busy"
+msgstr ""
+
+msgctxt "ui.paused"
+msgid "Away"
+msgstr ""
+
+msgctxt "ui.enable_system_pause"
+msgid "Detect device inactivity"
+msgstr ""
+
+msgctxt "ui.openmoji_upgrade"
+msgid "This update expands the reactions catalog and preserves existing reactions."
+msgstr ""
+
+msgctxt "ui.call_in_progress"
+msgid "Call in progress"
+msgstr ""
+
+msgctxt "ui.call_settings"
+msgid "Call settings"
+msgstr ""
+
+msgctxt "ui.call_settings_2"
+msgid "Call Settings"
+msgstr ""
+
+msgctxt "ui.camera"
+msgid "Camera"
+msgstr ""
+
+msgctxt "ui.cancel"
+msgid "Cancel"
+msgstr ""
+
+msgctxt "ui.cancel_request"
+msgid "Cancel Request"
+msgstr ""
+
+msgctxt "ui.captcha"
+msgid "Captcha"
+msgstr ""
+
+msgctxt "ui.captcha_verification_failed_please_try_again"
+msgid "Captcha verification failed. Please try again."
+msgstr ""
+
+msgctxt "ui.causette_credential_storage"
+msgid "Causette credential storage"
+msgstr ""
+
+msgctxt "ui.causette_maintenance"
+msgid "Causette maintenance"
+msgstr ""
+
+msgctxt "ui.change_email"
+msgid "Change Email"
+msgstr ""
+
+msgctxt "ui.change_password"
+msgid "Change Password"
+msgstr ""
+
+msgctxt "ui.change_username"
+msgid "Change Username"
+msgstr ""
+
+msgctxt "ui.changes_save_automatically"
+msgid "Changes save automatically."
+msgstr ""
+
+msgctxt "ui.changing_your_password_signs_out_other"
+msgid "Changing your password signs out other devices."
+msgstr ""
+
+msgctxt "ui.chat"
+msgid "Chat"
+msgstr ""
+
+msgctxt "ui.chat_name"
+msgid "Chat name"
+msgstr ""
+
+msgctxt "ui.chats"
+msgid "Chats"
+msgstr ""
+
+msgctxt "ui.check_your_internet_connection"
+msgid "Check your internet connection."
+msgstr ""
+
+msgctxt "ui.check_your_server_status"
+msgid "Check your server status."
+msgstr ""
+
+msgctxt "ui.checking"
+msgid "Checking…"
+msgstr ""
+
+msgctxt "ui.choose_a_new_password"
+msgid "Choose a new password"
+msgstr ""
+
+msgctxt "ui.choose_a_quality_setting_your_browser"
+msgid "Choose a quality setting. Your browser will let you pick which screen or window to share."
+msgstr ""
+
+msgctxt "ui.choose_your_preferred_app_text_size"
+msgid "Choose your preferred app text size."
+msgstr ""
+
+msgctxt "ui.clear_all"
+msgid "Clear all"
+msgstr ""
+
+msgctxt "ui.clear_quote"
+msgid "Clear quote"
+msgstr ""
+
+msgctxt "ui.close"
+msgid "Close"
+msgstr ""
+
+msgctxt "ui.site_display_defaults"
+msgid "Site display defaults"
+msgstr ""
+
+msgctxt "ui.interface_style"
+msgid "Interface style"
+msgstr ""
+
+msgctxt "ui.interface_style_help"
+msgid "Choose the interface for everyone on this site. The change applies when a page is loaded or refreshed."
+msgstr ""
+
+msgctxt "ui.interface_style_classic"
+msgid "Classic"
+msgstr ""
+
+msgctxt "ui.interface_style_modern"
+msgid "Modern"
+msgstr ""
+
+msgctxt "ui.interface_style_saved"
+msgid "Interface style saved."
+msgstr ""
+
+msgctxt "ui.use_browser_language"
+msgid "Use browser language"
+msgstr ""
+
+msgctxt "ui.use_site_default"
+msgid "Use site default"
+msgstr ""
+
+msgctxt "ui.theme"
+msgid "Color theme"
+msgstr ""
+
+msgctxt "ui.theme_dark"
+msgid "Dark"
+msgstr ""
+
+msgctxt "ui.theme_system"
+msgid "Follow device theme"
+msgstr ""
+
+msgctxt "ui.message_density"
+msgid "Message spacing"
+msgstr ""
+
+msgctxt "ui.density_standard"
+msgid "Standard"
+msgstr ""
+
+msgctxt "ui.density_compact"
+msgid "Compact"
+msgstr ""
+
+msgctxt "ui.chat_width"
+msgid "Conversation width"
+msgstr ""
+
+msgctxt "ui.width_full"
+msgid "Full width"
+msgstr ""
+
+msgctxt "ui.width_centered"
+msgid "Centered"
+msgstr ""
+
+msgctxt "ui.chat_open_at"
+msgid "Position when opening a conversation"
+msgstr ""
+
+msgctxt "ui.open_first_unread"
+msgid "First unread message"
+msgstr ""
+
+msgctxt "ui.open_latest"
+msgid "Latest messages"
+msgstr ""
+
+msgctxt "ui.image_preview"
+msgid "Image attachments"
+msgstr ""
+
+msgctxt "ui.image_preview_expanded"
+msgid "Show thumbnails"
+msgstr ""
+
+msgctxt "ui.image_preview_collapsed"
+msgid "Show filenames only"
+msgstr ""
+
+msgctxt "ui.unread_grouping"
+msgid "Unread conversations in the sidebar"
+msgstr ""
+
+msgctxt "ui.unread_grouping_inline"
+msgid "Keep in the main list"
+msgstr ""
+
+msgctxt "ui.unread_grouping_separate"
+msgid "Group at the top"
+msgstr ""
+
+msgctxt "ui.switch_conversation"
+msgid "Switch conversation"
+msgstr ""
+
+msgctxt "ui.filter_conversations"
+msgid "Conversation name or number"
+msgstr ""
+
+msgctxt "ui.no_chat_matches"
+msgid "No matching conversation."
+msgstr ""
+
+msgctxt "ui.search_this_conversation"
+msgid "Search this conversation"
+msgstr ""
+
+msgctxt "ui.viewing_message_history"
+msgid "Viewing message history"
+msgstr ""
+
+msgctxt "ui.back_to_current_messages"
+msgid "Back to latest messages"
+msgstr ""
+
+msgctxt "ui.saved_messages"
+msgid "Saved messages"
+msgstr ""
+
+msgctxt "ui.saved_messages_invalid"
+msgid "The request to update the saved message was invalid."
+msgstr ""
+
+#. Keep these placeholders unchanged: {limit}.
+msgctxt "ui.saved_messages_limit"
+msgid "You can save up to {limit} messages."
+msgstr ""
+
+msgctxt "ui.saved_message_unavailable"
+msgid "This message is no longer available to save."
+msgstr ""
+
+msgctxt "ui.thread_title"
+msgid "Message thread"
+msgstr ""
+
+#. Keep these placeholders unchanged: {count}.
+msgctxt "ui.thread_reply_count"
+msgid "Open thread ({count})"
+msgstr ""
+
+msgctxt "ui.thread_history"
+msgid "Thread messages"
+msgstr ""
+
+msgctxt "ui.thread_older"
+msgid "Load earlier replies"
+msgstr ""
+
+msgctxt "ui.thread_reply"
+msgid "Reply in this thread"
+msgstr ""
+
+msgctxt "ui.thread_follow"
+msgid "Follow"
+msgstr ""
+
+msgctxt "ui.thread_reply_notification"
+msgid "New reply in a thread you follow"
+msgstr ""
+
+msgctxt "ui.thread_unavailable"
+msgid "This thread is no longer available."
+msgstr ""
+
+msgctxt "ui.thread_upgrade"
+msgid "The update creates a table for message threads. Allow CREATE on the Causette database during the update."
+msgstr ""
+
+msgctxt "ui.draft_upgrade"
+msgid "The update creates a table for synchronized message drafts. Allow CREATE on the Causette database during the update."
+msgstr ""
+
+msgctxt "ui.chat_notification_mode"
+msgid "Message notifications"
+msgstr ""
+
+msgctxt "ui.notify_chat_all"
+msgid "All messages"
+msgstr ""
+
+msgctxt "ui.notify_chat_mentions"
+msgid "My mentions"
+msgstr ""
+
+msgctxt "ui.notify_chat_none"
+msgid "Muted"
+msgstr ""
+
+msgctxt "ui.theme_light"
+msgid "Light"
+msgstr ""
+
+msgctxt "ui.theme_colorblind"
+msgid "Red–green color blindness (blue and orange)"
+msgstr ""
+
+msgctxt "ui.date_format"
+msgid "Date format"
+msgstr ""
+
+msgctxt "ui.date_format_locale"
+msgid "Language default"
+msgstr ""
+
+msgctxt "ui.date_format_dmy"
+msgid "Day / month / year (21/11/2026)"
+msgstr ""
+
+msgctxt "ui.date_format_mdy"
+msgid "Month / day / year (11/21/2026)"
+msgstr ""
+
+msgctxt "ui.date_format_ymd"
+msgid "Year / month / day (2026-11-21)"
+msgstr ""
+
+msgctxt "ui.time_format"
+msgid "Time format"
+msgstr ""
+
+msgctxt "ui.time_format_24h"
+msgid "24-hour (15:30)"
+msgstr ""
+
+msgctxt "ui.time_format_12h"
+msgid "12-hour (03:30 PM)"
+msgstr ""
+
+msgctxt "ui.save_display_preferences"
+msgid "Save display preferences"
+msgstr ""
+
+msgctxt "ui.unknown_date"
+msgid "Unknown"
+msgstr ""
+
+#. Keep these placeholders unchanged: {date}.
+msgctxt "ui.username_change_available_on"
+msgid "You can change your username again on {date}."
+msgstr ""
+
+msgctxt "ui.close_emoji_picker"
+msgid "Close emoji picker"
+msgstr ""
+
+msgctxt "ui.close_image_preview"
+msgid "Close image preview"
+msgstr ""
+
+msgctxt "ui.coming_soon"
+msgid "Coming soon"
+msgstr ""
+
+msgctxt "ui.comma_separated_ipv4_or_ipv6_addresses"
+msgid "Comma-separated IPv4 or IPv6 addresses. Leave blank to allow any IP."
+msgstr ""
+
+msgctxt "ui.confirm"
+msgid "Confirm"
+msgstr ""
+
+msgctxt "ui.confirm_action"
+msgid "Confirm action"
+msgstr ""
+
+msgctxt "ui.confirm_new_password"
+msgid "Confirm new password"
+msgstr ""
+
+msgctxt "ui.connecting_call"
+msgid "Connecting call"
+msgstr ""
+
+msgctxt "ui.control_how_new_accounts_are_created"
+msgid "Control how new accounts are created and verified."
+msgstr ""
+
+msgctxt "ui.control_which_file_types_users_can"
+msgid "Control which file types users can attach and the maximum upload size."
+msgstr ""
+
+msgctxt "ui.copy_all_codes"
+msgid "Copy all codes"
+msgstr ""
+
+msgctxt "ui.recovery_codes_copied"
+msgid "Copied!"
+msgstr ""
+
+msgctxt "ui.confirm_delete_invite_code"
+msgid "Delete this invite code?"
+msgstr ""
+
+msgctxt "ui.confirm_end_session"
+msgid "End this session?"
+msgstr ""
+
+msgctxt "ui.confirm_sign_out_current_browser"
+msgid "Sign out of Causette in this browser?"
+msgstr ""
+
+msgctxt "ui.personal_chat_delete_failed"
+msgid "The conversation could not be deleted. Try again in a moment."
+msgstr ""
+
+msgctxt "ui.copy_group_number"
+msgid "Copy group number"
+msgstr ""
+
+msgctxt "ui.copy_link_to_group"
+msgid "Copy link to group"
+msgstr ""
+
+msgctxt "ui.copy_to_clipboard"
+msgid "Copy to clipboard"
+msgstr ""
+
+msgctxt "ui.create_account"
+msgid "Create account"
+msgstr ""
+
+msgctxt "ui.create_api_key"
+msgid "Create API Key"
+msgstr ""
+
+msgctxt "ui.create_key"
+msgid "Create Key"
+msgstr ""
+
+msgctxt "ui.created_by"
+msgid "Created by:"
+msgstr ""
+
+msgctxt "ui.credential_storage_maintenance_completed_back_up"
+msgid "Credential storage maintenance completed. Back up the database and the private integration key file, then remove the operator file."
+msgstr ""
+
+msgctxt "ui.current_app_version"
+msgid "Current app version"
+msgstr ""
+
+msgctxt "ui.current_database_version"
+msgid "Current database version"
+msgstr ""
+
+msgctxt "ui.current_password"
+msgid "Current password"
+msgstr ""
+
+msgctxt "ui.current_session"
+msgid "(Current session)"
+msgstr ""
+
+msgctxt "ui.current_username"
+msgid "Current username"
+msgstr ""
+
+msgctxt "ui.currently_banned_ips"
+msgid "Currently banned IPs"
+msgstr ""
+
+msgctxt "ui.dashboard"
+msgid "Dashboard"
+msgstr ""
+
+msgctxt "ui.decline"
+msgid "Decline"
+msgstr ""
+
+msgctxt "ui.decline_new_call"
+msgid "Decline New Call"
+msgstr ""
+
+msgctxt "ui.default"
+msgid "Default"
+msgstr ""
+
+msgctxt "ui.delete"
+msgid "Delete"
+msgstr ""
+
+msgctxt "ui.delete_attachment"
+msgid "Delete attachment"
+msgstr ""
+
+msgctxt "ui.delete_avatar"
+msgid "Delete avatar"
+msgstr ""
+
+msgctxt "ui.delete_avatar_2"
+msgid "Delete avatar?"
+msgstr ""
+
+msgctxt "ui.delete_chat"
+msgid "Delete chat"
+msgstr ""
+
+msgctxt "ui.delete_chat_permanently"
+msgid "Delete chat permanently"
+msgstr ""
+
+msgctxt "ui.delete_group"
+msgid "Delete Group"
+msgstr ""
+
+msgctxt "ui.delete_group_2"
+msgid "Delete group"
+msgstr ""
+
+msgctxt "ui.delete_invite_code"
+msgid "Delete invite code"
+msgstr ""
+
+msgctxt "ui.delete_message"
+msgid "Delete message"
+msgstr ""
+
+msgctxt "ui.delete_messages"
+msgid "Delete Messages"
+msgstr ""
+
+msgctxt "ui.delete_permanently"
+msgid "Delete Permanently"
+msgstr ""
+
+msgctxt "ui.delete_personal_chat"
+msgid "Delete personal chat"
+msgstr ""
+
+msgctxt "ui.delete_post"
+msgid "Delete post"
+msgstr ""
+
+msgctxt "ui.delete_user"
+msgid "Delete user"
+msgstr ""
+
+msgctxt "ui.deleted_at"
+msgid "Deleted at:"
+msgstr ""
+
+msgctxt "ui.deleted_by"
+msgid "Deleted by:"
+msgstr ""
+
+msgctxt "ui.demote"
+msgid "Demote"
+msgstr ""
+
+msgctxt "ui.deny"
+msgid "Deny"
+msgstr ""
+
+msgctxt "ui.describe_the_issue"
+msgid "Describe the issue"
+msgstr ""
+
+msgctxt "ui.detailed_attachment_logging"
+msgid "Detailed attachment logging"
+msgstr ""
+
+msgctxt "ui.disable_authenticator_app"
+msgid "Disable authenticator app"
+msgstr ""
+
+msgctxt "ui.display_debug_information_file_line_stack"
+msgid "Display debug information (file, line, stack trace) on error pages. Disable in production."
+msgstr ""
+
+msgctxt "ui.documentation"
+msgid "Documentation"
+msgstr ""
+
+msgctxt "ui.done"
+msgid "Done"
+msgstr ""
+
+msgctxt "ui.download"
+msgid "Download"
+msgstr ""
+
+msgctxt "ui.e_g_192_168_1_1"
+msgid "e.g. 192.168.1.1, 2001:db8::1"
+msgstr ""
+
+msgctxt "ui.e_g_fabulous_bot"
+msgid "e.g. Fabulous Bot"
+msgstr ""
+
+msgctxt "ui.edit"
+msgid "Edit"
+msgstr ""
+
+msgctxt "ui.edit_messages"
+msgid "Edit Messages"
+msgstr ""
+
+msgctxt "ui.edited"
+msgid "(edited)"
+msgstr ""
+
+msgctxt "ui.email"
+msgid "Email"
+msgstr ""
+
+msgctxt "ui.email_address"
+msgid "Email address"
+msgstr ""
+
+msgctxt "ui.email_address_2"
+msgid "Email Address"
+msgstr ""
+
+msgctxt "ui.email_admin_on_new_registration"
+msgid "Email admin on new registration"
+msgstr ""
+
+msgctxt "ui.email_change_pending_for"
+msgid "Email change pending for"
+msgstr ""
+
+msgctxt "ui.email_is_already_in_use"
+msgid "Email is already in use."
+msgstr ""
+
+msgctxt "ui.emoji"
+msgid "Emoji"
+msgstr ""
+
+msgctxt "ui.emoji_preview"
+msgid "Emoji preview"
+msgstr ""
+
+msgctxt "ui.emojis"
+msgid "Emojis"
+msgstr ""
+
+msgctxt "ui.enable_top_loading_bar"
+msgid "Enable top loading bar"
+msgstr ""
+
+msgctxt "ui.end"
+msgid "End"
+msgstr ""
+
+msgctxt "ui.end_call"
+msgid "End Call"
+msgstr ""
+
+msgctxt "ui.end_call_2"
+msgid "End call"
+msgstr ""
+
+msgctxt "ui.end_current_join"
+msgid "End Current & Join"
+msgstr ""
+
+msgctxt "ui.enter_chat_name"
+msgid "Enter chat name"
+msgstr ""
+
+msgctxt "ui.enter_the_6_digit_code"
+msgid "Enter the 6-digit code"
+msgstr ""
+
+msgctxt "ui.enter_the_6_digit_code_from"
+msgid "Enter the 6-digit code from your authenticator app"
+msgstr ""
+
+msgctxt "ui.enter_the_6_digit_code_from_2"
+msgid "Enter the 6-digit code from your app to confirm"
+msgstr ""
+
+msgctxt "ui.enter_the_6_digit_code_sent"
+msgid "Enter the 6-digit code sent to your email"
+msgstr ""
+
+msgctxt "ui.enter_the_6_digit_code_we"
+msgid "Enter the 6-digit code we sent to"
+msgstr ""
+
+msgctxt "ui.enter_the_code_sent_to"
+msgid "Enter the code sent to"
+msgstr ""
+
+msgctxt "ui.enter_the_username_you_want_to"
+msgid "Enter the username you want to add to this group chat."
+msgstr ""
+
+msgctxt "ui.enter_username"
+msgid "Enter username"
+msgstr ""
+
+msgctxt "ui.errors_logging"
+msgid "Errors & Logging"
+msgstr ""
+
+msgctxt "ui.every_sign_in"
+msgid "Every sign-in"
+msgstr ""
+
+#. Keep these placeholders unchanged: {username}.
+msgctxt "ui.account_menu"
+msgid "Account menu for {username}"
+msgstr ""
+
+msgctxt "ui.view_profile"
+msgid "View profile"
+msgstr ""
+
+msgctxt "ui.sign_out"
+msgid "Sign out"
+msgstr ""
+
+msgctxt "ui.exit_session"
+msgid "Exit session"
+msgstr ""
+
+msgctxt "ui.expire"
+msgid "Expire"
+msgstr ""
+
+msgctxt "ui.expire_api_key"
+msgid "Expire API Key"
+msgstr ""
+
+msgctxt "ui.expire_key"
+msgid "Expire Key"
+msgstr ""
+
+msgctxt "ui.expiry"
+msgid "Expiry"
+msgstr ""
+
+msgctxt "ui.failed_account_creation_attempts_last_24h"
+msgid "Failed account creation attempts (last 24h)"
+msgstr ""
+
+msgctxt "ui.failed_login_attempts_last_24h"
+msgid "Failed login attempts (last 24h)"
+msgstr ""
+
+msgctxt "ui.favorite"
+msgid "Favorite"
+msgstr ""
+
+msgctxt "ui.favorites"
+msgid "Favorites"
+msgstr ""
+
+msgctxt "ui.files"
+msgid "Files"
+msgstr ""
+
+msgctxt "ui.font_size"
+msgid "Font size"
+msgstr ""
+
+msgctxt "ui.for_1_day"
+msgid "For 1 Day"
+msgstr ""
+
+msgctxt "ui.for_1_hour"
+msgid "For 1 Hour"
+msgstr ""
+
+msgctxt "ui.for_10_minutes"
+msgid "For 10 Minutes"
+msgstr ""
+
+msgctxt "ui.forever"
+msgid "Forever"
+msgstr ""
+
+msgctxt "ui.friends"
+msgid "Friends"
+msgstr ""
+
+msgctxt "ui.from_address"
+msgid "From address"
+msgstr ""
+
+msgctxt "ui.from_name"
+msgid "From name"
+msgstr ""
+
+msgctxt "ui.front_end_framework"
+msgid "Front end framework"
+msgstr ""
+
+msgctxt "ui.full_size"
+msgid "Full size"
+msgstr ""
+
+msgctxt "ui.generate_invite_code"
+msgid "Generate invite code"
+msgstr ""
+
+msgctxt "ui.green"
+msgid "Green"
+msgstr ""
+
+msgctxt "ui.group"
+msgid "Group"
+msgstr ""
+
+msgctxt "ui.group_owner"
+msgid "Group owner"
+msgstr ""
+
+msgctxt "ui.group_settings"
+msgid "Group Settings"
+msgstr ""
+
+msgctxt "ui.group_visibility_private"
+msgid "Private (members only)"
+msgstr ""
+
+msgctxt "ui.groups"
+msgid "Groups"
+msgstr ""
+
+msgctxt "ui.groups_consecutive_causette_system_events_with"
+msgid "Groups consecutive Causette system events with a show/hide toggle."
+msgstr ""
+
+msgctxt "ui.handled"
+msgid "Handled"
+msgstr ""
+
+msgctxt "ui.help_us_understand_the_issue_by"
+msgid "Help us understand the issue by sharing what happened."
+msgstr ""
+
+msgctxt "ui.hide_call_window_reopen_from_call"
+msgid "Hide call window (reopen from Call in progress bar)"
+msgstr ""
+
+msgctxt "ui.highest_quality_requires_fast_connection"
+msgid "Highest quality, requires fast connection"
+msgstr ""
+
+msgctxt "ui.host"
+msgid "Host"
+msgstr ""
+
+msgctxt "ui.i_have_saved_the_database_configuration"
+msgid "I have saved the database, configuration and private files."
+msgstr ""
+
+msgctxt "ui.i_saved_a_matching_database_and"
+msgid "I saved a matching database and private storage backup."
+msgstr ""
+
+msgctxt "ui.icon_font"
+msgid "Icon font"
+msgstr ""
+
+msgctxt "ui.if_the_account_exists_a_reset"
+msgid "If the account exists, a reset link has been sent to its email address."
+msgstr ""
+
+msgctxt "ui.images"
+msgid "Images"
+msgstr ""
+
+msgctxt "ui.incoming_call_waiting"
+msgid "Incoming call waiting"
+msgstr ""
+
+msgctxt "ui.incoming_request"
+msgid "Incoming request"
+msgstr ""
+
+msgctxt "ui.invalid_or_already_used_invite_code"
+msgid "Invalid or already used invite code."
+msgstr ""
+
+msgctxt "ui.invalid_or_missing_reset_link"
+msgid "Invalid or missing reset link."
+msgstr ""
+
+msgctxt "ui.invite_code"
+msgid "Invite code"
+msgstr ""
+
+msgctxt "ui.invite_code_1234_5678"
+msgid "Invite code (1234-5678)"
+msgstr ""
+
+msgctxt "ui.invite_codes_per_user"
+msgid "Invite codes per user"
+msgstr ""
+
+msgctxt "ui.invite_tree"
+msgid "Invite Tree"
+msgstr ""
+
+msgctxt "ui.invite_your_friends_family_or_teammates"
+msgid "Invite your friends, family, or teammates to join you on Causette. Each user will need an invite code to create an account. If they don't receive the verification email, remind them to check their spam folder."
+msgstr ""
+
+msgctxt "ui.invites"
+msgid "Invites"
+msgstr ""
+
+msgctxt "ui.ip"
+msgid "IP:"
+msgstr ""
+
+msgctxt "ui.ip_restrictions"
+msgid "IP Restrictions"
+msgstr ""
+
+msgctxt "ui.join_call"
+msgid "Join Call"
+msgstr ""
+
+msgctxt "ui.joined"
+msgid "Joined"
+msgstr ""
+
+msgctxt "ui.jpg_or_png_images_are_resized"
+msgid "JPG or PNG. Images are resized to 256 × 256. Maximum 2048 × 2048 pixels."
+msgstr ""
+
+msgctxt "ui.keep_utc_0"
+msgid "Keep UTC+0"
+msgstr ""
+
+msgctxt "ui.large"
+msgid "Large"
+msgstr ""
+
+msgctxt "ui.last_active"
+msgid "Last Active"
+msgstr ""
+
+msgctxt "ui.leave_blank_to_keep_current_key"
+msgid "Leave blank to keep current key"
+msgstr ""
+
+msgctxt "ui.leave_blank_to_keep_current_password"
+msgid "Leave blank to keep current password"
+msgstr ""
+
+msgctxt "ui.leave_group"
+msgid "Leave Group"
+msgstr ""
+
+msgctxt "ui.leave_group_2"
+msgid "Leave group"
+msgstr ""
+
+msgctxt "ui.loading_devices"
+msgid "Loading devices..."
+msgstr ""
+
+msgctxt "ui.loading_page"
+msgid "Loading…"
+msgstr ""
+
+msgctxt "ui.opening_conversation"
+msgid "Opening conversation…"
+msgstr ""
+
+msgctxt "ui.could_not_open_page"
+msgid "Could not open the page. Try again."
+msgstr ""
+
+msgctxt "ui.log_every_attachment_upload_attempt_success"
+msgid "Log every attachment upload attempt (success or failure) to attachment.log in the log directory."
+msgstr ""
+
+msgctxt "ui.logged_in"
+msgid "Logged in:"
+msgstr ""
+
+msgctxt "ui.low_bandwidth_ideal_for_slow_connections"
+msgid "Low bandwidth, ideal for slow connections"
+msgstr ""
+
+msgctxt "ui.mail"
+msgid "Mail"
+msgstr ""
+
+msgctxt "ui.make_something_awesome"
+msgid "Make something awesome"
+msgstr ""
+
+msgctxt "ui.manage"
+msgid "Manage"
+msgstr ""
+
+msgctxt "ui.manage_2"
+msgid "Manage:"
+msgstr ""
+
+msgctxt "ui.manage_announcement"
+msgid "Manage Announcement"
+msgstr ""
+
+msgctxt "ui.default_site_announcement"
+msgid "Welcome to Causette! Be sure to configure SMTP in Settings > Admin > Mail and then remove this announcement in Settings > Admin > Announcement. Enjoy!"
+msgstr ""
+
+msgctxt "ui.manage_group_access_and_message_permissions"
+msgid "Manage group access and message permissions."
+msgstr ""
+
+msgctxt "ui.manage_invites"
+msgid "Manage Invites"
+msgstr ""
+
+msgctxt "ui.mark_as_handled"
+msgid "Mark as Handled"
+msgstr ""
+
+#. Keep these placeholders unchanged: {date}.
+msgctxt "ui.report_submitted_at"
+msgid "Submitted {date}"
+msgstr ""
+
+msgctxt "ui.report_status_new"
+msgid "New"
+msgstr ""
+
+msgctxt "ui.report_status_handled"
+msgid "Handled"
+msgstr ""
+
+msgctxt "ui.maximum_file_size_mb"
+msgid "Maximum file size (MB)"
+msgstr ""
+
+msgctxt "ui.maximum_invite_codes_each_user_can"
+msgid "Maximum invite codes each user can hold at once. Set to 0 for unlimited."
+msgstr ""
+
+msgctxt "ui.message"
+msgid "Message..."
+msgstr ""
+
+msgctxt "ui.draft_sync_error"
+msgid "Could not sync the draft."
+msgstr ""
+
+msgctxt "ui.draft_sync_conflict"
+msgid "This draft changed on another device."
+msgstr ""
+
+msgctxt "ui.draft_sync_retry"
+msgid "Retry sync"
+msgstr ""
+
+msgctxt "ui.draft_sync_keep_here"
+msgid "Keep this version"
+msgstr ""
+
+msgctxt "ui.draft_sync_use_remote"
+msgid "Use the other version"
+msgstr ""
+
+msgctxt "ui.draft_sync_account_changed"
+msgid "The signed-in account changed."
+msgstr ""
+
+msgctxt "ui.draft_sync_reload"
+msgid "Reload the page"
+msgstr ""
+
+msgctxt "ui.message_max_1000_characters"
+msgid "Message (max 1000 characters)"
+msgstr ""
+
+msgctxt "ui.messages"
+msgid "Messages"
+msgstr ""
+
+msgctxt "ui.microphone"
+msgid "Microphone"
+msgstr ""
+
+msgctxt "ui.microphone_volume"
+msgid "Microphone Volume"
+msgstr ""
+
+msgctxt "ui.moderator"
+msgid "Moderator"
+msgstr ""
+
+msgctxt "ui.more"
+msgid "More"
+msgstr ""
+
+msgctxt "ui.mute"
+msgid "Mute"
+msgstr ""
+
+msgctxt "ui.muted"
+msgid "Muted"
+msgstr ""
+
+msgctxt "ui.my_app"
+msgid "My App"
+msgstr ""
+
+msgctxt "ui.name"
+msgid "Name"
+msgstr ""
+
+msgctxt "ui.native_resolution_60_fps"
+msgid "Native Resolution · 60 FPS"
+msgstr ""
+
+msgctxt "ui.never"
+msgid "Never"
+msgstr ""
+
+msgctxt "ui.new"
+msgid "New"
+msgstr ""
+
+msgctxt "ui.new_accounts_must_provide_a_valid"
+msgid "New accounts must provide a valid invite code."
+msgstr ""
+
+msgctxt "ui.new_accounts_must_verify_their_email"
+msgid "New accounts must verify their email address before accessing the app."
+msgstr ""
+
+msgctxt "ui.new_email_address"
+msgid "New email address"
+msgstr ""
+
+msgctxt "ui.new_group"
+msgid "New Group"
+msgstr ""
+
+msgctxt "ui.new_password"
+msgid "New password"
+msgstr ""
+
+msgctxt "ui.new_post"
+msgid "New Post"
+msgstr ""
+
+msgctxt "ui.new_username"
+msgid "New username"
+msgstr ""
+
+msgctxt "ui.next"
+msgid "Next"
+msgstr ""
+
+msgctxt "ui.no_active_sessions"
+msgid "No active sessions."
+msgstr ""
+
+msgctxt "ui.no_api_keys_yet_create_one"
+msgid "No API keys yet. Create one to get started."
+msgstr ""
+
+msgctxt "ui.no_attachments_yet_click_select_files"
+msgid "No attachments yet. Click Select files."
+msgstr ""
+
+msgctxt "ui.no_deleted_chats"
+msgid "No deleted chats."
+msgstr ""
+
+msgctxt "ui.no_friends_in_this_list"
+msgid "No friends in this list."
+msgstr ""
+
+msgctxt "ui.no_invite_codes_available"
+msgid "You have not generated any invitation codes yet."
+msgstr ""
+
+msgctxt "ui.no_invite_relationships_found_yet"
+msgid "No invite relationships found yet."
+msgstr ""
+
+msgctxt "ui.no_ips_are_currently_banned"
+msgid "No IPs are currently banned."
+msgstr ""
+
+msgctxt "ui.no_matches_found_try_another_city"
+msgid "No matches found. Try another city, region, or offset."
+msgstr ""
+
+msgctxt "ui.no_messages"
+msgid "No messages."
+msgstr ""
+
+msgctxt "ui.no_pending_requests"
+msgid "No pending requests."
+msgstr ""
+
+msgctxt "ui.no_posts_from_friends_yet"
+msgid "No posts from friends yet."
+msgstr ""
+
+msgctxt "ui.no_posts_yet"
+msgid "No posts yet."
+msgstr ""
+
+msgctxt "ui.no_reports_in_this_list"
+msgid "No reports in this list."
+msgstr ""
+
+msgctxt "ui.no_users_found"
+msgid "No users found."
+msgstr ""
+
+msgctxt "ui.non_member_visibility"
+msgid "Non-member Visibility"
+msgstr ""
+
+msgctxt "ui.none"
+msgid "None"
+msgstr ""
+
+msgctxt "ui.not_now"
+msgid "Not now"
+msgstr ""
+
+msgctxt "ui.notifications"
+msgid "Notifications"
+msgstr ""
+
+msgctxt "ui.of_8"
+msgid "of 8"
+msgstr ""
+
+msgctxt "ui.offline"
+msgid "Offline"
+msgstr ""
+
+msgctxt "ui.online"
+msgid "Online"
+msgstr ""
+
+msgctxt "ui.open_attachments_menu"
+msgid "Open attachments menu"
+msgstr ""
+
+msgctxt "ui.open_emoji_picker"
+msgid "Open emoji picker"
+msgstr ""
+
+msgctxt "ui.open_in_new_tab"
+msgid "Open in new tab"
+msgstr ""
+
+msgctxt "ui.open_menu"
+msgid "Open menu"
+msgstr ""
+
+msgctxt "ui.open_notifications"
+msgid "Open notifications"
+msgstr ""
+
+msgctxt "ui.open_source_license"
+msgid "Open source license"
+msgstr ""
+
+msgctxt "ui.open_the_update_page"
+msgid "Open the update page"
+msgstr ""
+
+msgctxt "ui.open_this_post"
+msgid "Open this post"
+msgstr ""
+
+msgctxt "ui.operator_token"
+msgid "Operator token"
+msgstr ""
+
+msgctxt "ui.optional"
+msgid "(optional)"
+msgstr ""
+
+msgctxt "ui.or_enter_this_key_manually"
+msgid "Or enter this key manually:"
+msgstr ""
+
+msgctxt "ui.orange"
+msgid "Orange"
+msgstr ""
+
+msgctxt "ui.outgoing_request"
+msgid "Outgoing request"
+msgstr ""
+
+msgctxt "ui.participant"
+msgid "Participant"
+msgstr ""
+
+msgctxt "ui.participants"
+msgid "Participants"
+msgstr ""
+
+msgctxt "ui.password"
+msgid "Password"
+msgstr ""
+
+msgctxt "ui.password_8_chars"
+msgid "Password (8+ chars)"
+msgstr ""
+
+msgctxt "ui.pending_join_requests"
+msgid "Pending Join Requests"
+msgstr ""
+
+msgctxt "ui.personal_chat"
+msgid "Personal Chat"
+msgstr ""
+
+#. Keep these placeholders unchanged: {number}.
+msgctxt "ui.personal_chat_number"
+msgid "Personal Chat {number}"
+msgstr ""
+
+msgctxt "ui.please_refresh_the_page_to_continue"
+msgid "Please refresh the page to continue."
+msgstr ""
+
+msgctxt "ui.please_wait"
+msgid "Please wait..."
+msgstr ""
+
+msgctxt "ui.pm"
+msgid "PM"
+msgstr ""
+
+msgctxt "ui.poke"
+msgid "Poke"
+msgstr ""
+
+msgctxt "ui.port"
+msgid "Port"
+msgstr ""
+
+msgctxt "ui.posts"
+msgid "Posts"
+msgstr ""
+
+msgctxt "ui.preferences"
+msgid "Preferences"
+msgstr ""
+
+msgctxt "ui.press_enter_return_or_click_the"
+msgid "Press Enter/Return or click the Search button to find users."
+msgstr ""
+
+msgctxt "ui.preview"
+msgid "Preview"
+msgstr ""
+
+msgctxt "ui.previous"
+msgid "Previous"
+msgstr ""
+
+msgctxt "ui.promote"
+msgid "Promote"
+msgstr ""
+
+msgctxt "ui.protect_credentials"
+msgid "Protect credentials"
+msgstr ""
+
+msgctxt "ui.protect_login_registration_and_password_reset"
+msgid "Protect login, registration, and password reset forms with a captcha challenge."
+msgstr ""
+
+msgctxt "ui.protect_stored_credentials"
+msgid "Protect stored credentials"
+msgstr ""
+
+msgctxt "ui.provider"
+msgid "Provider"
+msgstr ""
+
+msgctxt "ui.public"
+msgid "Public"
+msgstr ""
+
+msgctxt "ui.public_read_only_view_join_the"
+msgid "Public read-only view. Join the group to post messages and interact."
+msgstr ""
+
+msgctxt "ui.publish"
+msgid "Publish"
+msgstr ""
+
+msgctxt "ui.push_notifications"
+msgid "Push Notifications"
+msgstr ""
+
+msgctxt "ui.allowed_push_providers"
+msgid "Allowed push providers"
+msgstr ""
+
+msgctxt "ui.push_notifications_are_configured_and_active"
+msgid "Push notifications are configured and active."
+msgstr ""
+
+msgctxt "ui.quote"
+msgid "Quote"
+msgstr ""
+
+msgctxt "ui.rate_limit_status_for_failed_authentication"
+msgid "Rate-limit status for failed authentication attempts."
+msgstr ""
+
+msgctxt "ui.react"
+msgid "React"
+msgstr ""
+
+msgctxt "ui.reason"
+msgid "Reason:"
+msgstr ""
+
+msgctxt "ui.reason_2"
+msgid "Reason"
+msgstr ""
+
+msgctxt "ui.receive_alerts_even_when_this_tab"
+msgid "Receive alerts even when this tab is not open."
+msgstr ""
+
+msgctxt "ui.recovery_codes_remaining"
+msgid "Recovery codes remaining"
+msgstr ""
+
+msgctxt "ui.refresh_page"
+msgid "Refresh Page"
+msgstr ""
+
+msgctxt "ui.register"
+msgid "Register"
+msgstr ""
+
+msgctxt "ui.registration_failed_check_invite_code_and"
+msgid "Registration failed. Check invite code and form values."
+msgstr ""
+
+msgctxt "ui.rename_chat"
+msgid "Rename Chat"
+msgstr ""
+
+msgctxt "ui.replying_to"
+msgid "Replying to"
+msgstr ""
+
+msgctxt "ui.report_chat"
+msgid "Report Chat"
+msgstr ""
+
+msgctxt "ui.report_content"
+msgid "Report content"
+msgstr ""
+
+msgctxt "ui.report_user"
+msgid "Report User"
+msgstr ""
+
+msgctxt "ui.reporter"
+msgid "Reporter"
+msgstr ""
+
+msgctxt "ui.reports"
+msgid "Reports"
+msgstr ""
+
+msgctxt "ui.request_a_new_link"
+msgid "Request a new link"
+msgstr ""
+
+msgctxt "ui.request_access"
+msgid "Request Access"
+msgstr ""
+
+msgctxt "ui.request_pending_approval"
+msgid "Request pending approval"
+msgstr ""
+
+msgctxt "ui.request_sent"
+msgid "Request Sent"
+msgstr ""
+
+msgctxt "ui.request_to_join"
+msgid "Request to Join"
+msgstr ""
+
+msgctxt "ui.requestable"
+msgid "Requestable"
+msgstr ""
+
+msgctxt "ui.requests"
+msgid "Requests"
+msgstr ""
+
+msgctxt "ui.require_email_verification"
+msgid "Require email verification"
+msgstr ""
+
+msgctxt "ui.require_invite_code_to_register"
+msgid "Require invite code to register"
+msgstr ""
+
+msgctxt "ui.resend_code"
+msgid "Resend code"
+msgstr ""
+
+msgctxt "ui.reset_password"
+msgid "Reset password"
+msgstr ""
+
+msgctxt "ui.reset_your_causette_password"
+msgid "Reset your Causette password"
+msgstr ""
+
+msgctxt "ui.retain_this_user_s_messages_in"
+msgid "Retain this user's messages in all chats"
+msgstr ""
+
+msgctxt "ui.retry_now"
+msgid "Retry now"
+msgstr ""
+
+msgctxt "ui.revoke_all_api_keys_including_bot"
+msgid "Revoke all API keys, including bot keys"
+msgstr ""
+
+msgctxt "ui.revoke_all_trusted_browsers"
+msgid "Revoke all trusted browsers"
+msgstr ""
+
+msgctxt "ui.resize_sidebar"
+msgid "Resize the conversation sidebar"
+msgstr ""
+
+msgctxt "ui.save"
+msgid "Save"
+msgstr ""
+
+msgctxt "ui.save_account_settings"
+msgid "Save account settings"
+msgstr ""
+
+msgctxt "ui.save_announcement"
+msgid "Save announcement"
+msgstr ""
+
+msgctxt "ui.save_attachment_settings"
+msgid "Save attachment settings"
+msgstr ""
+
+msgctxt "ui.save_captcha_settings"
+msgid "Save captcha settings"
+msgstr ""
+
+msgctxt "ui.save_changes"
+msgid "Save Changes"
+msgstr ""
+
+msgctxt "ui.save_mail_settings"
+msgid "Save mail settings"
+msgstr ""
+
+msgctxt "ui.save_password"
+msgid "Save password"
+msgstr ""
+
+msgctxt "ui.save_preference"
+msgid "Save preference"
+msgstr ""
+
+msgctxt "ui.save_preferences"
+msgid "Save preferences"
+msgstr ""
+
+msgctxt "ui.save_push_settings"
+msgid "Save push settings"
+msgstr ""
+
+msgctxt "ui.save_these_recovery_codes_in_a"
+msgid "Save these recovery codes in a safe place. Each code can only be used once."
+msgstr ""
+
+msgctxt "ui.save_time_zone"
+msgid "Save time zone"
+msgstr ""
+
+msgctxt "ui.save_username"
+msgid "Save username"
+msgstr ""
+
+msgctxt "ui.scan_this_qr_code_with_your"
+msgid "Scan this QR code with your authenticator app (Google Authenticator, Duo, Authy, etc.)."
+msgstr ""
+
+msgctxt "ui.scheduled_maintenance_tonight_at_10_00"
+msgid "Scheduled maintenance tonight at 10:00 PM UTC."
+msgstr ""
+
+msgctxt "ui.search"
+msgid "Search"
+msgstr ""
+
+msgctxt "ui.search_across_all_your_personal_and"
+msgid "Search across all your personal and group chats."
+msgstr ""
+
+msgctxt "ui.message_search_syntax"
+msgid "Search your conversations with filters such as from:alex, in:\"Support team\", on:2026-11-27, before: or after:. Use -draft to exclude a word."
+msgstr ""
+
+msgctxt "ui.message_search_invalid"
+msgid "Check the search terms and use YYYY-MM-DD for dates."
+msgstr ""
+
+msgctxt "ui.search_by_username_or_user_number"
+msgid "Search by username or user number"
+msgstr ""
+
+msgctxt "ui.search_emoji_type_char_or_code"
+msgid "Search emoji (type char or code, e.g. 1f44d)"
+msgstr ""
+
+msgctxt "ui.search_message_content"
+msgid "Search message content..."
+msgstr ""
+
+msgctxt "ui.search_messages_and_thread_replies"
+msgid "Search messages and thread replies…"
+msgstr ""
+
+msgctxt "ui.search_post_content"
+msgid "Search post content..."
+msgstr ""
+
+msgctxt "ui.search_posts_from_all_users_on"
+msgid "Search posts from all users on this server."
+msgstr ""
+
+msgctxt "ui.search_time_zone"
+msgid "Search Time Zone"
+msgstr ""
+
+msgctxt "ui.search_usernames"
+msgid "Search usernames"
+msgstr ""
+
+msgctxt "ui.secret_key"
+msgid "Secret key"
+msgstr ""
+
+msgctxt "ui.security"
+msgid "Security"
+msgstr ""
+
+msgctxt "ui.select_all"
+msgid "Select all"
+msgstr ""
+
+msgctxt "ui.select_files"
+msgid "Select files"
+msgstr ""
+
+msgctxt "ui.select_member"
+msgid "Select member"
+msgstr ""
+
+msgctxt "ui.select_new_owner"
+msgid "Select new owner"
+msgstr ""
+
+msgctxt "ui.select_this_if_a_key_may"
+msgid "Select this if a key may have been exposed. Integrations will need new keys."
+msgstr ""
+
+msgctxt "ui.select_which_group_chats_this_bot"
+msgid "Select which group chats this bot can send messages to. Only chats you own are shown."
+msgstr ""
+
+msgctxt "ui.select_which_group_chats_this_bot_2"
+msgid "Select which group chats this bot can send messages to."
+msgstr ""
+
+msgctxt "ui.select_your_audio_and_video_devices"
+msgid "Select your audio and video devices."
+msgstr ""
+
+msgctxt "ui.send"
+msgid "Send"
+msgstr ""
+
+msgctxt "ui.send_a_notification_email_to_all"
+msgid "Send a notification email to all admin accounts when a new user registers. Requires mail to be configured."
+msgstr ""
+
+msgctxt "ui.send_a_test_email_to_your"
+msgid "Send a test email to your account address to verify the settings above are working."
+msgstr ""
+
+msgctxt "ui.send_messages_to_specific_chats"
+msgid "Send messages to specific chats"
+msgstr ""
+
+msgctxt "ui.send_request"
+msgid "Send Request"
+msgstr ""
+
+msgctxt "ui.send_reset_link"
+msgid "Send reset link"
+msgstr ""
+
+msgctxt "ui.send_test_email"
+msgid "Send test email"
+msgstr ""
+
+msgctxt "ui.send_verification_code"
+msgid "Send verification code"
+msgstr ""
+
+msgctxt "ui.server"
+msgid "Server"
+msgstr ""
+
+msgctxt "ui.sessions"
+msgid "Sessions"
+msgstr ""
+
+msgctxt "ui.set_up_authenticator_app"
+msgid "Set up authenticator app"
+msgstr ""
+
+msgctxt "ui.settings"
+msgid "Settings"
+msgstr ""
+
+msgctxt "ui.share"
+msgid "Share"
+msgstr ""
+
+msgctxt "ui.share_screen"
+msgid "Share screen"
+msgstr ""
+
+msgctxt "ui.share_what_you_re_thinking"
+msgid "Share what you're thinking"
+msgstr ""
+
+msgctxt "ui.share_your_screen"
+msgid "Share Your Screen"
+msgstr ""
+
+msgctxt "ui.show"
+msgid "Show"
+msgstr ""
+
+msgctxt "ui.show_a_plain_text_alert_on"
+msgid "Show a plain text alert on the dashboard for all users. Leave blank to hide it."
+msgstr ""
+
+msgctxt "ui.show_error_details"
+msgid "Show error details"
+msgstr ""
+
+msgctxt "ui.show_participants_panel"
+msgid "Show participants panel"
+msgstr ""
+
+msgctxt "ui.search_progress_bar_description"
+msgid "Shows progress when a message or post search takes a moment."
+msgstr ""
+
+msgctxt "ui.sign_in_again"
+msgid "Sign in again"
+msgstr ""
+
+msgctxt "ui.sign_in_again_to_confirm_this"
+msgid "Sign in again to confirm this update. You have five minutes after entering your password."
+msgstr ""
+
+msgctxt "ui.sign_in_as_an_administrator"
+msgid "Sign in as an administrator"
+msgstr ""
+
+msgctxt "ui.site_key"
+msgid "Site key"
+msgstr ""
+
+msgctxt "ui.skip_to_main_content"
+msgid "Skip to main content"
+msgstr ""
+
+msgctxt "ui.mail_settings_apply_to_account"
+msgid "These settings apply to account emails, including password resets and sign-in codes."
+msgstr ""
+
+msgctxt "ui.mail_transport"
+msgid "Delivery method"
+msgstr ""
+
+msgctxt "ui.mail_transport_smtp"
+msgid "Custom SMTP server"
+msgstr ""
+
+msgctxt "ui.mail_transport_php"
+msgid "PHP default (hosting provider)"
+msgstr ""
+
+msgctxt "ui.mail_transport_php_help"
+msgid "PHP uses the email service configured by your host. Enter a sender address that your host allows."
+msgstr ""
+
+msgctxt "ui.sound"
+msgid "Sound"
+msgstr ""
+
+msgctxt "ui.sound_new_chat_message"
+msgid "Sound: New chat message"
+msgstr ""
+
+msgctxt "ui.sound_other_notifications"
+msgid "Sound: Other notifications"
+msgstr ""
+
+msgctxt "ui.sound_outgoing_call_ringing"
+msgid "Sound: Outgoing call ringing"
+msgstr ""
+
+msgctxt "ui.sound_poke"
+msgid "Sound: Poke"
+msgstr ""
+
+msgctxt "ui.speaker_volume"
+msgid "Speaker Volume"
+msgstr ""
+
+msgctxt "ui.split_screen"
+msgid "Split screen"
+msgstr ""
+
+msgctxt "ui.status"
+msgid "Status"
+msgstr ""
+
+msgctxt "ui.style"
+msgid "Style"
+msgstr ""
+
+msgctxt "ui.submit_another_batch_to_finish_protecting"
+msgid "Submit another batch to finish protecting the remaining credentials."
+msgstr ""
+
+msgctxt "ui.submit_report"
+msgid "Submit report"
+msgstr ""
+
+msgctxt "ui.swap"
+msgid "Swap"
+msgstr ""
+
+msgctxt "ui.swap_picture_in_picture"
+msgid "Swap picture-in-picture"
+msgstr ""
+
+msgctxt "ui.switch_time_zone"
+msgid "Switch time zone"
+msgstr ""
+
+msgctxt "ui.system"
+msgid "System"
+msgstr ""
+
+msgctxt "ui.system_update_installed"
+msgid "System Update Installed"
+msgstr ""
+
+msgctxt "ui.take_ownership"
+msgid "Take Ownership"
+msgstr ""
+
+msgctxt "ui.take_ownership_2"
+msgid "Take ownership"
+msgstr ""
+
+msgctxt "ui.target"
+msgid "Target:"
+msgstr ""
+
+msgctxt "ui.test"
+msgid "Test"
+msgstr ""
+
+msgctxt "ui.test_browser_features"
+msgid "Test Browser Features"
+msgstr ""
+
+msgctxt "ui.test_email_failed"
+msgid "Test email failed"
+msgstr ""
+
+msgctxt "ui.the_application_and_database_versions_differ"
+msgid "The application and database versions differ. The site operator must check the installed package and database."
+msgstr ""
+
+msgctxt "ui.this_action_cannot_be_undone_the"
+msgid "? This action cannot be undone. The key will no longer work for API requests."
+msgstr ""
+
+msgctxt "ui.this_applies_to_your_current_browser"
+msgid "This applies to your current browser/device only."
+msgstr ""
+
+msgctxt "ui.this_group_is_requestable"
+msgid "This group is requestable."
+msgstr ""
+
+msgctxt "ui.this_key_will_only_be_shown"
+msgid "This key will only be shown once. Copy it now and store it securely."
+msgstr ""
+
+msgctxt "ui.this_update_uses_the_existing_database"
+msgid "This update uses the existing database schema."
+msgstr ""
+
+msgctxt "ui.time_zone"
+msgid "Time Zone"
+msgstr ""
+
+msgctxt "ui.time_zone_options"
+msgid "Time zone options"
+msgstr ""
+
+msgctxt "ui.to_disable_enter_your_current_password"
+msgid "To disable, enter your current password:"
+msgstr ""
+
+msgctxt "ui.toggle_camera"
+msgid "Toggle camera"
+msgstr ""
+
+msgctxt "ui.toggle_mute"
+msgid "Toggle mute"
+msgstr ""
+
+msgctxt "ui.toggle_notification_history"
+msgid "Toggle notification history"
+msgstr ""
+
+msgctxt "ui.toggle_participants_panel"
+msgid "Toggle participants panel"
+msgstr ""
+
+msgctxt "ui.too_many_attempts_please_try_again"
+msgid "Too many attempts - please try again in a few minutes."
+msgstr ""
+
+msgctxt "ui.totp_qr_code"
+msgid "TOTP QR Code"
+msgstr ""
+
+msgctxt "ui.trash"
+msgid "Trash"
+msgstr ""
+
+msgctxt "ui.trash_chat"
+msgid "Trash Chat"
+msgstr ""
+
+msgctxt "ui.tree"
+msgid "Tree"
+msgstr ""
+
+msgctxt "ui.try_again_in_a_few_minutes"
+msgid "Try again in a few minutes."
+msgstr ""
+
+msgctxt "ui.try_america_new_york_berlin_utc"
+msgid "Try America/New_York, Berlin, UTC+5:30"
+msgstr ""
+
+msgctxt "ui.two_factor_authentication"
+msgid "Two-factor authentication"
+msgstr ""
+
+msgctxt "ui.two_factor_authentication_2"
+msgid "Two-Factor Authentication"
+msgstr ""
+
+msgctxt "ui.type"
+msgid "Type"
+msgstr ""
+
+msgctxt "ui.connecting_to_server"
+msgid "Connecting…"
+msgstr ""
+
+msgctxt "ui.unable_to_connect_to_server"
+msgid "Unable to connect to server"
+msgstr ""
+
+msgctxt "ui.unable_to_process_reset_request"
+msgid "Unable to process reset request."
+msgstr ""
+
+msgctxt "ui.unfriend"
+msgid "Unfriend"
+msgstr ""
+
+msgctxt "ui.unfriend_user"
+msgid "Unfriend user"
+msgstr ""
+
+msgctxt "ui.unmute"
+msgid "Unmute"
+msgstr ""
+
+msgctxt "ui.update_causette"
+msgid "Update Causette"
+msgstr ""
+
+msgctxt "ui.update_password"
+msgid "Update password"
+msgstr ""
+
+msgctxt "ui.update_time_zone"
+msgid "Update time zone?"
+msgstr ""
+
+msgctxt "ui.updates"
+msgid "Updates"
+msgstr ""
+
+msgctxt "ui.uploaded_causette_version"
+msgid "Uploaded Causette version"
+msgstr ""
+
+msgctxt "ui.use_only_letters_numbers_and_dashes"
+msgid "Use only letters, numbers, and dashes."
+msgstr ""
+
+msgctxt "ui.user"
+msgid "User"
+msgstr ""
+
+msgctxt "ui.user_actions"
+msgid "User actions"
+msgstr ""
+
+msgctxt "ui.username"
+msgid "Username"
+msgstr ""
+
+msgctxt "ui.username_is_already_taken"
+msgid "Username is already taken."
+msgstr ""
+
+msgctxt "ui.username_must_be_4_32_characters"
+msgid "Username must be 4-32 characters, start with a lowercase letter, and contain only lowercase letters and numbers."
+msgstr ""
+
+msgctxt "ui.username_must_be_4_32_characters_2"
+msgid "Username must be 4-32 characters, contain only lowercase letters and numbers, and cannot start with a number."
+msgstr ""
+
+msgctxt "ui.username_must_be_4_32_characters_3"
+msgid "Username must be 4-32 characters, start with a letter, and use only lowercase letters and numbers."
+msgstr ""
+
+msgctxt "ui.users"
+msgid "Users"
+msgstr ""
+
+msgctxt "ui.users_can_create_and_share_invite"
+msgid "Users can create and share invite codes from their settings."
+msgstr ""
+
+msgctxt "ui.users_in_group"
+msgid "Users in Group"
+msgstr ""
+
+msgctxt "ui.vapid_keys_are_used_to_send"
+msgid "VAPID keys are used to send browser push notifications. If environment variables are set, they take priority over these values. Leave the private key field blank to keep the current key."
+msgstr ""
+
+msgctxt "ui.vapid_private_key_pem"
+msgid "VAPID Private Key (PEM)"
+msgstr ""
+
+msgctxt "ui.vapid_public_key"
+msgid "VAPID Public Key"
+msgstr ""
+
+msgctxt "ui.verification_code"
+msgid "Verification code"
+msgstr ""
+
+msgctxt "ui.verification_frequency"
+msgid "Verification frequency"
+msgstr ""
+
+msgctxt "ui.verify"
+msgid "Verify"
+msgstr ""
+
+msgctxt "ui.verify_and_enable"
+msgid "Verify and enable"
+msgstr ""
+
+msgctxt "ui.verify_email"
+msgid "Verify email"
+msgstr ""
+
+msgctxt "ui.verify_your_email"
+msgid "Verify your email"
+msgstr ""
+
+msgctxt "ui.video"
+msgid "Video"
+msgstr ""
+
+msgctxt "ui.view"
+msgid "View"
+msgstr ""
+
+msgctxt "ui.we_lost_connection_and_are_trying"
+msgid "We lost connection and are trying to reconnect in the background."
+msgstr ""
+
+msgctxt "ui.we_send_a_6_digit_verification"
+msgid "We send a 6-digit verification code to the new address. Code expires in 10 minutes."
+msgstr ""
+
+msgctxt "ui.web_push_notifications"
+msgid "Web push notifications"
+msgstr ""
+
+msgctxt "ui.webcam"
+msgid "Webcam"
+msgstr ""
+
+msgctxt "ui.would_you_like_to_name_this"
+msgid "Would you like to name this chat?"
+msgstr ""
+
+msgctxt "ui.would_you_like_to_send_them"
+msgid "Would you like to send them a friend request now?"
+msgstr ""
+
+msgctxt "ui.would_you_like_to_switch_automatically"
+msgid "Would you like to switch automatically?"
+msgstr ""
+
+msgctxt "ui.you"
+msgid "You"
+msgstr ""
+
+msgctxt "ui.you_are_currently_in_an_active"
+msgid "You are currently in an active call. You can decline the new call, or end your current call and join the incoming call."
+msgstr ""
+
+msgctxt "ui.you_can_also_use_a_recovery"
+msgid "You can also use a recovery code"
+msgstr ""
+
+#. Keep these placeholders unchanged: {days}.
+msgctxt "ui.trust_browser_for_days"
+msgid "Trust this browser for {days} days"
+msgstr ""
+
+msgctxt "ui.you_don_t_own_any_group"
+msgid "You don't own any group chats yet."
+msgstr ""
+
+msgctxt "ui.you_must_transfer_ownership_before_leaving"
+msgid "You must transfer ownership before leaving because you created this group."
+msgstr ""
+
+msgctxt "ui.you_will_keep_your_existing_conversation"
+msgid "You will keep your existing conversation history, but you won’t be able to send messages in the private chat until you become friends again."
+msgstr ""
+
+msgctxt "ui.your_account_uses_utc_0_your"
+msgid "Your account uses UTC+0. Your browser currently reports"
+msgstr ""
+
+msgctxt "ui.your_api_key"
+msgid "Your API Key"
+msgstr ""
+
+msgctxt "ui.your_avatar"
+msgid "Your avatar"
+msgstr ""
+
+msgctxt "ui.your_avatar_will_be_removed_and"
+msgid "Your avatar will be removed and replaced with your initials."
+msgstr ""
+
+msgctxt "ui.your_most_recently_active_group"
+msgid "Your most recently active group"
+msgstr ""
+
+#. Keep these placeholders unchanged: {upload}, {post}.
+msgctxt "ui.upload_limit_php"
+msgid "Applies per file. PHP settings {upload} and {post} can lower the effective limit."
+msgstr ""
+
+msgctxt "ui.two_factor_short"
+msgid "2FA"
+msgstr ""
+
+#. Keep these placeholders unchanged: {keys}, {links}.
+msgctxt "ui.credential_maintenance_counts"
+msgid "API keys converted: {keys}. Old reset links removed: {links}."
+msgstr ""
+
+msgctxt "ui.credential_version_unavailable"
+msgid "This database version is unavailable for credential storage maintenance."
+msgstr ""
+
+msgctxt "ui.credential_form_stale"
+msgid "Reload this page before submitting the form."
+msgstr ""
+
+msgctxt "ui.credential_rate_limit"
+msgid "Too many credential maintenance requests. Try again later."
+msgstr ""
+
+msgctxt "ui.credential_proof_invalid"
+msgid "The operator proof was not accepted."
+msgstr ""
+
+msgctxt "ui.credential_backup_required"
+msgid "Confirm that you saved a backup before continuing."
+msgstr ""
+
+msgctxt "ui.credential_busy"
+msgid "Another credential operation is in progress. Try again after it finishes."
+msgstr ""
+
+msgctxt "ui.credential_failed"
+msgid "The batch could not finish. Check the matching private key file and database, then retry."
+msgstr ""
+
+#. Keep these placeholders unchanged: {count}.
+msgctxt "ui.reaction_upgrade_progress"
+msgid "Reaction tables updated: {count} of 2."
+msgstr ""
+
+msgctxt "ui.reaction_upgrade_permissions"
+msgid "This update requires ALTER permission for both reaction tables. Keep the site in maintenance and retry if the update stops."
+msgstr ""
+
+msgctxt "ui.group_notifications_upgrade_permissions"
+msgid "This update requires ALTER permission for the notifications table. It adds group request notifications and preserves existing notifications."
+msgstr ""
+
+msgctxt "ui.api_limit_upgrade_permissions"
+msgid "The update creates the API rate-limit table if needed. Keep the site in maintenance and retry if the update stops."
+msgstr ""

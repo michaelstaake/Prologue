@@ -20,7 +20,7 @@ async function newPage(browser, errors, externalRequests = null, locale = 'en-US
         ...device,
     });
     // The test server is reachable over loopback even when Chromium sees no network interface.
-    await context.addInitScript(() => Object.defineProperty(navigator, 'onLine', { get: () => true }));
+    await context.addInitScript(() => Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => true }));
     await context.route('**/*', (route) => {
         const url = new URL(route.request().url());
         if (url.origin === origin) return route.continue();
@@ -163,6 +163,31 @@ async function checkDisplayPreferences(browser, errors) {
     assert.equal(await saveDisplaySettings(admin, sitePath, { ...siteChoices, language: 'en', time_format: 'invalid' }), 400);
     assert.equal(await saveDisplaySettings(admin, sitePath, { ...siteChoices, language: 'en' }, false), 403);
 
+    await admin.goto(origin + '/settings');
+    const accountsTrigger = admin.locator('[data-modal-open="cp-accounts-modal"]');
+    const accounts = admin.locator('form[action$="/admin/accounts"]');
+    await accountsTrigger.click();
+    const registrationNotice = accounts.locator('[name="new_user_notification"]');
+    const initialNotice = await registrationNotice.isChecked();
+    await post(admin, '/admin/accounts', () => registrationNotice.setChecked(!initialNotice));
+    await accounts.getByText('Enregistré', { exact: true }).waitFor();
+    await admin.reload();
+    await accountsTrigger.click();
+    assert.equal(await registrationNotice.isChecked(), !initialNotice, 'the admin change persists');
+    await post(admin, '/admin/accounts', () => registrationNotice.setChecked(initialNotice));
+
+    await admin.goto(origin + '/settings');
+    await admin.locator('[data-modal-open="cp-push-modal"]').click();
+    const policy = admin.locator('form[data-autosave][action$="/admin/push"]');
+    const firefox = policy.locator('input[value="firefox"]');
+    const initiallyAllowed = await firefox.isChecked();
+    await post(admin, '/admin/push', () => firefox.setChecked(!initiallyAllowed));
+    await policy.getByText('Enregistré', { exact: true }).waitFor();
+    await admin.reload();
+    await admin.locator('[data-modal-open="cp-push-modal"]').click();
+    assert.equal(await firefox.isChecked(), !initiallyAllowed, 'the provider change persists');
+    await post(admin, '/admin/push', () => firefox.setChecked(initiallyAllowed));
+
     const timestamp = (page) => page.locator('[data-message-id="50"] [data-utc]').first();
     const adminChat = await admin.goto(origin + firstChat + '?lang=en');
     assert.equal(await admin.locator('html').getAttribute('lang'), 'fr');
@@ -176,14 +201,32 @@ async function checkDisplayPreferences(browser, errors) {
     assert.equal(await saveDisplaySettings(member, sitePath, siteChoices), 403);
     assert.equal(await timestamp(member).textContent(), '19/11/2025 15:05');
     assert.equal(await saveDisplaySettings(member, personalPath, { ...siteChoices, 'language[]': 'en' }), 400);
-    assert.equal(await saveDisplaySettings(member, '/settings/timezone', { timezone: 'UTC+5:30' }), 200);
     await member.goto(origin + '/settings');
+    await member.locator('[data-modal-open="cp-timezone-modal"]').click();
+    const timezone = member.locator('#cp-timezone-modal');
+    await post(member, '/settings/timezone', () => timezone.locator('[data-timezone-offset="UTC+5:30"]').click());
+    await timezone.getByText('Enregistré', { exact: true }).waitFor();
+    assert.equal(await member.evaluate(() => window.USER_TIMEZONE), 'UTC+5:30');
+    await timezone.locator('button[data-modal-close="cp-timezone-modal"]').first().click();
     assert.equal(await member.locator('[data-modal-open="cp-display-defaults-modal"]').count(), 0);
     await member.locator('[data-modal-open="cp-preferences-modal"]').click();
     const form = member.locator('form[action$="/settings/display-preferences"]');
-    await form.locator('select[name="language"]').selectOption('en');
-    await form.locator('select[name="time_format"]').selectOption('12h');
-    assert.equal(await submitForm(member, personalPath, form.locator('button[type=submit]')), 302);
+    assert.equal(await form.locator('button[type=submit]').isVisible(), false);
+
+    const olderTab = await member.context().newPage();
+    olderTab.on('pageerror', error => errors.push(error.message));
+    await olderTab.goto(origin + '/settings');
+    await olderTab.locator('[data-modal-open="cp-preferences-modal"]').click();
+    const olderForm = olderTab.locator('form[action$="/settings/display-preferences"]');
+    await post(member, personalPath, () => form.locator('select[name="theme"]').selectOption('light'));
+    await member.locator('html[data-theme="light"]').waitFor();
+    const fromOlderTab = await post(olderTab, personalPath, () => olderForm.locator('select[name="time_format"]').selectOption('12h'));
+    assert.equal(fromOlderTab.display.theme, 'light', 'a stale form cannot overwrite another saved field');
+    await olderForm.getByText('Enregistré', { exact: true }).waitFor();
+    await olderTab.close();
+    await post(member, personalPath, () => form.locator('select[name="language"]').selectOption('en'));
+    await member.locator('html[lang="en"]').waitFor();
+    await form.getByText('Saved', { exact: true }).waitFor();
     const memberChat = await member.goto(origin + firstChat + '?lang=fr');
     assert.equal(await member.locator('html').getAttribute('lang'), 'en');
     assert.match(await memberChat.text(), /data-utc="2025-11-19 15:05:00"[^>]*>19\/11\/2025 08:35 PM</);
@@ -204,7 +247,9 @@ async function checkDisplayPreferences(browser, errors) {
 
     const historyButton = member.locator('#notification-history-button');
     if (await historyButton.getAttribute('aria-expanded') === 'false') {
-        await post(member, '/api/notifications/sidebar-state', () => historyButton.click());
+        const launcher = member.locator('#notification-history-launcher');
+        const control = await launcher.isVisible() ? launcher : historyButton;
+        await post(member, '/api/notifications/sidebar-state', () => control.click());
     }
     await member.clock.setFixedTime(new Date('2025-11-19T15:05:00Z'));
     await member.evaluate(() => showToast('Display preference notification', 'info', { persistent: true }));
@@ -233,9 +278,11 @@ async function checkDisplayPreferences(browser, errors) {
     await admin.getByRole('button', { name: 'Affichage par défaut du site' }).click();
     const defaultsForm = admin.locator('form[action$="/admin/display-defaults"]');
     assert.equal(await defaultsForm.locator('select[name="language"]').inputValue(), 'fr');
-    await defaultsForm.locator('select[name="language"]').selectOption('');
-    await defaultsForm.locator('select[name="date_format"]').selectOption('locale');
-    assert.equal(await submitForm(admin, sitePath, defaultsForm.locator('button[type=submit]')), 302);
+    await post(admin, sitePath, () => defaultsForm.locator('select[name="date_format"]').selectOption('locale'));
+    await defaultsForm.getByText('Enregistré', { exact: true }).waitFor();
+    await post(admin, sitePath, () => defaultsForm.locator('select[name="language"]').selectOption(''));
+    await admin.locator('html[lang="en"]').waitFor();
+    await defaultsForm.getByText('Saved', { exact: true }).waitFor();
     console.log('Site defaults, personal overrides, shared-browser isolation, timezone, and server and browser timestamps passed.');
 }
 
@@ -589,12 +636,12 @@ async function checkPushSettings(browser, errors) {
     const admin = await login(browser, 'fixtureadmin', adminPassword, errors, 'en');
     await admin.goto(origin + '/settings?lang=en');
     await admin.locator('button[data-modal-open="cp-push-modal"]').click();
-    const policy = admin.locator('form[action$="/admin/push"]');
+    const policy = admin.locator('form[data-autosave][action$="/admin/push"]');
     assert.deepEqual(await policy.locator('input[type=checkbox]:checked').evaluateAll(inputs => inputs.map(input => input.value)),
         ['chromium', 'firefox', 'apple', 'edge']);
-    await policy.locator('input[value="firefox"]').uncheck();
-    assert.equal(await submitForm(admin, '/admin/push', policy.locator('button[type=submit]')), 302);
-    await admin.waitForURL('**/settings');
+    await post(admin, '/admin/push', () => policy.locator('input[value="firefox"]').uncheck());
+    await policy.getByText('Saved', { exact: true }).waitFor();
+    await admin.reload();
     await admin.locator('button[data-modal-open="cp-push-modal"]').click();
     assert.deepEqual(await policy.locator('input[type=checkbox]:checked').evaluateAll(inputs => inputs.map(input => input.value)),
         ['chromium', 'apple', 'edge']);
@@ -1028,20 +1075,26 @@ async function checkMountedNavigation(browser, errors) {
     const currentLink = page.locator('#chat-sidebar-list a[aria-current=page]');
     assert.equal(await currentLink.getAttribute('href'), mountedPath + firstChat);
 
-    const [writeResponse, labelSaved] = await Promise.all([
-        page.waitForResponse((response) => response.request().method() === 'POST'
-            && new URL(response.url()).pathname.endsWith('/api/chats/sidebar-custom-label')),
-        page.evaluate(async () => {
-            const result = await window.postForm('/api/chats/sidebar-custom-label', {
-                csrf_token: window.CSRF_TOKEN,
-                label: 'Fixture',
-            });
-            return result?.success === true;
-        }),
+    await currentLink.click({ button: 'right' });
+    const [writeResponse] = await Promise.all([
+        page.waitForResponse(response => response.request().method() === 'POST'
+            && new URL(response.url()).pathname === mountedPath + '/api/chats/sidebar-custom'),
+        page.getByRole('button', { name: 'Add to favorites', exact: true }).click(),
     ]);
-    assert.equal(new URL(writeResponse.url()).pathname, mountedPath + '/api/chats/sidebar-custom-label');
     assert.equal(writeResponse.status(), 200);
-    assert.equal(labelSaved, true);
+    assert.equal((await writeResponse.json()).success, true);
+    const filters = page.locator('#chat-sidebar-mode-toggle');
+    await filters.getByRole('button', { name: 'Favorites', exact: true }).click();
+    assert.equal(await currentLink.getAttribute('href'), mountedPath + firstChat);
+    await currentLink.click({ button: 'right' });
+    const [removeResponse] = await Promise.all([
+        page.waitForResponse(response => response.request().method() === 'POST'
+            && new URL(response.url()).pathname === mountedPath + '/api/chats/sidebar-custom'),
+        page.getByRole('button', { name: 'Remove from favorites', exact: true }).click(),
+    ]);
+    assert.equal((await removeResponse.json()).success, true);
+    await page.getByText('No favorite conversations', { exact: true }).waitFor();
+    await filters.getByRole('button', { name: 'All', exact: true }).click();
 
     await page.evaluate(() => { window.fixtureClientState = 'retained'; });
     await page.locator('#chat-sidebar-list a[href="' + mountedPath + secondChat + '"]').click();
@@ -1217,6 +1270,232 @@ async function checkBotLabels(browser, errors) {
     console.log('Bot attribution passed for server-rendered chat, live history, quotes, pins and mobile layout.');
 }
 
+async function checkConversationAttachments(browser, errors) {
+    const sender = await login(browser, 'fixtureadmin', adminPassword, errors, 'en');
+    const recipient = await login(browser, 'fixturepeer', 'fixture-only-peer-password', errors, 'en');
+    const chat = sender.locator('#chat-view');
+    const send = sender.locator('#message-form button[type=submit]');
+    const content = sender.locator('#message-input');
+    const drawer = sender.locator('#attachments-drawer');
+    const meter = drawer.locator('#attachment-upload-meter');
+    const uploadRoute = '**/api/attachments/upload';
+    const continueUpload = Promise.withResolvers();
+    const holdUpload = async route => {
+        await continueUpload.promise;
+        await route.continue();
+    };
+    await sender.route(uploadRoute, holdUpload, { times: 1 });
+    const fixturePng = Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAACXBIWXMAAA7EAAAOxAGVKw4bAAAAFklEQVQImWNUaS1mYGBgYmBgYGBgAAANKwEgWEq+JwAAAABJRU5ErkJggg==',
+        'base64',
+    );
+    const files = ['First receipt.png', 'Second receipt.png'];
+    const transfer = await sender.evaluateHandle(({ bytes, files }) => {
+        const data = new DataTransfer();
+        for (const filename of files) {
+            data.items.add(new File([new Uint8Array(bytes)], filename, { type: 'image/png' }));
+        }
+        return data;
+    }, { bytes: [...fixturePng], files });
+    try {
+        await chat.dispatchEvent('dragover', { dataTransfer: transfer });
+        assert.match(await chat.getAttribute('class'), /\bfile-drop-active\b/);
+        assert.match(await chat.evaluate(element => getComputedStyle(element).boxShadow), /inset/);
+        await chat.dispatchEvent('dragleave', { dataTransfer: transfer });
+        assert.doesNotMatch(await chat.getAttribute('class'), /\bfile-drop-active\b/);
+        await chat.dispatchEvent('dragover', { dataTransfer: transfer });
+        await chat.dispatchEvent('drop', { dataTransfer: transfer });
+        assert.doesNotMatch(await chat.getAttribute('class'), /\bfile-drop-active\b/);
+        await meter.waitFor({ state: 'visible' });
+        assert.match(await drawer.locator('#attachment-upload-status').textContent(), /Uploading|Processing/);
+        assert.equal(await send.isDisabled(), true);
+    } finally {
+        continueUpload.resolve();
+        await transfer.dispose();
+    }
+
+    await drawer.getByText(files[1], { exact: true }).waitFor();
+    await meter.waitFor({ state: 'hidden' });
+    assert.equal(await content.inputValue(), '');
+    const attachmentOnly = await post(sender, '/api/messages', () => send.click());
+    const firstMessage = recipient.locator('[data-message-id="' + attachmentOnly.message_id + '"]');
+    for (const file of files) {
+        await firstMessage.locator('a[download="' + file + '"]').waitFor({ state: 'attached' });
+    }
+    assert.equal(await firstMessage.locator('a[download]').count(), files.length);
+
+    await sender.locator('#attachments-toggle').click();
+    await sender.locator('#attachments-file-input').setInputFiles({
+        name: 'With caption.png', mimeType: 'image/png', buffer: fixturePng,
+    });
+    await drawer.getByText('With caption.png', { exact: true }).waitFor();
+    const caption = 'The final receipt goes with this image.';
+    await content.fill(caption);
+    const attachmentWithText = await post(sender, '/api/messages', () => send.click());
+    const secondMessage = recipient.locator('[data-message-id="' + attachmentWithText.message_id + '"]');
+    await secondMessage.getByText(caption, { exact: true }).waitFor();
+    assert.equal(await secondMessage.locator('a[download="With caption.png"]').count(), 1);
+    await recipient.reload();
+    const reloaded = recipient.locator('[data-message-id="' + attachmentWithText.message_id + '"]');
+    assert.equal(await reloaded.getByText(caption, { exact: true }).count(), 1);
+    assert.equal(await reloaded.locator('a[download="With caption.png"]').count(), 1);
+    console.log('Conversation drops clear the highlight, and both attachment-only and captioned sends render as single messages.');
+
+    const membersTrigger = recipient.locator('[aria-controls="channel-members-dialog"]');
+    const members = recipient.locator('#channel-members-dialog');
+    await members.waitFor({ state: 'hidden' });
+    await membersTrigger.click();
+    assert.equal(await members.locator('[data-group-member-user-id]').count(), 2);
+    await recipient.keyboard.press('Escape');
+    await members.waitFor({ state: 'hidden' });
+    assert.equal(await membersTrigger.evaluate(button => button === document.activeElement), true);
+
+    const documentsTrigger = recipient.locator('[aria-controls="channel-documents-dialog"]');
+    assert.equal(await documentsTrigger.locator('[data-channel-documents-count]').textContent(), '3');
+    await documentsTrigger.click();
+    const documentLink = recipient.locator('[data-channel-documents-list]').getByRole('link', { name: 'With caption.png', exact: true });
+    assert.ok((await documentLink.getAttribute('href')).endsWith('?msg=' + attachmentWithText.message_id));
+    await documentLink.click();
+    await recipient.waitForURL(url => url.searchParams.get('msg') === String(attachmentWithText.message_id));
+    await reloaded.getByText(caption, { exact: true }).waitFor();
+    console.log('The channel member and document dialogs show the fixture counts and jump to the posted document.');
+}
+
+async function checkInvitationQuota(browser, errors) {
+    const admin = await login(browser, 'fixtureadmin', adminPassword, errors, 'en');
+    const member = await login(browser, 'fixturepeer', 'fixture-only-peer-password', errors, 'fr');
+    const modal = member.locator('#cp-invites-modal');
+    const generate = modal.locator('form[action$="/settings/invites/generate"] button[type="submit"]');
+    const codes = modal.locator('[data-copy-invite]');
+
+    await admin.goto(origin + '/settings');
+    async function configure(limit, enabled = true) {
+        const fields = { invite_codes_per_user: String(limit) };
+        if (enabled) fields.invites_enabled = '1';
+        assert.equal(await saveDisplaySettings(admin, '/admin/accounts', fields), 200);
+        await member.goto(origin + '/settings');
+        if (enabled) await member.locator('[data-modal-open="cp-invites-modal"]').click();
+    }
+
+    async function createCode() {
+        assert.equal(await submitForm(member, '/settings/invites/generate', generate), 302);
+        await modal.waitFor({ state: 'visible' });
+    }
+
+    await configure(0);
+    assert.equal(await generate.isEnabled(), true, 'An enabled site with zero quota allows generating a first invitation');
+    assert.match(await modal.textContent(), /illimité/);
+    await createCode();
+    await createCode();
+    assert.equal(await codes.count(), 2);
+
+    await configure(3);
+    await createCode();
+    assert.equal(await codes.count(), 3);
+    assert.equal(await generate.isDisabled(), true);
+    assert.equal(await saveDisplaySettings(member, '/settings/invites/generate'), 200);
+    await member.reload();
+    assert.equal(await codes.count(), 3, 'A direct POST still respects a positive quota');
+
+    await configure(0, false);
+    assert.equal(await modal.count(), 0);
+    assert.equal(await saveDisplaySettings(member, '/settings/invites/generate'), 200);
+    await configure(0);
+    assert.equal(await codes.count(), 3, 'A direct POST cannot issue an invitation while generation is disabled');
+    console.log('Unlimited, positive and disabled invitation generation passed in the browser.');
+}
+
+async function checkServerConnection(browser, errors) {
+    const page = await login(browser, 'fixturepeer', 'fixture-only-peer-password', errors, 'fr',
+        { viewport: { width: 390, height: 780 }, isMobile: true, hasTouch: true });
+    const loading = page.locator('#server-connection-loading');
+    const alert = page.locator('#server-connection-overlay');
+    const composer = page.locator('#message-input');
+    let disconnected = false;
+    await page.route('**/api/**', route => disconnected ? route.abort('internetdisconnected') : route.fallback());
+    async function setOnline(online) {
+        disconnected = !online;
+        await page.evaluate((connected) => {
+            Object.defineProperty(navigator, 'onLine', { configurable: true, value: connected });
+            window.dispatchEvent(new Event(connected ? 'online' : 'offline'));
+        }, online);
+    }
+    await composer.fill('Draft kept during reconnect');
+    await page.clock.install();
+
+    disconnected = true;
+    await page.evaluate(() => fetch('/api/chats').catch(() => {}));
+    assert.equal(await alert.isVisible(), false, 'A short disconnect does not immediately show an error');
+    await loading.waitFor({ state: 'visible' });
+    assert.match(await loading.textContent(), /Connexion en cours/);
+    await page.waitForFunction(() => document.querySelector('#server-connection-loading img')?.naturalWidth > 0);
+    assert.equal(await composer.isVisible(), true);
+    disconnected = false;
+    await page.clock.runFor(1000);
+    await loading.waitFor({ state: 'hidden' });
+    assert.equal(await alert.isVisible(), false);
+
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await setOnline(false);
+    await loading.waitFor({ state: 'visible' });
+    assert.equal(await loading.locator('img').evaluate(image => getComputedStyle(image).animationName), 'none');
+    await page.clock.runFor(9000);
+    assert.equal(await loading.isVisible(), true);
+    assert.equal(await alert.isVisible(), false, 'The illustration stays visible through the grace period');
+    await page.clock.runFor(1100);
+    assert.equal(await loading.isVisible(), false);
+    assert.match(await alert.textContent(), /Impossible de joindre le serveur/);
+    assert.equal(await alert.isVisible(), true);
+    await setOnline(true);
+    await alert.waitFor({ state: 'hidden' });
+    assert.equal(await composer.inputValue(), 'Draft kept during reconnect');
+    console.log('A brief disconnect showed the loading image only. A persistent disconnect showed the error and preserved the draft.');
+}
+
+async function checkAdminUserActions(browser, errors) {
+    const admin = await login(browser, 'fixtureadmin', adminPassword, errors, 'en');
+    if (process.env.CAUSETTE_PACKAGE_VERSION) {
+        assert.equal(await admin.evaluate(() => window.APP_VERSION), process.env.CAUSETTE_PACKAGE_VERSION);
+        assert.equal((await admin.goto(origin + '/update')).status(), 404, 'The installed schema needs no update');
+    }
+    await admin.goto(origin + '/settings');
+    await admin.locator('a[href="' + origin + '/users"]').click();
+    await admin.waitForURL(origin + '/users');
+
+    const first = admin.locator('#admin-user-card-2').getByRole('button', { name: 'Actions', exact: true });
+    const second = admin.locator('#admin-user-card-3').getByRole('button', { name: 'Actions', exact: true });
+    const firstPanel = admin.locator('#admin-user-menu-2');
+    const secondPanel = admin.locator('#admin-user-menu-3');
+    await first.click();
+    assert.equal(await firstPanel.isVisible(), true, 'An Actions click opens and leaves its panel visible');
+    assert.equal(await first.getAttribute('aria-expanded'), 'true');
+
+    await second.press('Enter');
+    assert.equal(await firstPanel.isVisible(), false);
+    assert.equal(await first.getAttribute('aria-expanded'), 'false');
+    assert.equal(await secondPanel.isVisible(), true);
+    await second.click();
+    assert.equal(await secondPanel.isVisible(), false);
+
+    await first.focus();
+    await admin.keyboard.press('Enter');
+    assert.equal(await firstPanel.isVisible(), true);
+    await admin.locator('#admin-user-role-action-2').click();
+    const confirmation = admin.getByRole('dialog');
+    assert.equal(await confirmation.isVisible(), true);
+    await confirmation.getByRole('button', { name: 'Cancel' }).click();
+    await admin.locator('#admin-users-search-input').click();
+    assert.equal(await firstPanel.isVisible(), false);
+
+    await admin.reload();
+    await first.click();
+    assert.equal(await firstPanel.isVisible(), true);
+    await admin.keyboard.press('Escape');
+    assert.equal(await firstPanel.isVisible(), false);
+    assert.equal(await first.getAttribute('aria-expanded'), 'false');
+    console.log('The administrator user Actions panel opened via settings and after reload, and closed by toggle, outside click and Escape.');
+}
+
 async function run() {
     const browserArgs = ['--host-resolver-rules=MAP fixture.example.test 127.0.0.1'];
     if (process.env.CAUSETTE_FIXTURE_CERT_PIN) {
@@ -1225,6 +1504,11 @@ async function run() {
     const browser = await chromium.launch({ args: browserArgs });
     const errors = [];
     try {
+        if (process.argv.includes('--conversation-attachments')) {
+            await checkConversationAttachments(browser, errors);
+            assert.deepEqual(errors, []);
+            return;
+        }
         if (process.argv.includes('--prologue-import')) {
             console.log(`Chromium ${browser.version()}`);
             await checkPrologueImport(browser, errors);
@@ -1296,6 +1580,21 @@ async function run() {
         }
         if (process.argv.includes('--display-preferences')) {
             await checkDisplayPreferences(browser, errors);
+            assert.deepEqual(errors, []);
+            return;
+        }
+        if (process.argv.includes('--admin-user-actions')) {
+            await checkAdminUserActions(browser, errors);
+            assert.deepEqual(errors, []);
+            return;
+        }
+        if (process.argv.includes('--server-connection')) {
+            await checkServerConnection(browser, errors);
+            assert.deepEqual(errors, []);
+            return;
+        }
+        if (process.argv.includes('--invitation-quota')) {
+            await checkInvitationQuota(browser, errors);
             assert.deepEqual(errors, []);
             return;
         }

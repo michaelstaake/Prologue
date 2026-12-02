@@ -5,6 +5,7 @@ let openReactionPickerMessageId = 0;
 const renderedMessageTimelines = new WeakMap();
 const outgoingMessagePreviews = new WeakMap();
 const submittingMessageForms = new WeakSet();
+const uploadingAttachmentForms = new WeakSet();
 const quotedMessageDrafts = new WeakMap();
 const expandedSystemEventGroupsByChat = new Map();
 let pendingPinReplaceMessageId = 0;
@@ -783,16 +784,15 @@ async function reactToMessage(messageId, reactionCode) {
 
 function chatLabel(key, parameters = {}) {
     const label = window.CAUSETTE_CHAT_I18N?.labels?.[key];
-    if (typeof label !== 'string') return '';
+    if (typeof label !== 'string') return window.CAUSETTE_UI?.labels?.unexpected_error ?? '';
     return label.replace(/\{([a-z_]+)\}/g, (token, name) => Object.hasOwn(parameters, name) ? String(parameters[name]) : token);
 }
 
 function chatActionError(result, fallbackKey) {
-    const language = window.CAUSETTE_CHAT_I18N?.language || 'en';
-    if (language === 'en' && typeof result.error === 'string' && result.error) {
-        return result.error;
-    }
-    return chatLabel(fallbackKey);
+    const labels = window.CAUSETTE_CHAT_I18N?.labels;
+    const key = typeof result?.error === 'string' && Object.hasOwn(labels ?? {}, result.error)
+        ? result.error : fallbackKey;
+    return chatLabel(key);
 }
 
 function bannerText(value) {
@@ -1984,7 +1984,16 @@ function bindEmojiDrawer() {
     });
 }
 
+function syncChatAttachmentComposer() {
+    const form = document.getElementById('message-form');
+    const input = document.getElementById('message-input');
+    const send = form?.querySelector('button[type="submit"]');
+    if (input) input.required = !input.disabled && pendingAttachments.length === 0;
+    if (send) send.disabled = currentChat?.can_send_messages === false || uploadingAttachmentForms.has(form);
+}
+
 function renderPendingAttachmentList() {
+    syncChatAttachmentComposer();
     const empty = document.getElementById('attachments-empty');
     const list = document.getElementById('attachments-list');
     if (!empty || !list) return;
@@ -2054,7 +2063,7 @@ function isCurrentChatView(chat, control) {
         && control.closest('#chat-view')?.dataset.chatId === String(chat.id);
 }
 
-async function uploadAttachmentFile(file, chat, sourceInput) {
+async function uploadAttachmentFile(file, chat, sourceInput, onProgress, signal) {
     if (!isCurrentChatView(chat, sourceInput)) return;
     if (normalizeChatType(chat.type) === 'personal' && chat.can_send_messages === false) {
         displayAttachmentUploadError(getPersonalChatMessageRestrictionToast(chat.message_restriction_reason));
@@ -2067,22 +2076,17 @@ async function uploadAttachmentFile(file, chat, sourceInput) {
     formData.append('attachment', file);
     formData.append('expiry_seconds', '0');
 
-    const response = await fetch(appPath('/api/attachments/upload'), {
-        method: 'POST',
-        body: formData
-    });
-
-    const text = await response.text();
+    const { status, text } = await uploadMultipart('/api/attachments/upload', formData, onProgress, signal);
     if (!isCurrentChatView(chat, sourceInput)) return;
-    let payload = { success: response.ok };
+    let payload;
     try {
         payload = JSON.parse(text);
     } catch {
-        payload = { success: response.ok, error: response.status === 413 ? 'attachment_too_large' : 'attachment_upload_failed' };
+        payload = null;
     }
 
-    if (!payload.success || !payload.attachment) {
-        const error = String(payload.error || 'attachment_upload_failed');
+    if (status < 200 || status >= 300 || !payload?.success || !payload.attachment) {
+        const error = String(payload?.error || (status === 413 ? 'attachment_too_large' : 'attachment_upload_failed'));
         const label = uiText(error);
         displayAttachmentUploadError(label === error ? uiText('attachment_upload_failed') : label);
         return;
@@ -2147,15 +2151,20 @@ async function updatePendingAttachmentExpiry(attachmentId, expirySeconds) {
 }
 
 function bindAttachmentsDrawer() {
+    const chatView = document.getElementById('chat-view');
+    const form = document.getElementById('message-form');
     const toggle = document.getElementById('attachments-toggle');
     const drawer = document.getElementById('attachments-drawer');
     const input = document.getElementById('attachments-file-input');
     const selectButton = document.getElementById('attachments-select-button');
     const list = document.getElementById('attachments-list');
+    const progress = document.getElementById('attachment-upload-progress');
+    const meter = document.getElementById('attachment-upload-meter');
+    const status = document.getElementById('attachment-upload-status');
     const emojiDrawer = document.getElementById('emoji-drawer');
     const emojiToggle = document.getElementById('emoji-toggle');
 
-    if (!toggle || !drawer || !input || !selectButton || !list) return;
+    if (!chatView || !form || !toggle || !drawer || !input || !selectButton || !list) return;
 
     const setOpenState = (isOpen) => {
         drawer.classList.toggle('hidden', !isOpen);
@@ -2179,21 +2188,79 @@ function bindAttachmentsDrawer() {
         input.click();
     });
 
-    input.addEventListener('change', async () => {
+    const canAcceptFiles = (chat) => isCurrentChatView(chat, input) && chat.can_send_messages !== false
+        && !uploadingAttachmentForms.has(form) && !submittingMessageForms.has(form);
+
+    const uploadFiles = async (files) => {
         const chat = currentChat;
-        const files = Array.from(input.files || []);
-        if (files.length === 0) return;
-        input.value = '';
-        if (!isCurrentChatView(chat, input)) {
-            displayAttachmentUploadError(uiText('chat_context_changed'));
+        if (!files?.length || !canAcceptFiles(chat)) return;
+
+        setOpenState(true);
+        emojiDrawer?.classList.add('hidden');
+        emojiToggle?.setAttribute('aria-expanded', 'false');
+        displayAttachmentUploadError('');
+        if (pendingAttachments.length + files.length > Number(input.dataset.maxCount)) {
+            displayAttachmentUploadError(uiText('attachment_batch_too_large'));
             return;
         }
-        displayAttachmentUploadError('');
 
-        for (const file of files) {
-            if (!isCurrentChatView(chat, input)) break;
-            await uploadAttachmentFile(file, chat, input);
+        uploadingAttachmentForms.add(form);
+        selectButton.disabled = true;
+        progress?.classList.remove('hidden');
+        syncChatAttachmentComposer();
+        const batch = Array.from(files, file => ({ file, bytes: Math.max(1, file.size) }));
+        const total = batch.reduce((sum, item) => sum + item.bytes, 0);
+        let sent = 0;
+        const request = new AbortController();
+        const canContinue = () => !request.signal.aborted && isCurrentChatView(chat, input) && chat.can_send_messages !== false;
+        const unregister = window.registerRouteLifecycleHook?.('before', () => request.abort());
+        try {
+            for (const { file, bytes } of batch) {
+                if (!canContinue()) break;
+                const update = (fraction, processing = false) => {
+                    if (!canContinue() || !meter || !status) return;
+                    if (fraction === null) meter.removeAttribute('value');
+                    else meter.value = 100 * (sent + fraction * bytes) / total;
+                    const label = uiText(processing ? 'attachment_processing' : 'attachment_uploading');
+                    if (status.textContent !== label) status.textContent = label;
+                };
+                update(0);
+                await uploadAttachmentFile(file, chat, input, update, request.signal);
+                sent += bytes;
+            }
+        } catch {
+            if (canContinue()) displayAttachmentUploadError(uiText('attachment_upload_failed'));
+        } finally {
+            unregister?.();
+            uploadingAttachmentForms.delete(form);
+            selectButton.disabled = false;
+            progress?.classList.add('hidden');
+            if (isCurrentChatView(chat, input)) syncChatAttachmentComposer();
         }
+    };
+
+    input.addEventListener('change', async () => {
+        await uploadFiles(input.files);
+        input.value = '';
+    });
+
+    chatView.addEventListener('dragover', (event) => {
+        if (!event.dataTransfer?.types.includes('Files')) return;
+        event.preventDefault();
+        const canDrop = canAcceptFiles(currentChat);
+        event.dataTransfer.dropEffect = canDrop ? 'copy' : 'none';
+        chatView.classList.toggle('file-drop-active', canDrop);
+    });
+
+    chatView.addEventListener('dragleave', (event) => {
+        if (!chatView.contains(event.relatedTarget)) chatView.classList.remove('file-drop-active');
+    });
+
+    chatView.addEventListener('drop', async (event) => {
+        if (!event.dataTransfer?.types.includes('Files')) return;
+        event.preventDefault();
+        chatView.classList.remove('file-drop-active');
+        await uploadFiles(Array.from(event.dataTransfer.files));
     });
 
     list.addEventListener('click', (event) => {
@@ -2276,13 +2343,10 @@ function bindAttachmentLightbox() {
 
 const SIDEBAR_CUSTOM_MAX_ITEMS = 8;
 const SIDEBAR_MODE_LOCALSTORAGE_KEY = 'prologue.sidebar.chatMode';
-const SIDEBAR_CUSTOM_DEFAULT_LABEL = 'Custom';
-const SIDEBAR_CUSTOM_MAX_LABEL_LENGTH = 10;
 
 let sidebarChatsCache = [];
 let sidebarRenderSignature = '';
 let sidebarCustomChatNumbers = [];
-let sidebarCustomLabel = SIDEBAR_CUSTOM_DEFAULT_LABEL;
 let sidebarCustomConfigLoaded = false;
 let sidebarMode = 'all';
 let sidebarModeInitialized = false;
@@ -2341,47 +2405,19 @@ function getSidebarElements() {
         list: document.getElementById('chat-sidebar-list'),
         customControls: document.getElementById('chat-sidebar-custom-controls'),
         customCount: document.getElementById('chat-sidebar-custom-count'),
-        customHelp: document.getElementById('chat-sidebar-custom-help'),
         customSearch: document.getElementById('chat-sidebar-custom-search'),
         customTypeahead: document.getElementById('chat-sidebar-custom-typeahead'),
         customMenu: document.getElementById('chat-sidebar-custom-menu')
     };
 }
 
-function normalizeSidebarCustomLabel(value) {
-    const normalized = String(value ?? '').replace(/\s+/g, ' ').trim();
-    if (!normalized) return SIDEBAR_CUSTOM_DEFAULT_LABEL;
-    return normalized.slice(0, SIDEBAR_CUSTOM_MAX_LABEL_LENGTH);
-}
-
-function getSidebarCustomLabel() {
-    return normalizeSidebarCustomLabel(sidebarCustomLabel);
-}
-
-function getSidebarCustomDisplayLabel() {
-    const label = getSidebarCustomLabel();
-    return label === SIDEBAR_CUSTOM_DEFAULT_LABEL ? uiText('sidebar_custom') : label;
-}
-
-function applySidebarCustomLabel() {
-    const label = getSidebarCustomDisplayLabel();
-
-    const modeLabel = document.getElementById('chat-sidebar-custom-mode-label');
-    if (modeLabel) {
-        modeLabel.textContent = label;
-    }
-
-    const { customHelp } = getSidebarElements();
-    if (customHelp) {
-        customHelp.textContent = uiText('sidebar_add_category_help', { category: label });
-    }
-}
-
 function updateSidebarCustomCount() {
     const { customCount } = getSidebarElements();
     if (!customCount) return;
-    const label = getSidebarCustomDisplayLabel();
-    customCount.textContent = `${label} (${sidebarCustomChatNumbers.length}/${SIDEBAR_CUSTOM_MAX_ITEMS})`;
+    customCount.textContent = uiText('sidebar_favorites_count', {
+        count: sidebarCustomChatNumbers.length,
+        limit: SIDEBAR_CUSTOM_MAX_ITEMS,
+    });
 }
 
 function getSidebarUnreadFlags() {
@@ -2437,7 +2473,7 @@ async function fetchSidebarCustomConfig() {
     try {
         const response = await fetch(appPath('/api/chats/sidebar-custom'));
         if (!response.ok) {
-            throw new Error('Unable to load custom sidebar config');
+            throw new Error('Unable to load conversation favorites');
         }
         const payload = await response.json();
         const incoming = Array.isArray(payload?.chat_numbers) ? payload.chat_numbers : [];
@@ -2446,19 +2482,7 @@ async function fetchSidebarCustomConfig() {
         sidebarCustomChatNumbers = [];
     }
 
-    try {
-        const response = await fetch(appPath('/api/chats/sidebar-custom-label'));
-        if (!response.ok) {
-            throw new Error('Unable to load custom sidebar label');
-        }
-        const payload = await response.json();
-        sidebarCustomLabel = normalizeSidebarCustomLabel(payload?.custom_label);
-    } catch {
-        sidebarCustomLabel = SIDEBAR_CUSTOM_DEFAULT_LABEL;
-    }
-
     sidebarCustomConfigLoaded = true;
-    applySidebarCustomLabel();
 }
 
 async function persistSidebarCustomConfig() {
@@ -2468,20 +2492,8 @@ async function persistSidebarCustomConfig() {
         chat_numbers: payload
     });
     if (!result || result.success !== true) {
-        throw new Error(result?.error || 'Unable to save custom sidebar config');
+        throw new Error(result?.error || 'Unable to save conversation favorites');
     }
-}
-
-async function persistSidebarCustomLabel(nextLabel) {
-    const result = await postForm('/api/chats/sidebar-custom-label', {
-        csrf_token: getCsrfToken(),
-        label: String(nextLabel ?? '')
-    });
-    if (!result || result.success !== true) {
-        throw new Error(result?.error || 'Unable to save custom sidebar label');
-    }
-    sidebarCustomLabel = normalizeSidebarCustomLabel(result?.custom_label);
-    applySidebarCustomLabel();
 }
 
 async function syncSidebarCustomChatNumbers(chats) {
@@ -2502,7 +2514,6 @@ async function syncSidebarCustomChatNumbers(chats) {
 
 function updateSidebarLinkCurrent(item, pathname) {
     const current = pathname === item.getAttribute('href');
-    item.classList.toggle('bg-zinc-800/80', current);
     if (current) {
         item.setAttribute('aria-current', 'page');
     } else {
@@ -2516,13 +2527,13 @@ function updateSidebarCurrentPage(pathname) {
 }
 
 function buildSidebarChatNode(chat, options = {}) {
-    const { customMode = false, showTypeBadge = true } = options;
+    const { customMode = false } = options;
     const type = normalizeChatType(chat.type);
     const unreadCount = Math.max(0, Number(chat.unread_count || 0));
     const activeCallParticipantCount = Math.max(0, Number(chat.active_call_participant_count || 0));
     const hasGroupCallParticipants = type === 'group' && activeCallParticipantCount > 0;
     const hasPersonalStatus = type === 'personal' && Boolean(chat.effective_status_label);
-    const showFavoriteStar = type === 'personal' && (Number(chat.is_favorite) === 1 || chat.is_favorite === true);
+    const showFavoriteStar = sidebarCustomChatNumbers.includes(String(chat.chat_number));
     const sidebarTitle = getChatSidebarTitle(chat);
     const rawMessage = decodeStoredMentionsToPlainText(chat.last_message || '');
     const secondaryLine = (() => {
@@ -2538,7 +2549,7 @@ function buildSidebarChatNode(chat, options = {}) {
 
     const item = document.createElement('a');
     item.href = appPath(`/c/${formatNumber(chat.chat_number)}`);
-    item.className = 'block py-2 px-3 rounded-xl hover:bg-zinc-800 mb-1';
+    item.className = 'sidebar-chat-link block py-2 px-3 mb-1';
     item.dataset.sidebarChatNumber = String(chat.chat_number || '');
     item.dataset.sidebarChatType = type;
 
@@ -2557,24 +2568,30 @@ function buildSidebarChatNode(chat, options = {}) {
     const primaryLine = document.createElement('div');
     primaryLine.className = 'font-medium flex items-center gap-2 min-w-0';
 
+    const typeLabel = uiText(type === 'group' ? 'sidebar_group' : 'sidebar_direct');
+    const typeIndicator = document.createElement('span');
+    typeIndicator.className = 'sidebar-chat-type';
+    typeIndicator.title = typeLabel;
+    const typeIcon = document.createElement('i');
+    typeIcon.className = type === 'group' ? 'fa-solid fa-comments' : 'fa-solid fa-user';
+    typeIcon.setAttribute('aria-hidden', 'true');
+    const accessibleType = document.createElement('span');
+    accessibleType.className = 'sr-only';
+    accessibleType.textContent = typeLabel;
+    typeIndicator.append(typeIcon, accessibleType);
+    primaryLine.appendChild(typeIndicator);
+
     const title = document.createElement('span');
     title.className = 'truncate';
     title.textContent = String(sidebarTitle);
     primaryLine.appendChild(title);
 
-    if (showTypeBadge) {
-        const typeBadge = document.createElement('span');
-        typeBadge.className = type === 'group'
-            ? 'shrink-0 px-1.5 py-0.5 rounded-md text-[10px] uppercase tracking-wide border border-sky-500/30 bg-sky-500/10 text-sky-200'
-            : 'shrink-0 px-1.5 py-0.5 rounded-md text-[10px] uppercase tracking-wide border border-violet-500/30 bg-violet-500/10 text-violet-200';
-        typeBadge.textContent = uiText(type === 'group' ? 'sidebar_group' : 'sidebar_direct');
-        primaryLine.appendChild(typeBadge);
-    }
-
     if (showFavoriteStar) {
         const star = document.createElement('i');
         star.className = 'fa-solid fa-star text-amber-400 text-[11px]';
         star.title = uiText('favorite');
+        star.setAttribute('role', 'img');
+        star.setAttribute('aria-label', star.title);
         primaryLine.appendChild(star);
     }
 
@@ -2600,7 +2617,7 @@ function buildSidebarChatNode(chat, options = {}) {
     }
 
     const secondary = document.createElement('div');
-    secondary.className = 'text-xs text-zinc-400 truncate';
+    secondary.className = 'sidebar-chat-preview text-xs text-zinc-400 truncate';
     secondary.textContent = String(secondaryLine);
 
     item.appendChild(primaryLine);
@@ -2684,14 +2701,13 @@ function renderSidebarList() {
     const groupUnread = sidebarMode === 'all' && document.documentElement?.dataset?.unreadGrouping === 'separate';
     const unread = groupUnread ? chats.filter(chat => Number(chat.unread_count) > 0) : [];
     if (unread.length) chats = [...unread, ...chats.filter(chat => !(Number(chat.unread_count) > 0))];
-    const customLabel = sidebarMode === 'custom' ? getSidebarCustomDisplayLabel() : null;
-    const signature = JSON.stringify([sidebarMode, customLabel, groupUnread, chats]);
+    const signature = JSON.stringify([sidebarMode, sidebarCustomChatNumbers, groupUnread, chats]);
     if (signature === sidebarRenderSignature) return;
 
     const focusedChatNumber = list.contains(document.activeElement)
         ? document.activeElement.dataset.sidebarChatNumber
         : '';
-    const options = { customMode: sidebarMode === 'custom', showTypeBadge: !['group', 'pm'].includes(sidebarMode) };
+    const options = { customMode: sidebarMode === 'custom' };
     const nodes = chats.map((chat) => buildSidebarChatNode(chat, options));
     if (unread.length > 0) {
         const heading = document.createElement('h3');
@@ -2711,8 +2727,8 @@ function renderSidebarList() {
         empty.className = 'text-zinc-500 text-sm px-3 py-1';
         if (sidebarMode === 'unread') {
             empty.textContent = uiText('no_unread_chats');
-        } else if (customLabel !== null) {
-            empty.textContent = uiText('sidebar_custom_empty', { category: customLabel });
+        } else if (sidebarMode === 'custom') {
+            empty.textContent = uiText('sidebar_favorites_empty');
         } else {
             empty.textContent = uiText('no_chats_yet');
         }
@@ -2850,81 +2866,6 @@ function bindConversationSwitcher() {
     });
 }
 
-function bindSidebarCustomRenameModal() {
-    const modal = document.getElementById('sidebar-custom-rename-modal');
-    const form = document.getElementById('sidebar-custom-rename-form');
-    const input = document.getElementById('sidebar-custom-rename-input');
-    const cancel = document.getElementById('sidebar-custom-rename-cancel');
-    const submit = document.getElementById('sidebar-custom-rename-submit');
-    if (!modal || !form || !input || !cancel || !submit) return;
-    if (modal.dataset.bound === '1') return;
-    modal.dataset.bound = '1';
-
-    const setOpenState = (isOpen) => {
-        modal.classList.toggle('hidden', !isOpen);
-        modal.setAttribute('aria-hidden', isOpen ? 'false' : 'true');
-
-        if (isOpen) {
-            const current = getSidebarCustomLabel();
-            input.value = current === SIDEBAR_CUSTOM_DEFAULT_LABEL ? '' : current;
-            setTimeout(() => {
-                input.focus();
-                input.select();
-            }, 0);
-            return;
-        }
-
-        submit.disabled = false;
-        submit.textContent = uiText('save');
-    };
-
-    const closeModal = () => {
-        setOpenState(false);
-    };
-
-    cancel.addEventListener('click', (event) => {
-        event.preventDefault();
-        closeModal();
-    });
-
-    modal.addEventListener('click', (event) => {
-        if (event.target !== modal) return;
-        closeModal();
-    });
-
-    document.addEventListener('keydown', (event) => {
-        if (event.key !== 'Escape') return;
-        if (modal.classList.contains('hidden')) return;
-        closeModal();
-    });
-
-    form.addEventListener('submit', async (event) => {
-        event.preventDefault();
-        if (submit.disabled) return;
-
-        const submitted = String(input.value || '').trim();
-
-        submit.disabled = true;
-        submit.textContent = uiText('saving');
-
-        try {
-            await persistSidebarCustomLabel(submitted);
-            updateSidebarCustomCount();
-            if (sidebarMode === 'custom') {
-                renderSidebarList();
-            }
-            closeModal();
-        } catch {
-            showToast(uiText('unable_to_rename_category'), 'error');
-        } finally {
-            submit.disabled = false;
-            submit.textContent = uiText('save');
-        }
-    });
-
-    window.openSidebarCustomRenameModal = () => setOpenState(true);
-}
-
 function renderSidebarCustomTypeahead() {
     const { customSearch, customTypeahead } = getSidebarElements();
     if (!customSearch || !customTypeahead || sidebarMode !== 'custom') {
@@ -2986,7 +2927,7 @@ async function addChatToCustomSidebar(chatNumber) {
     if (sidebarCustomChatNumbers.includes(number)) return;
 
     if (sidebarCustomChatNumbers.length >= SIDEBAR_CUSTOM_MAX_ITEMS) {
-        showToast(uiText('custom_list_can_have_up_to_8_chats'), 'error');
+        showToast(uiText('sidebar_favorites_limit', { limit: SIDEBAR_CUSTOM_MAX_ITEMS }), 'error');
         return;
     }
 
@@ -3000,9 +2941,10 @@ async function addChatToCustomSidebar(chatNumber) {
     try {
         await persistSidebarCustomConfig();
         renderSidebarList();
+        showToast(uiText('favorite_added'), 'success');
     } catch {
         sidebarCustomChatNumbers = sidebarCustomChatNumbers.filter((value) => value !== number);
-        showToast(uiText('unable_to_update_custom_list'), 'error');
+        showToast(uiText('sidebar_favorites_update_failed'), 'error');
     }
 }
 
@@ -3019,9 +2961,10 @@ async function removeChatFromCustomSidebar(chatNumber) {
     try {
         await persistSidebarCustomConfig();
         renderSidebarList();
+        showToast(uiText('favorite_removed'), 'success');
     } catch {
         sidebarCustomChatNumbers = previous;
-        showToast(uiText('unable_to_update_custom_list'), 'error');
+        showToast(uiText('sidebar_favorites_update_failed'), 'error');
     }
 }
 
@@ -3048,7 +2991,7 @@ async function reorderCustomSidebarChats(draggedChatNumber, targetChatNumber) {
     } catch {
         sidebarCustomChatNumbers = previous;
         renderSidebarList();
-        showToast(uiText('unable_to_save_custom_order'), 'error');
+        showToast(uiText('sidebar_favorites_order_failed'), 'error');
     }
 }
 
@@ -3202,18 +3145,6 @@ function bindSidebarControls() {
         }
     });
 
-    modeToggle.addEventListener('contextmenu', (event) => {
-        const target = event.target.closest('[data-chat-sidebar-mode="custom"]');
-        if (!(target instanceof HTMLButtonElement)) return;
-
-        event.preventDefault();
-        hideSidebarCustomContextMenu();
-        hideSidebarCustomTypeahead();
-        if (typeof window.openSidebarCustomRenameModal === 'function') {
-            window.openSidebarCustomRenameModal();
-        }
-    });
-
     if (customSearch) {
         customSearch.addEventListener('input', () => {
             renderSidebarCustomTypeahead();
@@ -3326,7 +3257,6 @@ function bindSidebarControls() {
     });
 
     bindSidebarCustomMenu();
-    bindSidebarCustomRenameModal();
 }
 
 
@@ -4254,7 +4184,8 @@ async function submitChatMessage(form) {
     const draft = input?.value ?? '';
     const content = draft.trim();
     const attachments = [...pendingAttachments];
-    if (!input || !chat || !timeline || submittingMessageForms.has(form) || (!content && !attachments.length)) return;
+    if (!input || !chat || !timeline || submittingMessageForms.has(form) || uploadingAttachmentForms.has(form)
+        || (!content && !attachments.length)) return;
     if (!isCurrentChatView(chat, form)) {
         showToast(uiText('chat_context_changed'), 'error');
         return;
@@ -4283,6 +4214,7 @@ async function submitChatMessage(form) {
     timeline.scrollTop = timeline.scrollHeight;
 
     submittingMessageForms.add(form);
+    const finishDraftSend = beginComposerDraftSend(input, draft);
     const wasReadOnly = input.readOnly;
     input.readOnly = true;
     const quoteId = String(quoteInput?.value || '');
@@ -4304,9 +4236,12 @@ async function submitChatMessage(form) {
         input.readOnly = wasReadOnly;
         submittingMessageForms.delete(form);
     }
+    const sent = result?.success === true && !Object.hasOwn(result, 'raw');
+    const inputUnchanged = input.value === draft;
+    finishDraftSend(sent);
     if (!isCurrentChatView(chat, form)) return;
 
-    if (result?.success !== true || Object.hasOwn(result, 'raw')) {
+    if (!sent) {
         previews.delete(entry);
         preview.remove();
         if (timedOut && errorBox) {
@@ -4325,13 +4260,17 @@ async function submitChatMessage(form) {
     const messageId = Number(result.message_id);
     if (Number.isSafeInteger(messageId) && messageId > 0) {
         entry.messageId = messageId;
+        if (typeof result.random_result === 'string') {
+            const text = preview.querySelector('.message-text');
+            if (text) text.textContent = result.random_result;
+        }
         status.remove();
     } else {
         previews.delete(entry);
         preview.remove();
     }
-    if (input.value === draft) {
-        input.value = '';
+    if (inputUnchanged) {
+        if (input.value === draft) input.value = '';
         typingActive = false;
         clearTypingStopTimer();
         void sendTypingStatus(false).catch(() => {});
@@ -4682,10 +4621,8 @@ function setChatComposerEnabled(enabled, restrictionReason = '') {
         currentChat.message_restriction_reason = safeRestrictionReason;
     }
 
-    const form = document.getElementById('message-form');
     const controls = document.getElementById('message-composer-controls');
     const input = document.getElementById('message-input');
-    const sendButton = form?.querySelector('button[type="submit"]');
     const attachmentsToggle = document.getElementById('attachments-toggle');
     const emojiToggle = document.getElementById('emoji-toggle');
     const notice = document.getElementById('message-disabled-notice');
@@ -4697,12 +4634,9 @@ function setChatComposerEnabled(enabled, restrictionReason = '') {
     }
     if (input) {
         input.disabled = !isEnabled;
-        input.required = isEnabled;
         input.placeholder = uiText('message');
     }
-    if (sendButton) {
-        sendButton.disabled = !isEnabled;
-    }
+    syncChatAttachmentComposer();
     if (attachmentsToggle) {
         attachmentsToggle.disabled = !isEnabled;
     }
@@ -5369,7 +5303,7 @@ async function deleteSubmittedAttachment(attachmentId) {
         });
 
         if (result.error) {
-            showToast(result.error, 'error');
+            showToast(uiActionError(result.error, 'failed_to_delete_attachment'), 'error');
             return;
         }
 
@@ -5526,6 +5460,108 @@ function bindGroupJoinRequestButtons() {
             await cancelCurrentGroupJoinRequest();
         });
     }
+}
+
+function bindChannelDialogs(chatView) {
+    const members = chatView.querySelector('#channel-members-dialog');
+    const documents = chatView.querySelector('#channel-documents-dialog');
+    if (!members || !documents || members.dataset.bound === '1') return;
+    members.dataset.bound = '1';
+
+    const membersTrigger = chatView.querySelector('[aria-controls="channel-members-dialog"]');
+    const documentsTrigger = chatView.querySelector('[aria-controls="channel-documents-dialog"]');
+    const count = documentsTrigger.querySelector('[data-channel-documents-count]');
+    const list = documents.querySelector('[data-channel-documents-list]');
+    const status = documents.querySelector('[data-channel-documents-status]');
+    const more = documents.querySelector('[data-channel-documents-more]');
+    const retry = documents.querySelector('[data-channel-documents-retry]');
+    let activeRequest = null;
+    let nextBefore = null;
+
+    function cancelRequest() {
+        const request = activeRequest;
+        activeRequest = null;
+        request?.abort();
+    }
+
+    async function loadDocuments(before) {
+        if (activeRequest) return;
+        const request = new AbortController();
+        activeRequest = request;
+        const lastFocus = document.activeElement;
+        const oldRowCount = list.childElementCount;
+        const unregister = window.registerRouteLifecycleHook?.('before', () => {
+            if (activeRequest === request) cancelRequest();
+        });
+        const timeout = setTimeout(() => request.abort(), 10000);
+        status.textContent = documents.dataset.loading;
+        more.hidden = true;
+        retry.hidden = true;
+        try {
+            const url = new URL(documents.dataset.endpoint, window.location.href);
+            if (before !== null) url.searchParams.set('before', before);
+            const response = await fetch(url.href, { signal: request.signal });
+            if (!response.ok) throw new Error('Channel documents request failed.');
+            const data = await response.json();
+            if (!documents.isConnected || !documents.open || activeRequest !== request) return;
+
+            for (const file of data.documents) {
+                if (!Number.isSafeInteger(file.message_id) || file.message_id < 1 || typeof file.name !== 'string') continue;
+                const row = document.createElement('li');
+                const link = document.createElement('a');
+                const icon = document.createElement('i');
+                link.href = `${documents.dataset.messagePath}?msg=${file.message_id}`;
+                icon.className = 'fa-solid fa-file mr-2 text-zinc-400';
+                icon.setAttribute('aria-hidden', 'true');
+                link.append(icon, document.createTextNode(file.name.trim() === '' ? documents.dataset.fallbackName : file.name));
+                row.append(link);
+                list.append(row);
+            }
+            if (Number.isSafeInteger(data.count) && data.count >= 0) {
+                count.textContent = String(data.count);
+                documentsTrigger.setAttribute('aria-label', documentsTrigger.dataset.countLabel.replace('{count}', data.count));
+            }
+            nextBefore = Number.isSafeInteger(data.next_before) && data.next_before > 0 ? data.next_before : null;
+            more.hidden = nextBefore === null;
+            status.textContent = list.childElementCount === 0 ? documents.dataset.empty : '';
+            if (lastFocus === more || lastFocus === retry) {
+                (list.children[oldRowCount]?.querySelector('a') ?? documents.querySelector('form button')).focus();
+            }
+        } catch {
+            if (documents.isConnected && documents.open && activeRequest === request) {
+                status.textContent = documents.dataset.failed;
+                retry.hidden = false;
+                if (lastFocus === more || lastFocus === retry) retry.focus();
+            }
+        } finally {
+            clearTimeout(timeout);
+            unregister?.();
+            if (activeRequest === request) activeRequest = null;
+        }
+    }
+
+    membersTrigger.addEventListener('click', () => members.showModal());
+    members.addEventListener('close', () => closeGroupMemberActionMenus());
+    members.addEventListener('click', (event) => {
+        if (event.target.closest('[data-group-member-action], [data-app-action="open-add-user"]')) members.close();
+    });
+    documentsTrigger.addEventListener('click', () => {
+        cancelRequest();
+        nextBefore = null;
+        list.replaceChildren();
+        documents.showModal();
+        void loadDocuments(null);
+    });
+    documents.addEventListener('close', () => {
+        if (!documents.open) cancelRequest();
+    });
+    documents.addEventListener('click', (event) => {
+        if (event.target.closest('a') && !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) {
+            documents.close();
+        }
+    });
+    more.addEventListener('click', () => void loadDocuments(nextBefore));
+    retry.addEventListener('click', () => void loadDocuments(nextBefore));
 }
 
 function closeGroupMemberActionMenus(exceptMenuId = '') {

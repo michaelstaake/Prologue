@@ -5,6 +5,7 @@ use Causette\Localization\DisplayPreferences;
 use Causette\Localization\Locale;
 use Causette\Messaging\ConversationNotifications;
 use Causette\Messaging\SavedMessages;
+use Causette\Storage\AttachmentBudget;
 use Causette\View\HtmlJson;
 
 require_once __DIR__ . '/../core/HtmlJson.php';
@@ -70,8 +71,10 @@ $groupVisibility = strtolower((string)($groupVisibility ?? 'none'));
 $currentUserJoinRequestStatus = strtolower((string)($currentUserJoinRequestStatus ?? ''));
 $canApproveJoinRequests = (bool)($canApproveJoinRequests ?? false);
 $pendingGroupJoinRequests = is_array($pendingGroupJoinRequests ?? null) ? $pendingGroupJoinRequests : [];
-$groupMemberCount = (int)($groupMemberCount ?? 0);
+$groupMemberCount = (int)($groupMemberCount ?? count($members ?? []));
 $groupMessageCount = (int)($groupMessageCount ?? 0);
+$showChannelDialogs = $isGroupChat && ($isGroupMember || $isReadOnlyPublicViewer);
+$channelDocumentCount = (int)($channelDocumentCount ?? 0);
 $canSendMessages = (bool)($canSendMessages ?? true);
 $messageRestrictionReason = (string)($messageRestrictionReason ?? '');
 $canStartCalls = (bool)($canStartCalls ?? true);
@@ -162,22 +165,22 @@ $renderStoredMentionsToPlain = static function (string $content, $mentionMap): s
 ?>
 
     <div class="flex-1 flex flex-col h-full" id="chat-view" data-chat-id="<?= (int)$chat->id ?>" data-chat-number="<?= htmlspecialchars($chat->chat_number, ENT_QUOTES, 'UTF-8') ?>" data-chat-type="<?= htmlspecialchars($chat->type ?? 'personal', ENT_QUOTES, 'UTF-8') ?>" data-chat-owner-id="<?= (int)$chat->created_by ?>" data-current-user-id="<?= (int)$currentUserId ?>" data-first-unseen-message-id="<?= (int)($firstUnseenMessageId ?? 0) ?>" data-personal-user-id="<?= (int)$personalChatUserId ?>" data-can-send-messages="<?= $canSendMessages ? '1' : '0' ?>" data-message-restriction-reason="<?= htmlspecialchars($messageRestrictionReason, ENT_QUOTES, 'UTF-8') ?>" data-can-start-calls="<?= $canStartCalls ? '1' : '0' ?>" data-user-in-active-call="<?= !empty($isUserInActiveCall) ? '1' : '0' ?>" data-current-username="<?= htmlspecialchars($currentUserUsername, ENT_QUOTES, 'UTF-8') ?>" data-peer-username="<?= htmlspecialchars($personalChatPeerUsername, ENT_QUOTES, 'UTF-8') ?>" data-is-admin="<?= $isCurrentUserAdmin ? '1' : '0' ?>" data-group-edit-window="<?= htmlspecialchars($groupEditWindow ?? 'never', ENT_QUOTES, 'UTF-8') ?>" data-group-delete-window="<?= htmlspecialchars($groupDeleteWindow ?? 'never', ENT_QUOTES, 'UTF-8') ?>" data-group-visibility="<?= htmlspecialchars($groupVisibility, ENT_QUOTES, 'UTF-8') ?>" data-is-group-member="<?= $isGroupMember ? '1' : '0' ?>" data-is-group-moderator="<?= $isGroupModerator ? '1' : '0' ?>">
-    <div class="h-16 border-b border-zinc-800 flex items-center px-6 justify-between">
-        <div class="flex items-center gap-4 relative">
-            <div class="flex items-center gap-2">
+    <div class="chat-view-header h-16 border-b border-zinc-800 flex items-center px-3 sm:px-6 gap-2 justify-between">
+        <div class="flex items-center gap-2 sm:gap-4 relative min-w-0">
+            <div class="flex items-center gap-2 min-w-0">
                 <?php if ($isPersonalChat && $personalChatUserNumber !== ''): ?>
-                    <a href="<?= htmlspecialchars(base_url('/u/' . User::formatUserNumber($personalChatUserNumber)), ENT_QUOTES, 'UTF-8') ?>" class="font-semibold text-zinc-100 hover:text-zinc-100 hover:underline underline-offset-2">
+                    <a href="<?= htmlspecialchars(base_url('/u/' . User::formatUserNumber($personalChatUserNumber)), ENT_QUOTES, 'UTF-8') ?>" class="font-semibold text-zinc-100 hover:text-zinc-100 hover:underline underline-offset-2 truncate">
                         <span id="chat-title"><?= htmlspecialchars($chatTitle ?? ('Chat #' . User::formatUserNumber($chat->chat_number)), ENT_QUOTES, 'UTF-8') ?></span>
                     </a>
                 <?php else: ?>
-                    <span id="chat-title" class="font-semibold"><?= htmlspecialchars($chatTitle ?? ('Chat #' . User::formatUserNumber($chat->chat_number)), ENT_QUOTES, 'UTF-8') ?></span>
+                    <span id="chat-title" class="font-semibold truncate"><?= htmlspecialchars($chatTitle ?? ('Chat #' . User::formatUserNumber($chat->chat_number)), ENT_QUOTES, 'UTF-8') ?></span>
                 <?php endif; ?>
                 <?php if ($isPersonalChat && $personalChatStatusLabel !== null): ?>
                     <span id="chat-title-status-dot" class="presence-dot inline-block w-2 h-2 rounded-full <?= htmlspecialchars($personalChatStatusDotClass ?? 'bg-zinc-500', ENT_QUOTES, 'UTF-8') ?>" title="<?= htmlspecialchars($personalChatStatusLabel ?? $chatLocale->text('ui.offline'), ENT_QUOTES, 'UTF-8') ?>"></span>
                 <?php endif; ?>
             </div>
             <?php if ($hasChatActions): ?>
-            <button type="button" id="chat-header-menu-toggle" class="w-8 h-8 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-300" aria-label="<?= $chatLabel('actions_menu') ?>" aria-expanded="false" aria-controls="chat-header-menu">
+            <button type="button" id="chat-header-menu-toggle" class="w-8 h-8 shrink-0 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-300" aria-label="<?= $chatLabel('actions_menu') ?>" aria-expanded="false" aria-controls="chat-header-menu">
                 <i class="fa-solid fa-ellipsis-vertical"></i>
             </button>
             <div id="chat-header-menu" class="hidden absolute top-full left-0 mt-2 min-w-44 bg-zinc-900 border border-zinc-700 rounded-xl shadow-2xl p-1 z-30">
@@ -222,7 +225,18 @@ $renderStoredMentionsToPlain = static function (string $content, $mentionMap): s
             </div>
             <?php endif; ?>
         </div>
-        <div class="flex gap-6">
+        <div class="flex shrink-0 items-center gap-1 sm:gap-4">
+            <?php if ($showChannelDialogs): ?>
+                <button type="button" class="channel-header-action" aria-haspopup="dialog" aria-controls="channel-members-dialog"
+                        aria-label="<?= $tr('chat.channel_members_count', ['count' => $groupMemberCount]) ?>" title="<?= $chatLabel('channel_members') ?>">
+                    <i class="fa-solid fa-users" aria-hidden="true"></i><span aria-hidden="true"><?= $groupMemberCount ?></span>
+                </button>
+                <button type="button" class="channel-header-action" aria-haspopup="dialog" aria-controls="channel-documents-dialog"
+                        aria-label="<?= $tr('chat.channel_documents_count', ['count' => $channelDocumentCount]) ?>" title="<?= $chatLabel('channel_documents') ?>"
+                        data-count-label="<?= $tr('chat.channel_documents_count', ['count' => '{count}']) ?>">
+                    <i class="fa-solid fa-file" aria-hidden="true"></i><span data-channel-documents-count aria-hidden="true"><?= $channelDocumentCount ?></span>
+                </button>
+            <?php endif; ?>
             <?php if (!$isReadOnlyPublicViewer && !$isRequestablePreview): ?>
                 <a class="chat-search-link" href="<?= htmlspecialchars(base_url('/search?mode=messages&q=in%3A' . rawurlencode($chat->chat_number)), ENT_QUOTES, 'UTF-8') ?>" title="<?= $tr('ui.search_this_conversation') ?>" aria-label="<?= $tr('ui.search_this_conversation') ?>"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></a>
             <?php endif; ?>
@@ -271,7 +285,7 @@ $renderStoredMentionsToPlain = static function (string $content, $mentionMap): s
         </div>
     </div>
     <?php endif; ?>
-    <?php if ($isGroupChat && ($isGroupMember || $isReadOnlyPublicViewer)): ?>
+    <?php if ($showChannelDialogs): ?>
     <?php $otherMembersCount = count(array_filter($members ?? [], fn($m) => (int)$m->id !== (int)$currentUserId)); ?>
     <?php
         $groupMembersOrdered = [];
@@ -288,14 +302,17 @@ $renderStoredMentionsToPlain = static function (string $content, $mentionMap): s
             array_unshift($groupMembersOrdered, $selfMember);
         }
     ?>
-    <div class="px-6 py-3 border-b border-zinc-800 text-sm">
-        <div class="text-xs uppercase tracking-wide text-zinc-400 mb-2"><?= $tr('ui.users_in_group') ?></div>
-        <div id="group-members" class="flex flex-wrap items-center gap-2">
+    <dialog id="channel-members-dialog" class="conversation-switcher channel-members-dialog" aria-labelledby="channel-members-title">
+        <div class="conversation-switcher-heading">
+            <h2 id="channel-members-title"><?= $chatLabel('channel_members') ?></h2>
+            <form method="dialog"><button type="submit" class="conversation-switcher-close" aria-label="<?= $tr('ui.close') ?>" autofocus><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></form>
+        </div>
+        <div id="group-members" class="grid gap-2 text-sm">
             <?php foreach ($groupMembersOrdered as $member): ?>
                 <?php $memberIsSelf = (int)($member->id ?? 0) === (int)$currentUserId; ?>
                 <?php $memberIsInCall = (int)($member->is_in_group_call ?? 0) === 1; ?>
                 <?php $friendLabel = $chatLocale->text($memberIsSelf ? 'ui.you' : (((int)($member->is_friend ?? 0) === 1) ? 'ui.friend_status' : 'ui.not_friend_status')); ?>
-                <span class="group-member-chip inline-flex items-center gap-2 rounded-full px-3 py-0.5 border <?= $memberIsSelf ? 'bg-zinc-700 border-zinc-600' : 'bg-zinc-800 border-zinc-700' ?> <?= $memberIsInCall ? 'border-b-2 border-b-emerald-400' : '' ?>" data-group-member-user-id="<?= (int)$member->id ?>" data-group-member-in-call="<?= $memberIsInCall ? '1' : '0' ?>" data-group-member-username="<?= htmlspecialchars((string)$member->username, ENT_QUOTES, 'UTF-8') ?>">
+                <div class="group-member-chip flex items-center gap-2 rounded-lg px-3 py-1 border <?= $memberIsSelf ? 'bg-zinc-700 border-zinc-600' : 'bg-zinc-800 border-zinc-700' ?> <?= $memberIsInCall ? 'border-b-2 border-b-emerald-400' : '' ?>" data-group-member-user-id="<?= (int)$member->id ?>" data-group-member-in-call="<?= $memberIsInCall ? '1' : '0' ?>" data-group-member-username="<?= htmlspecialchars((string)$member->username, ENT_QUOTES, 'UTF-8') ?>">
                     <span class="presence-dot inline-block w-1.5 h-1.5 rounded-full <?= htmlspecialchars($member->effective_status_dot_class ?? 'bg-zinc-500', ENT_QUOTES, 'UTF-8') ?>" title="<?= $tr('ui.' . (User::normalizePresenceStatus($member->effective_status ?? null) ?? 'offline')) ?>"></span>
                     <a href="<?= htmlspecialchars(base_url('/u/' . User::formatUserNumber($member->user_number)), ENT_QUOTES, 'UTF-8') ?>" class="font-bold hover:underline underline-offset-2" title="<?= htmlspecialchars($friendLabel, ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($member->username, ENT_QUOTES, 'UTF-8') ?></a>
                     <?php if ((int)$member->id === (int)$chat->created_by): ?>
@@ -319,7 +336,7 @@ $renderStoredMentionsToPlain = static function (string $content, $mentionMap): s
                         $hasMemberManageActions = $canRoleManageMember || $canMuteManageMember || $canRemoveMember;
                     ?>
                     <?php if ($hasMemberManageActions || $canPokeMember): ?>
-                    <span class="relative inline-flex items-center">
+                    <div class="relative ml-auto inline-flex items-center">
                         <button
                             type="button"
                             class="inline-flex items-center justify-center w-6 h-6 rounded-full text-zinc-300 hover:text-zinc-100 hover:bg-zinc-700/70<?= $hasMemberManageActions ? '' : ' hidden' ?>"
@@ -367,9 +384,9 @@ $renderStoredMentionsToPlain = static function (string $content, $mentionMap): s
                                 </button>
                             <?php endif; ?>
                         </div>
-                    </span>
+                    </div>
                     <?php endif; ?>
-                </span>
+                </div>
             <?php endforeach; ?>
             <?php if ($otherMembersCount === 0 && $canAddUsers): ?>
                 <button type="button" data-app-action="open-add-user" class="inline-flex items-center gap-1.5 bg-zinc-800 border border-zinc-700 hover:bg-zinc-700 rounded-full px-3 py-1 text-zinc-300 hover:text-zinc-100">
@@ -377,7 +394,21 @@ $renderStoredMentionsToPlain = static function (string $content, $mentionMap): s
                 </button>
             <?php endif; ?>
         </div>
-    </div>
+    </dialog>
+    <dialog id="channel-documents-dialog" class="conversation-switcher" aria-labelledby="channel-documents-title"
+            data-endpoint="<?= htmlspecialchars(base_path('/api/chat/' . (int)$chat->id . '/documents'), ENT_QUOTES, 'UTF-8') ?>"
+            data-message-path="<?= htmlspecialchars(base_path('/c/' . User::formatUserNumber($chat->chat_number)), ENT_QUOTES, 'UTF-8') ?>"
+            data-loading="<?= $tr('ui.loading_page') ?>" data-empty="<?= $chatLabel('channel_documents_empty') ?>"
+            data-failed="<?= $chatLabel('channel_documents_failed') ?>" data-fallback-name="<?= $tr('browser.attachment_label') ?>">
+        <div class="conversation-switcher-heading">
+            <h2 id="channel-documents-title"><?= $chatLabel('channel_documents') ?></h2>
+            <form method="dialog"><button type="submit" class="conversation-switcher-close" aria-label="<?= $tr('ui.close') ?>" autofocus><i class="fa-solid fa-xmark" aria-hidden="true"></i></button></form>
+        </div>
+        <ul class="grid gap-1" data-channel-documents-list></ul>
+        <p data-channel-documents-status role="status" class="text-sm text-zinc-400"></p>
+        <button type="button" data-channel-documents-more class="channel-header-action mt-2" hidden><?= $chatLabel('channel_documents_more') ?></button>
+        <button type="button" data-channel-documents-retry class="channel-header-action mt-2" hidden><?= $chatLabel('channel_documents_retry') ?></button>
+    </dialog>
     <?php endif; ?>
     <?php if (!$isRequestablePreview): ?>
     <?php
@@ -823,6 +854,9 @@ $renderStoredMentionsToPlain = static function (string $content, $mentionMap): s
                                     $attachmentName = htmlspecialchars($attachment->original_name ?? $chatLocale->text('browser.attachment_label'), ENT_QUOTES, 'UTF-8');
                                     $attachmentDownloadName = htmlspecialchars($attachment->original_name ?? (($attachment->file_name ?? '') . '.' . $attachmentExt), ENT_QUOTES, 'UTF-8');
                                     $attachmentIsDeleted = !empty($attachment->is_deleted);
+                                    $attachmentCardClass = !$attachmentIsDeleted && $attachmentCategory === 'video'
+                                        ? 'message-video-attachment bg-zinc-800/70 border border-zinc-700 rounded p-2'
+                                        : 'w-44 bg-zinc-800/70 border border-zinc-700 rounded-xl p-2';
                                     $attachmentDeleteReason = strtolower((string)($attachment->delete_reason ?? 'manual'));
                                     $attachmentDeleteLabel = $chatLocale->text($attachmentDeleteReason === 'expired' ? 'browser.attachment_expired' : 'browser.attachment_deleted');
                                     $attachmentBytes = max(0, (int)$attachment->file_size);
@@ -836,7 +870,7 @@ $renderStoredMentionsToPlain = static function (string $content, $mentionMap): s
                                     );
                                     $attachmentSizeLabel = $chatLocale->text($useMegabytes ? 'browser.file_size_mb' : 'browser.file_size_kb', ['size' => $size]);
                                 ?>
-                                <div class="<?= $attachmentCategory === 'video' ? 'w-72 max-w-full' : 'w-44' ?> bg-zinc-800/70 border border-zinc-700 rounded-xl p-2">
+                                <div class="<?= $attachmentCardClass ?>">
                                     <?php if ($attachmentIsDeleted): ?>
                                         <div class="w-full h-24 rounded-lg border border-zinc-700 bg-zinc-900/70 flex flex-col items-center justify-center gap-1.5">
                                             <i class="fa-solid fa-file-circle-xmark text-2xl text-zinc-500"></i>
@@ -845,7 +879,7 @@ $renderStoredMentionsToPlain = static function (string $content, $mentionMap): s
                                         <div class="mt-2 text-xs text-zinc-500 truncate" title="<?= $attachmentName ?>"><?= $attachmentName ?></div>
                                     <?php elseif ($attachmentCategory === 'image' || $attachmentCategory === 'video'): ?>
                                         <?php if ($attachmentCategory === 'video'): ?>
-                                            <video controls playsinline preload="none" src="<?= $attachmentUrl ?>" aria-label="<?= $attachmentName ?>" class="w-full rounded-lg bg-black aspect-video"></video>
+                                            <video controls playsinline preload="none" src="<?= $attachmentUrl ?>" aria-label="<?= $attachmentName ?>"></video>
                                         <?php else: ?>
                                         <button
                                             type="button"
@@ -870,6 +904,11 @@ $renderStoredMentionsToPlain = static function (string $content, $mentionMap): s
                                         <div class="mt-2 text-xs text-zinc-400 flex items-center justify-between gap-2">
                                             <span><?= htmlspecialchars($attachmentSizeLabel, ENT_QUOTES, 'UTF-8') ?></span>
                                             <div class="flex items-center gap-2">
+                                                <?php if ($attachmentCategory === 'video'): ?>
+                                                    <button type="button" class="message-video-width-toggle rounded border border-zinc-600 px-2 py-1 hover:bg-zinc-700" data-app-action="toggle-attachment-video-width" aria-pressed="false">
+                                                        <?= $tr('browser.attachment_video_wide_view') ?>
+                                                    </button>
+                                                <?php endif; ?>
                                                 <?php if ($canDeleteAttachmentThisMessage): ?>
                                                     <button type="button" class="text-red-300 hover:text-red-200 js-attachment-delete" data-attachment-id="<?= (int)$attachment->id ?>" title="<?= $tr('ui.delete_attachment') ?>" aria-label="<?= $tr('ui.delete_attachment') ?>">
                                                         <i class="fa-solid fa-trash"></i>
@@ -972,11 +1011,24 @@ $renderStoredMentionsToPlain = static function (string $content, $mentionMap): s
             <button type="button" id="emoji-toggle" class="order-2 sm:order-2 w-[calc((100%-1.5rem)/3)] sm:w-14 rounded-3xl bg-zinc-800 border border-zinc-700 hover:bg-zinc-700 min-h-12" aria-label="<?= $tr('ui.open_emoji_picker') ?>" aria-expanded="false" aria-controls="emoji-drawer">
                 <i class="fa-regular fa-face-smile"></i>
             </button>
-            <input type="text" id="message-input" maxlength="16384" class="order-1 sm:order-3 w-full sm:flex-1 bg-zinc-800 border border-zinc-700 rounded-3xl px-6 py-4" placeholder="<?= $tr('ui.message') ?>">
-            <button type="submit" class="order-2 sm:order-4 w-[calc((100%-1.5rem)/3)] sm:w-auto bg-emerald-600 px-10 rounded-3xl min-h-12"><?= $tr('ui.send') ?></button>
+            <input type="text" id="message-input" maxlength="16384" class="order-1 sm:order-3 w-full sm:flex-1 bg-zinc-800 border border-zinc-700 rounded-3xl px-6 py-4" aria-label="<?= $tr('ui.message') ?>" placeholder="<?= $tr('ui.message') ?>">
+            <button type="submit" class="order-2 sm:order-4 w-[calc((100%-1.5rem)/3)] sm:w-auto bg-emerald-600 px-10 rounded-3xl min-h-12"><span class="message-send-icon hidden" aria-hidden="true"><i class="fa-solid fa-paper-plane"></i></span><span class="message-send-label"><?= $tr('ui.send') ?></span></button>
         </div>
         <div id="message-disabled-notice" class="w-full bg-zinc-900 border border-zinc-700 rounded-2xl px-4 py-3 text-sm text-amber-300 <?= $canSendMessages ? 'hidden' : '' ?>"><?= htmlspecialchars($messageDisabledNoticeText, ENT_QUOTES, 'UTF-8') ?></div>
         <p id="message-send-error" role="alert" class="hidden w-full text-sm text-red-300"></p>
+        <div id="draft-sync-notice" class="hidden w-full text-sm text-amber-300">
+            <div role="status">
+                <span data-draft-error class="hidden"><?= $tr('ui.draft_sync_error') ?></span>
+                <span data-draft-conflict class="hidden"><?= $tr('ui.draft_sync_conflict') ?></span>
+                <span data-draft-account-changed class="hidden"><?= $tr('ui.draft_sync_account_changed') ?></span>
+            </div>
+            <button type="button" id="draft-sync-retry" class="underline">
+                <span data-draft-retry-label><?= $tr('ui.draft_sync_retry') ?></span>
+                <span data-draft-replace-label class="hidden"><?= $tr('ui.draft_sync_keep_here') ?></span>
+            </button>
+            <button type="button" id="draft-sync-use-remote" class="hidden underline ml-3"><?= $tr('ui.draft_sync_use_remote') ?></button>
+            <button type="button" data-draft-reload data-app-action="reload-page" class="hidden underline"><?= $tr('ui.draft_sync_reload') ?></button>
+        </div>
         <div id="emoji-drawer" class="hidden sm:absolute sm:left-6 sm:bottom-[calc(100%+0.75rem)] sm:w-[32rem] sm:max-w-[calc(100%-3rem)] sm:rounded-2xl sm:shadow-2xl fixed inset-0 sm:inset-auto z-50 sm:z-30 bg-zinc-900 sm:border sm:border-zinc-700 p-4 flex flex-col">
             <div class="flex items-center justify-between mb-3 sm:hidden">
                 <h3 class="text-sm font-medium text-zinc-300"><?= $tr('ui.emoji') ?></h3>
@@ -996,14 +1048,18 @@ $renderStoredMentionsToPlain = static function (string $content, $mentionMap): s
             </div>
         </div>
         <?php if ($attachmentsEnabled): ?>
-        <div id="attachments-drawer" class="hidden absolute left-6 right-6 bottom-[calc(100%+0.75rem)] bg-zinc-900 border border-zinc-700 rounded-2xl shadow-2xl p-4 z-30">
+        <div id="attachments-drawer" class="hidden absolute left-6 right-6 bottom-[calc(100%+0.75rem)] bg-zinc-900 border border-zinc-700 rounded-md shadow-2xl p-4 z-30">
             <div class="flex items-center justify-between gap-3 mb-3">
                 <div class="text-sm text-zinc-300"><?= $tr('ui.attachment_types_and_limit', ['types' => $attachmentAcceptedTypes, 'size' => (int)$attachmentMaxSizeMb]) ?></div>
-                <input type="file" id="attachments-file-input" class="hidden" accept="<?= htmlspecialchars($attachmentFileInputAccept, ENT_QUOTES, 'UTF-8') ?>" multiple>
+                <input type="file" id="attachments-file-input" class="hidden" accept="<?= htmlspecialchars($attachmentFileInputAccept, ENT_QUOTES, 'UTF-8') ?>" data-max-count="<?= AttachmentBudget::pendingLimit() ?>" multiple>
                 <button type="button" id="attachments-select-button" class="bg-zinc-800 hover:bg-zinc-700 border border-zinc-600 rounded-lg px-3 py-1.5 text-xs"><?= $tr('ui.select_files') ?></button>
             </div>
             <div id="attachments-empty" class="text-sm text-zinc-400 border border-dashed border-zinc-700 rounded-xl px-4 py-6 text-center"><?= $tr('ui.no_attachments_yet_click_select_files') ?></div>
             <div id="attachments-list" class="hidden grid grid-cols-2 md:grid-cols-4 gap-3"></div>
+            <div id="attachment-upload-progress" class="hidden mt-2 text-sm text-zinc-300">
+                <p id="attachment-upload-status" role="status"></p>
+                <progress id="attachment-upload-meter" class="upload-meter" max="100" aria-label="<?= $tr('browser.attachment_uploading') ?>"></progress>
+            </div>
             <p id="attachment-upload-error" role="alert" class="hidden mt-2 text-sm text-red-300"></p>
         </div>
         <?php endif; ?>

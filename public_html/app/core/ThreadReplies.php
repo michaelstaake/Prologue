@@ -12,30 +12,40 @@ final class ThreadReplies
     public const PAGE_SIZE = 40;
     public const MAX_LENGTH = 4096;
 
+    public const MEMBER_ROOTS_SQL = 'FROM messages root
+        JOIN chats c ON c.id = root.chat_id AND c.deleted_at IS NULL
+        JOIN chat_members cm ON cm.chat_id = root.chat_id AND cm.user_id = ?
+        JOIN users root_author ON root_author.id = root.user_id';
+
     public static function root(int $id, int $accountId, bool $lock = false): ?object
     {
         $root = Database::query(
-            'SELECT m.id, m.chat_id, m.content, m.created_at, m.bot_name, u.username, u.email,
-                    c.type, c.chat_number, cm.is_muted
-             FROM messages m JOIN chats c ON c.id = m.chat_id
-             JOIN chat_members cm ON cm.chat_id = m.chat_id AND cm.user_id = ?
-             JOIN users u ON u.id = m.user_id
-             WHERE m.id = ? AND c.deleted_at IS NULL' . ($lock ? ' FOR UPDATE' : ''),
+            'SELECT root.id, root.chat_id, root.content, root.created_at, root.bot_name,
+                    root_author.username, root_author.email, c.type, c.chat_number, cm.is_muted '
+                . self::MEMBER_ROOTS_SQL . ' WHERE root.id = ?' . ($lock ? ' FOR UPDATE' : ''),
             [$accountId, $id],
         )->fetch();
         return $root ?: null;
     }
 
-    public static function page(int $rootId, ?int $before, ?int $after): array
+    public static function page(int $rootId, ?int $before, ?int $after, ?int $reply = null): ?array
     {
-        $cutoff = $after !== null ? ' AND r.id > ?' : ($before !== null ? ' AND r.id < ?' : '');
+        $cutoff = match (true) {
+            $reply !== null => ' AND r.id <= ?',
+            $after !== null => ' AND r.id > ?',
+            $before !== null => ' AND r.id < ?',
+            default => '',
+        };
         $direction = $after !== null ? 'ASC' : 'DESC';
-        $cursor = $after ?? $before;
+        $cursor = $reply ?? $after ?? $before;
         $limit = self::PAGE_SIZE + 1;
         $rows = Database::query(
             self::replySelect() . " WHERE r.root_id = ?$cutoff ORDER BY r.id $direction LIMIT $limit",
             $cursor === null ? [$rootId] : [$rootId, $cursor],
         )->fetchAll();
+        if ($reply !== null && (int)($rows[0]->id ?? 0) !== $reply) {
+            return null;
+        }
         $hasExtra = count($rows) > self::PAGE_SIZE;
         if ($hasExtra) {
             array_pop($rows);

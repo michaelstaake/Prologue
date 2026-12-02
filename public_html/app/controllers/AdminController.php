@@ -20,40 +20,62 @@ class AdminController extends Controller {
         return $user;
     }
 
-    public function saveDisplayDefaults(): void {
+    public function saveInterfaceStyle(): void {
         $this->requireAdminUser();
         Auth::csrfValidate(403);
-        if (!DisplayPreferences::save($_POST)) {
+
+        $style = $_POST['interface_style'] ?? null;
+        if (!in_array($style, ['classic', 'modern'], true)) {
+            ErrorHandler::abort(400, 'Invalid interface style');
+        }
+
+        Setting::set('interface_style', $style);
+        $this->flash('success', 'interface_style_saved');
+        $this->redirect('/settings');
+    }
+
+    public function saveDisplayDefaults(): void {
+        $admin = $this->requireAdminUser();
+        Auth::csrfValidate(403);
+        if (!DisplayPreferences::save($_POST, changed: $this->changedSettings())) {
             ErrorHandler::abort(400, 'Invalid display defaults');
         }
 
-        $this->flash('success', 'preferences_saved');
-        $this->redirect('/settings');
+        $applied = $this->isSettingsAutosave() ? DisplayPreferences::appliedTo((int)$admin->id) : [];
+        $this->settingsSaveResult('preferences_saved', applied: $applied);
     }
 
     public function saveAccountSettings() {
         $this->requireAdminUser();
         Auth::csrfValidate();
 
-        Setting::set('invite_code_required', isset($_POST['invite_code_required']) ? '1' : '0');
-        Setting::set('invites_enabled', isset($_POST['invites_enabled']) ? '1' : '0');
-        Setting::set('invite_codes_per_user', (string)max(0, (int)($_POST['invite_codes_per_user'] ?? 3)));
-        Setting::set('email_verification_required', isset($_POST['email_verification_required']) ? '1' : '0');
-        Setting::set('new_user_notification', isset($_POST['new_user_notification']) ? '1' : '0');
-
         $autoJoinGroup = trim((string)($_POST['new_user_auto_join_group'] ?? ''));
+        $validChat = null;
         if ($autoJoinGroup !== '') {
             $validChat = Database::query(
                 "SELECT id FROM chats WHERE id = ? AND type = 'group'",
                 [(int)$autoJoinGroup]
             )->fetch();
-            Setting::set('new_user_auto_join_group', $validChat ? (string)$validChat->id : '');
-        } else {
-            Setting::set('new_user_auto_join_group', '');
         }
+        $settings = $this->selectedSettings([
+            'invite_code_required' => isset($_POST['invite_code_required']) ? '1' : '0',
+            'invites_enabled' => isset($_POST['invites_enabled']) ? '1' : '0',
+            'invite_codes_per_user' => $_POST['invite_codes_per_user'] ?? '3',
+            'email_verification_required' => isset($_POST['email_verification_required']) ? '1' : '0',
+            'new_user_notification' => isset($_POST['new_user_notification']) ? '1' : '0',
+            'new_user_auto_join_group' => $validChat ? (string)$validChat->id : '',
+        ]);
+        if (array_key_exists('invite_codes_per_user', $settings)) {
+            $quota = filter_var($settings['invite_codes_per_user'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => 100]]);
+            if ($quota === false) {
+                $this->settingsSaveResult('accounts_saved', 'invite_quota_invalid');
+                return;
+            }
+            $settings['invite_codes_per_user'] = (string)$quota;
+        }
+        Setting::setMany($settings);
 
-        $this->flash('success', 'accounts_saved');
-        $this->redirect('/settings');
+        $this->settingsSaveResult('accounts_saved');
     }
 
     public function saveAnnouncementSettings() {
@@ -74,23 +96,26 @@ class AdminController extends Controller {
             $announcementStyle = 'orange';
         }
 
-        Setting::set('announcement_message', $announcement);
-        Setting::set('announcement_style', $announcementStyle);
+        Setting::setMany($this->selectedSettings(['announcement_message' => $announcement, 'announcement_style' => $announcementStyle]));
 
-        $this->flash('success', 'announcement_saved');
-        $this->redirect('/settings');
+        $this->settingsSaveResult('announcement_saved');
     }
 
     public function saveMoreSettings() {
         $this->requireAdminUser();
         Auth::csrfValidate();
 
-        Setting::set('error_display', isset($_POST['error_display']) ? '1' : '0');
-        ErrorHandler::setDebugMode(isset($_POST['error_display']));
-        Setting::set('attachment_logging', isset($_POST['attachment_logging']) ? '1' : '0');
+        $showErrors = isset($_POST['error_display']);
+        $settings = $this->selectedSettings([
+            'error_display' => $showErrors ? '1' : '0',
+            'attachment_logging' => isset($_POST['attachment_logging']) ? '1' : '0',
+        ]);
+        Setting::setMany($settings);
+        if (isset($settings['error_display'])) {
+            ErrorHandler::setDebugMode($showErrors);
+        }
 
-        $this->flash('success', 'more_saved');
-        $this->redirect('/settings');
+        $this->settingsSaveResult('more_saved');
     }
 
     public function saveCaptchaSettings() {
@@ -123,29 +148,28 @@ class AdminController extends Controller {
         $this->requireAdminUser();
         Auth::csrfValidate();
 
+        $settings = [];
         if (array_key_exists('attachments_expiry_hours', $_POST)) {
             $hours = Attachment::parseExpiryHours($_POST['attachments_expiry_hours']);
             if ($hours === null) {
-                $this->flash('error', 'attachments_invalid_expiry');
-                $this->redirect('/settings');
+                $this->settingsSaveResult('attachments_saved', 'attachments_invalid_expiry');
                 return;
             }
-            Setting::set('attachments_expiry_hours', implode(',', $hours));
-            Setting::set('attachments_expiry_enabled', isset($_POST['attachments_expiry_enabled']) ? '1' : '0');
+            $settings['attachments_expiry_hours'] = implode(',', $hours);
+            $settings['attachments_expiry_enabled'] = isset($_POST['attachments_expiry_enabled']) ? '1' : '0';
         }
 
         $types = [];
         foreach (Attachment::supportedExtensions() as $type) {
             if (isset($_POST['type_' . $type])) $types[] = $type;
         }
-        Setting::set('attachments_accepted_file_types', implode(',', $types));
+        $typeFields = array_map(static fn(string $type): string => 'type_' . $type, Attachment::supportedExtensions());
+        Setting::setMany($this->selectedSettings($settings + [
+            'attachments_accepted_file_types' => implode(',', $types),
+            'attachments_maximum_file_size_mb' => (string)max(1, (int)($_POST['attachments_maximum_file_size_mb'] ?? 10)),
+        ], ['attachments_accepted_file_types' => $typeFields]));
 
-        $maxMb = (int)($_POST['attachments_maximum_file_size_mb'] ?? 10);
-        if ($maxMb < 1) $maxMb = 1;
-        Setting::set('attachments_maximum_file_size_mb', (string)$maxMb);
-
-        $this->flash('success', 'attachments_saved');
-        $this->redirect('/settings');
+        $this->settingsSaveResult('attachments_saved');
     }
 
     public function saveMailSettings() {
@@ -197,15 +221,13 @@ class AdminController extends Controller {
         $this->requireAdminUser();
         Auth::csrfValidate();
 
-        $publicKey = $_POST['push_vapid_public_key'] ?? '';
-        $privateKey = $_POST['push_vapid_private_key'] ?? '';
+        $policySubmitted = ($_POST['push_provider_policy_present'] ?? null) === '1';
+        $keysSubmitted = !$policySubmitted || array_key_exists('push_vapid_public_key', $_POST)
+            || array_key_exists('push_vapid_private_key', $_POST);
 
         try {
-            if (!is_string($publicKey) || !is_string($privateKey)) {
-                throw new RuntimeException('Invalid key field.');
-            }
-            $settings = ['push_vapid_public_key' => trim($publicKey)];
-            if (($_POST['push_provider_policy_present'] ?? null) === '1') {
+            $settings = [];
+            if ($policySubmitted) {
                 $requested = $_POST['push_allowed_providers'] ?? [];
                 if (!is_array($requested) || count($requested) > count(PushEndpoint::PROVIDERS)) {
                     throw new RuntimeException('Invalid push provider selection.');
@@ -216,14 +238,23 @@ class AdminController extends Controller {
                 }
                 $settings['push_allowed_providers'] = implode(',', $selected);
             }
-            SecretSettings::save($settings, SecretSettings::VAPID, trim($privateKey));
+
+            if ($keysSubmitted) {
+                $publicKey = $_POST['push_vapid_public_key'] ?? '';
+                $privateKey = $_POST['push_vapid_private_key'] ?? '';
+                if (!is_string($publicKey) || !is_string($privateKey)) {
+                    throw new RuntimeException('Invalid key field.');
+                }
+                $settings['push_vapid_public_key'] = trim($publicKey);
+                SecretSettings::save($settings, SecretSettings::VAPID, trim($privateKey));
+            } else {
+                Setting::set('push_allowed_providers', $settings['push_allowed_providers']);
+            }
         } catch (RuntimeException) {
-            $this->flash('error', 'integration_storage_error');
-            $this->redirect('/settings');
+            $this->settingsSaveResult('push_saved', 'integration_storage_error');
             return;
         }
-        $this->flash('success', 'push_saved');
-        $this->redirect('/settings');
+        $this->settingsSaveResult('push_saved');
     }
 
     public function sendTestMail() {

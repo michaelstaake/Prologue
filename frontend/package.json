@@ -2,10 +2,14 @@
   "name": "causette-frontend",
   "private": true,
   "scripts": {
-    "build": "node build.cjs"
+    "build": "node build.cjs",
+    "translations:build": "node translations.mjs --build",
+    "translations:check": "node translations.mjs --check",
+    "translations:test": "node --test translations.test.mjs"
   },
   "devDependencies": {
     "@fortawesome/fontawesome-free": "6.7.2",
+    "gettext-parser": "9.1.1",
     "tailwindcss": "3.4.17"
   }
 }

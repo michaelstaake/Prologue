@@ -660,13 +660,12 @@ class AuthController extends Controller {
     private function getCaptchaViewData(): array {
         $provider = CaptchaManager::getActiveProvider();
         if ($provider === null) {
-            return ['captchaWidgetHtml' => '', 'captchaScriptUrl' => ''];
+            return [];
         }
 
-        $siteKey = trim((string)(Setting::get('captcha_site_key') ?? ''));
         return [
-            'captchaWidgetHtml' => $provider->getWidgetHtml($siteKey),
-            'captchaScriptUrl' => $provider->getScriptUrl(),
+            'captchaProvider' => $provider,
+            'captchaSiteKey' => trim((string)(Setting::get('captcha_site_key') ?? '')),
         ];
     }
 

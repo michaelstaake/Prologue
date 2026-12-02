@@ -4,17 +4,23 @@ use Causette\Chat\PollDraft;
 use Causette\Http\ChatResponse;
 use Causette\Localization\DisplayPreferences;
 use Causette\Localization\Locale;
+use Causette\Messaging\ComposerDrafts;
 use Causette\Messaging\ConversationNotifications;
+use Causette\Messaging\RandomDraw;
 use Causette\Messaging\ThreadReplies;
 use Causette\Security\ConversationRead;
 use Causette\Storage\AttachmentBudget;
+use Causette\Storage\ChannelDocuments;
 
 require_once __DIR__ . '/../core/AttachmentBudget.php';
 require_once __DIR__ . '/../core/ChatResponse.php';
+require_once __DIR__ . '/../core/ChannelDocuments.php';
 require_once __DIR__ . '/../core/ConversationRead.php';
+require_once __DIR__ . '/../core/ComposerDrafts.php';
 require_once __DIR__ . '/../core/PollDraft.php';
 require_once __DIR__ . '/../core/ThreadReplies.php';
 require_once __DIR__ . '/../core/ConversationNotifications.php';
+require_once __DIR__ . '/../core/RandomDraw.php';
 
 class ChatController extends Controller {
     private const GROUP_CHAT_USER_LIMIT = 999;
@@ -529,7 +535,7 @@ class ChatController extends Controller {
         $currentUserId = (int)$authUser->id;
         $chatNumber = (string)($params['chat_number'] ?? '');
         if (($_SERVER['HTTP_X_CAUSETTE_VIEW'] ?? '') === 'group-access') {
-            $this->authorizeGroupPreview($chatNumber, $currentUserId);
+            $this->showGroupPreview($chatNumber, $currentUserId);
             return;
         }
         $isCurrentUserAdmin = strtolower((string)($authUser->role ?? '')) === 'admin';
@@ -764,7 +770,9 @@ class ChatController extends Controller {
         $currentUserJoinRequestStatus = '';
         $pendingGroupJoinRequests = [];
         $canApproveJoinRequests = false;
-        $groupStats = $this->getGroupStats((int)$chat->id);
+        $groupStats = $isRequestablePreview
+            ? $this->getGroupStats((int)$chat->id)
+            : ['member_count' => count(array_unique(array_column($members, 'id'))), 'message_count' => 0];
 
         if ($isGroupChat) {
             $currentUserJoinRequestStatus = $this->getGroupJoinRequestStatus((int)$chat->id, (int)$currentUserId);
@@ -804,6 +812,8 @@ class ChatController extends Controller {
             'pendingGroupJoinRequests' => $pendingGroupJoinRequests,
             'groupMemberCount' => (int)($groupStats['member_count'] ?? 0),
             'groupMessageCount' => (int)($groupStats['message_count'] ?? 0),
+            'channelDocumentCount' => $isGroupChat && ($isMember || $isReadOnlyPublicViewer)
+                ? ChannelDocuments::count((int)$chat->id) : 0,
             'firstUnseenMessageId' => $firstUnseenMessageId,
             'canSendMessages' => $canSendMessages,
             'messageRestrictionReason' => $messageRestrictionReason,
@@ -818,7 +828,32 @@ class ChatController extends Controller {
         ]);
     }
 
-    private function authorizeGroupPreview(string $chatNumber, int $userId): void
+    public function getChannelDocuments(array $params): void
+    {
+        header('Cache-Control: private, no-store');
+        $viewer = Auth::requireAuth();
+        $chatId = filter_var($params['chat_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        $before = isset($_GET['before'])
+            ? filter_var($_GET['before'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) : null;
+        if ($chatId === false || $before === false) {
+            $this->json(['error' => Locale::current()->text('response.chat_not_found')], 404);
+            return;
+        }
+
+        $chat = Database::query(
+            'SELECT c.type, c.non_member_visibility, c.deleted_at, cm.user_id AS viewer_member
+             FROM chats c LEFT JOIN chat_members cm ON cm.chat_id = c.id AND cm.user_id = ? WHERE c.id = ?',
+            [(int)$viewer->id, $chatId],
+        )->fetch();
+        if (!$chat || !Chat::isGroupType($chat->type) || !ConversationRead::allows($chat, $chat->viewer_member !== null)) {
+            $this->json(['error' => Locale::current()->text('response.chat_not_found')], 404);
+            return;
+        }
+
+        $this->json(ChannelDocuments::page($chatId, $before));
+    }
+
+    private function showGroupPreview(string $chatNumber, int $userId): void
     {
         $chat = preg_match('/^\d{4}-\d{4}-\d{4}-\d{4}$/D', $chatNumber)
             ? Database::query(
@@ -833,8 +868,38 @@ class ChatController extends Controller {
             http_response_code(404);
             return;
         }
+        $messages = Database::query(
+            "SELECT m.content, m.bot_name, m.created_at, u.username, u.email
+             FROM messages m
+             JOIN chats c ON c.id = m.chat_id AND c.type = 'group' AND c.deleted_at IS NULL
+             JOIN chat_members cm ON cm.chat_id = c.id AND cm.user_id = ?
+             JOIN users u ON u.id = m.user_id
+             WHERE m.chat_id = ? AND m.content <> ''
+             ORDER BY m.created_at DESC, m.id DESC LIMIT 60",
+            [$userId, (int)$chat->id]
+        )->fetchAll();
+
+        $rows = [];
+        $bytes = 0;
+        foreach ($messages as $message) {
+            $bytes += strlen($message->content);
+            if ($bytes > 160000) break;
+            $rows[] = [
+                'text' => $message->content,
+                'author' => $message->bot_name ?: User::decorateDeletedRetainedUsername($message->username, $message->email),
+                'timestamp' => $message->created_at,
+            ];
+        }
+        if ($rows === []) {
+            http_response_code(204);
+            return;
+        }
+
         header('X-Causette-Group-Viewer: ' . $userId);
-        http_response_code(204);
+        $this->json([
+            'title' => trim((string)($chat->title ?? '')) ?: $chatNumber,
+            'rows' => array_reverse($rows),
+        ]);
     }
 
     public function createGroupPoll() {
@@ -1158,7 +1223,9 @@ class ChatController extends Controller {
         $id = filter_var($params['message_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         $before = isset($_GET['before']) ? filter_var($_GET['before'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) : null;
         $after = isset($_GET['after']) ? filter_var($_GET['after'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]) : null;
-        if ($id === false || $before === false || $after === false || ($before !== null && $after !== null)) {
+        $reply = isset($_GET['reply']) ? filter_var($_GET['reply'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) : null;
+        $cursorCount = (int)($before !== null) + (int)($after !== null) + (int)($reply !== null);
+        if ($id === false || $before === false || $after === false || $reply === false || $cursorCount > 1) {
             $this->json(['error' => Locale::current()->text('response.invalid_payload')], 400);
             return;
         }
@@ -1167,10 +1234,15 @@ class ChatController extends Controller {
             $this->json(['error' => Locale::current()->text('ui.thread_unavailable')], 404);
             return;
         }
+        $page = ThreadReplies::page($id, $before, $after, $reply);
+        if ($page === null) {
+            $this->json(['error' => Locale::current()->text('ui.thread_unavailable')], 404);
+            return;
+        }
         $this->json([
             'root' => ThreadReplies::project($root), 'chat_id' => (int)$root->chat_id,
             'can_reply' => $this->canReplyToThread($root, $userId), 'following' => ThreadReplies::following($id, $userId),
-        ] + ThreadReplies::page($id, $before, $after));
+        ] + $page);
     }
 
     public function setThreadFollow(array $params): void
@@ -1265,6 +1337,52 @@ class ChatController extends Controller {
         }
     }
 
+    public function getDraft(array $params): void
+    {
+        [$chatId, $accountId] = $this->draftScope($params);
+        $draft = ComposerDrafts::get($chatId, $accountId);
+        if ($draft === null) {
+            $this->json(['error' => Locale::current()->text('response.chat_not_found')], 404);
+        }
+        $this->json($draft);
+    }
+
+    public function saveDraft(array $params): void
+    {
+        [$chatId, $accountId] = $this->draftScope($params);
+        Auth::csrfValidate();
+        $text = $_POST['text'] ?? null;
+        $rawRevision = $_POST['revision'] ?? null;
+        $revision = is_string($rawRevision) || is_int($rawRevision)
+            ? filter_var($rawRevision, FILTER_VALIDATE_INT, ['options' => ['min_range' => 0, 'max_range' => ComposerDrafts::MAX_REVISION]])
+            : false;
+        if ($revision === false || !is_string($text) || strlen($text) > ComposerDrafts::MAX_LENGTH * 4
+            || !mb_check_encoding($text, 'UTF-8') || mb_strlen($text, 'UTF-8') > ComposerDrafts::MAX_LENGTH
+        ) {
+            $this->json(['error' => Locale::current()->text('response.invalid_payload')], 400);
+        }
+
+        $result = ComposerDrafts::save($chatId, $accountId, $text, $revision);
+        if ($result === null) {
+            $this->json(['error' => Locale::current()->text('response.chat_not_found')], 404);
+        }
+        $this->json($result['draft'], $result['accepted'] ? 200 : 409);
+    }
+
+    private function draftScope(array $params): array
+    {
+        header('Cache-Control: private, no-store');
+        $accountId = (int)Auth::requireAuth()->id;
+        if (($_SERVER['HTTP_X_CAUSETTE_DRAFT_ACCOUNT'] ?? '') !== (string)$accountId) {
+            $this->json(['error' => 'draft_account_changed'], 403);
+        }
+        $chatId = filter_var($params['chat_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 2147483647]]);
+        if ($chatId === false) {
+            $this->json(['error' => Locale::current()->text('response.chat_not_found')], 404);
+        }
+        return [$chatId, $accountId];
+    }
+
     public function sendMessage() {
         Auth::requireAuth();
         Auth::csrfValidate();
@@ -1315,6 +1433,11 @@ class ChatController extends Controller {
             $this->json(['error' => \Causette\Localization\Locale::current()->text('response.you_can_only_message_friends_in_personal_chats')], 403);
         }
 
+        $draw = RandomDraw::resolve($rawContent, Chat::isGroupType($chat->type ?? null) ? $chatId : null);
+        if (isset($draw['error'])) {
+            $this->json(['error' => $draw['error']], 400);
+        }
+        $rawContent = $draw['content'] ?? $rawContent;
         $content = Message::encodeMentionsForChat($chatId, $rawContent);
         $quotedContent = null;
         $quotedUserId = null;
@@ -1393,7 +1516,11 @@ class ChatController extends Controller {
             Notification::create($recipient, 'message', $locale->text($notificationTitleKey, $titleParameters), $preview, $chatPath);
         }
 
-        $this->json(['success' => true, 'message_id' => $messageId]);
+        $response = ['success' => true, 'message_id' => $messageId];
+        if (isset($draw['content'])) {
+            $response['random_result'] = $rawContent;
+        }
+        $this->json($response);
     }
 
     public function uploadAttachment() {

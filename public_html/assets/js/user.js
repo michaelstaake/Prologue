@@ -649,10 +649,10 @@ function getAdminUserListNodes() {
 }
 
 function closeAdminUserMenus() {
-    const menus = document.querySelectorAll('[data-admin-user-menu]');
-    if (menus.length === 0) return;
+    if (!openAdminUserMenuId) return;
 
-    menus.forEach((menu) => menu.classList.add('hidden'));
+    document.getElementById(`admin-user-menu-${openAdminUserMenuId}`)?.classList.add('hidden');
+    document.getElementById(`admin-user-menu-toggle-${openAdminUserMenuId}`)?.setAttribute('aria-expanded', 'false');
     openAdminUserMenuId = 0;
 }
 
@@ -670,6 +670,7 @@ function toggleAdminUserMenu(userId) {
 
     closeAdminUserMenus();
     menu.classList.remove('hidden');
+    document.getElementById(`admin-user-menu-toggle-${safeUserId}`)?.setAttribute('aria-expanded', 'true');
     openAdminUserMenuId = safeUserId;
 }
 
@@ -801,6 +802,7 @@ function closeAdminUserActionModal() {
     const modal = document.getElementById('admin-user-action-modal');
     if (!modal) return;
     modal.classList.add('hidden');
+    modal.setAttribute('aria-hidden', 'true');
     pendingAdminUserAction = null;
 }
 
@@ -838,6 +840,7 @@ function openAdminUserActionModal(config) {
 
     pendingAdminUserAction = config;
     modal.classList.remove('hidden');
+    modal.setAttribute('aria-hidden', 'false');
     return true;
 }
 
@@ -1100,7 +1103,7 @@ function bindAdminUsersPage() {
             return;
         }
 
-        if (!target.closest('[data-admin-user-menu]') && !target.closest('button[onclick^="toggleAdminUserMenu"]')) {
+        if (!target.closest('[data-admin-user-menu], button[data-app-action="toggle-admin-user-menu"]')) {
             closeAdminUserMenus();
         }
 
@@ -1708,9 +1711,13 @@ async function searchMessagesPage(query, page, savedOnly = false) {
             const chatTitle = escapeHtml(String(msg.chat_title || msg.chat_number_formatted || ''));
             const chatType = String(msg.chat_type_normalized || '');
             const chatTypeLabel = uiText(chatType === 'group' ? 'search_group_chat' : 'search_private_chat');
-            const chatNumFormatted = escapeHtml(String(msg.chat_number_formatted || ''));
+            const chatNumFormatted = String(msg.chat_number_formatted || '');
             const msgId = Number(msg.message_id || 0);
-            const chatUrl = appPath(`/c/${chatNumFormatted}?msg=${msgId}`);
+            const threadId = Number(msg.thread_root_id);
+            const replyId = Number(msg.thread_reply_id);
+            const isThreadReply = threadId > 0 && replyId > 0;
+            const target = isThreadReply ? `thread=${threadId}&reply=${replyId}` : `msg=${msgId}`;
+            const chatUrl = escapeHtml(appPath(`/c/${encodeURIComponent(chatNumFormatted)}?${target}`));
             const rawContent = stripMessageMentions(String(msg.content || ''));
             const highlightedContent = highlightSearchTerm(rawContent, data.highlight_terms ?? query);
             const senderUsername = msg.bot_name
@@ -1722,7 +1729,7 @@ async function searchMessagesPage(query, page, savedOnly = false) {
                 <a href="${chatUrl}" class="block bg-zinc-800 hover:bg-zinc-700/80 rounded-xl p-4 transition border border-zinc-700 hover:border-zinc-600">
                     <div class="flex items-center gap-2 mb-2 min-w-0">
                         <span class="font-medium text-zinc-100 truncate">${chatTitle}</span>
-                        <span class="shrink-0 text-xs text-zinc-500 bg-zinc-900 border border-zinc-700 px-1.5 py-0.5 rounded">${escapeHtml(chatTypeLabel)}</span>
+                        <span class="shrink-0 text-xs text-zinc-500 bg-zinc-900 border border-zinc-700 px-1.5 py-0.5 rounded">${escapeHtml(isThreadReply ? uiText('search_thread_reply') : chatTypeLabel)}</span>
                         <span class="ml-auto shrink-0 text-xs text-zinc-500" data-utc="${escapeHtml(createdAtRaw)}" title="${escapeHtml(createdAtRaw)}">${escapeHtml(timestamp)}</span>
                     </div>
                     <div class="text-sm text-zinc-300 leading-5 overflow-hidden search-preview search-preview-short">${highlightedContent}</div>

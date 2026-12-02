@@ -87,6 +87,8 @@ $debug = response('debug', 'community', '/settings', 'text/html', 'fr');
 if (!str_contains($debug, 'Version de l’application :')
     || !str_contains($debug, 'Version de la base de données :')
     || !str_contains($debug, 'Expired synthetic form')
+    || !str_contains($debug, 'inconnue')
+    || !str_contains($debug, 'indisponible')
 ) {
     throw new RuntimeException('Diagnostic labels should be localized without altering the diagnostic values.');
 }

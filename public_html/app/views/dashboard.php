@@ -2,7 +2,7 @@
 $locale = \Causette\Localization\Locale::current();
 $tr = $locale->html(...);
 ?>
-<div class="p-8 overflow-auto">
+<div class="dashboard-page p-8 overflow-auto">
     <?php $inviteReferralPromptData = is_array($inviteReferralPrompt ?? null) ? $inviteReferralPrompt : null; ?>
 
     <?php if ($inviteReferralPromptData): ?>

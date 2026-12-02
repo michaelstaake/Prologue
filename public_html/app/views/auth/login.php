@@ -68,10 +68,7 @@
                 <span class="text-sm text-zinc-400 group-hover:text-zinc-300 transition-colors duration-150"><?= $locale->html('login.remember') ?></span>
             </label>
         </div>
-        <?php if (!empty($captchaWidgetHtml)): ?>
-            <div class="mb-4"><?= $captchaWidgetHtml ?></div>
-            <script nonce="<?= \Causette\Security\ContentSecurityPolicy::nonce() ?>" src="<?= htmlspecialchars($captchaScriptUrl, ENT_QUOTES, 'UTF-8') ?>" async defer></script>
-        <?php endif; ?>
+        <?php require __DIR__ . '/../partials/captcha.php'; ?>
         <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 py-4 rounded-2xl font-semibold"><?= $locale->html('login.submit') ?></button>
     </form>
     <div class="mt-8">

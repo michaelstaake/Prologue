@@ -237,7 +237,7 @@ ErrorHandler::register();
 
 try {
     $installationId = defined('CAUSETTE_INSTALLATION_ID') ? CAUSETTE_INSTALLATION_ID : null;
-    $runtimeSettings = Setting::getMany(['causette_installation_id', 'database_version', 'error_display']);
+    $runtimeSettings = Setting::getMany(['causette_installation_id', 'database_version', 'error_display', 'documents_cleanup_after']);
     if ($installationId !== null && ($runtimeSettings['causette_installation_id'] ?? null) !== $installationId) {
         header('Cache-Control: no-store');
         header('Content-Type: text/plain; charset=UTF-8');
@@ -269,6 +269,8 @@ if ($dbVersion !== CAUSETTE_DATABASE_VERSION) {
     header('Cache-Control: no-store');
     $updateAvailable = UpdateController::supportsVersion($dbVersion);
     if (!UpdateController::allowsDuringMaintenance($requestPath, $_SERVER['REQUEST_METHOD'] ?? 'GET', $updateAvailable)) {
+        \Causette\Localization\DisplayPreferences::initialize(null);
+        header('Content-Language: ' . Locale::current()->language());
         header('X-App-Version: ' . APP_VERSION);
         header('Referrer-Policy: no-referrer');
         header("Content-Security-Policy: default-src 'none'; style-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'");
@@ -279,10 +281,6 @@ if ($dbVersion !== CAUSETTE_DATABASE_VERSION) {
 } else {
     ErrorHandler::setDebugMode(($runtimeSettings['error_display'] ?? null) === '1');
 }
-if (strpos($requestPath, '/api') === 0) {
-    RateLimiter::enforceApiLimit($requestPath, $_SERVER['REQUEST_METHOD'] ?? 'GET');
-}
-
 $router = new Router();
 
 // Auth
@@ -329,6 +327,16 @@ $router->post('/friends/favorite', 'FriendController@toggleFavorite');
 
 // Attachments
 $router->get('/a/{user_number}/{filename}', 'AttachmentController@serve');
+$router->get('/documents', 'DocumentController@index');
+$router->post('/documents/upload', 'DocumentController@upload');
+$router->post('/documents/folder/create', 'DocumentController@createFolder');
+$router->post('/documents/folder/delete', 'DocumentController@deleteFolder');
+$router->post('/documents/move', 'DocumentController@move');
+$router->post('/documents/{id}/delete', 'DocumentController@delete');
+$router->get('/documents/{id}/download', 'DocumentController@download');
+$router->get('/documents/group-attachment/{id}/download', 'DocumentController@downloadGroupAttachment');
+$router->post('/admin/documents', 'DocumentController@settings');
+$router->post('/admin/documents/verification', 'DocumentController@verification');
 
 // Avatars
 $router->get('/avatars/{filename}', 'AvatarController@serve');
@@ -420,6 +428,7 @@ $router->post('/admin/storage/recalculate', 'AdminController@recalculateStorageS
 $router->post('/admin/check-updates', 'AdminController@checkForUpdatesNow');
 $router->post('/admin/accounts', 'AdminController@saveAccountSettings');
 $router->post('/admin/display-defaults', 'AdminController@saveDisplayDefaults');
+$router->post('/admin/interface', 'AdminController@saveInterfaceStyle');
 $router->post('/admin/attachments', 'AdminController@saveAttachmentSettings');
 $router->post('/admin/announcement', 'AdminController@saveAnnouncementSettings');
 $router->post('/admin/more', 'AdminController@saveMoreSettings');
@@ -455,6 +464,9 @@ $router->group('/api', function($r) {
     $r->get('/chats/sidebar-custom-label', 'ApiController@getSidebarCustomLabel');
     $r->post('/chats/sidebar-custom-label', 'ApiController@saveSidebarCustomLabel');
     $r->post('/chats/notifications', 'ChatController@setConversationNotifications');
+    $r->get('/chat/{chat_id}/draft', 'ChatController@getDraft');
+    $r->post('/chat/{chat_id}/draft', 'ChatController@saveDraft');
+    $r->get('/chat/{chat_id}/documents', 'ChatController@getChannelDocuments');
     $r->get('/messages/search', 'ApiController@searchMessages');
     $r->post('/messages/saved', 'ApiController@setSavedMessage');
     $r->get('/messages/{chat_id}', 'ApiController@getMessages');
@@ -470,6 +482,15 @@ $router->group('/api', function($r) {
     $r->get('/servers', 'ApiController@getServers');
     $r->get('/channels/{server_id}', 'ApiController@getChannels');
 });
+
+// Expiry and upload recovery use bounded maintenance during authenticated page visits.
+if ($dbVersion === CAUSETTE_DATABASE_VERSION && $requestMethod === 'GET' && isset($_SESSION['user_id'])
+    && (int)($runtimeSettings['documents_cleanup_after'] ?? 0) <= time()
+    && ($requestPath === '/' || $requestPath === '/settings' || $requestPath === '/documents' || str_starts_with($requestPath, '/c/'))
+) {
+    require_once __DIR__ . '/app/core/Documents.php';
+    \Causette\Storage\Documents::maintain();
+}
 
 // Dispatch
 $router->dispatch($requestPath);

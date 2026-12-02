@@ -178,7 +178,7 @@ class InstallController extends Controller
         $screen = $import ? 'import' : 'administrator';
         $required = ['pdo_mysql', 'mbstring', 'fileinfo', 'gd', 'openssl', 'ctype', 'session'];
         $missing = array_values(array_filter($required, static fn(string $extension): bool => !extension_loaded($extension)));
-        if (PHP_VERSION_ID < 80500) {
+        if (PHP_VERSION_ID < 80400) {
             $this->renderSetup($screen, 503, 'install.php_version');
             return;
         }

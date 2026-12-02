@@ -86,6 +86,9 @@ $cases = [
     'outsider of a private group' => [3, [], 404],
     'uploader removed from a private group' => [1, [], 404],
     'public group reader' => [3, ['non_member_visibility' => 'public'], 200],
+    'public group reader cannot use the Documents download' => [3, ['non_member_visibility' => 'public'], 404, 'png', null, true],
+    'group member can use the Documents download' => [2, ['viewer_member' => 2], 200, 'png', null, true],
+    'pending attachment cannot use a group Documents download' => [1, ['viewer_member' => 1, 'status' => 'pending'], 404, 'png', null, true],
     'requestable group preview' => [3, ['non_member_visibility' => 'requestable'], 404],
     'direct chat visibility cannot grant public access' => [3, ['type' => 'personal', 'non_member_visibility' => 'public'], 404],
     'pending file owner' => [1, ['status' => 'pending', 'viewer_member' => 1, 'linked_message_id' => null], 200],
@@ -103,6 +106,9 @@ $cases = [
     'outsider cannot access an XLSX file' => [3, [], 404, 'xlsx'],
     'private WebM range is denied to an outsider' => [3, [], 404, 'webm', 'bytes=0-15'],
     'private WebM range reaches storage for a member' => [2, ['viewer_member' => 2], 200, 'webm', 'bytes=0-15'],
+    'private MKV range is denied to an outsider' => [3, [], 404, 'mkv', 'bytes=0-15'],
+    'private MKV range reaches storage for a member' => [2, ['viewer_member' => 2], 200, 'mkv', 'bytes=0-15'],
+    'group member can use the MKV Documents download' => [2, ['viewer_member' => 2], 200, 'mkv', null, true],
 ];
 
 $failures = 0;
@@ -117,7 +123,10 @@ foreach ($cases as $label => $case) {
     Database::$attachment = (object) array_replace($attachment, ['original_name' => 'example.' . $extension], $overrides);
 
     try {
-        (new AttachmentController())->serve(['user_number' => '1111222233334444', 'filename' => '1234567890123456.' . $extension]);
+        (new AttachmentController())->serve(
+            ['user_number' => '1111222233334444', 'filename' => '1234567890123456.' . $extension],
+            documentsGroup: $case[5] ?? false,
+        );
         throw new LogicException('Expected a response or a stop before file access');
     } catch (AttachmentResponse $response) {
         $actual = $response->getCode();

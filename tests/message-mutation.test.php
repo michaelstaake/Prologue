@@ -358,6 +358,23 @@ if (!$legacy) {
     if ($reply !== $retry || $loaded !== [$reply] || $reply['content'] !== $input['content'] || isset($reply['email']) || Notification::$previews !== []) {
         throw new RuntimeException('The thread should keep exactly one reply when a request is retried.');
     }
+    $replyId = (int)$reply['id'];
+    for ($id = $replyId + 1; $id <= $replyId + 42; $id++) {
+        Database::query('INSERT INTO thread_replies (id, root_id, user_id, client_key, content) VALUES (?, ?, ?, ?, ?)',
+            [$id, 61, 2, "fixture-$id", 'Newer reply']);
+    }
+    $latest = threadAction('getThread', '61', 1, 200);
+    if (!$latest['has_older'] || in_array($replyId, array_column($latest['replies'], 'id'), true)) {
+        throw new RuntimeException('The focused reply must be older than the default page.');
+    }
+    $focused = threadAction('getThread', '61', 1, 200, ['reply' => (string)$replyId]);
+    if (array_column($focused['replies'], 'id') !== [$replyId] || $focused['has_older']) {
+        throw new RuntimeException('Opening a reply link must load the requested reply even outside the default page.');
+    }
+    threadAction('getThread', '62', 2, 404, ['reply' => (string)$replyId]);
+    threadAction('getThread', '61', 4, 404, ['reply' => (string)$replyId]);
+    threadAction('getThread', '61', 1, 400, ['reply' => ['invalid']]);
+    threadAction('getThread', '61', 1, 400, ['reply' => (string)$replyId, 'after' => '0']);
     threadAction('replyToThread', '61', 1, 403, $input, false);
     threadAction('replyToThread', '61', 2, 400, ['content' => ['no']] + $input);
     threadAction('getThread', '61', 4, 404);
@@ -412,4 +429,65 @@ if (!$legacy) {
         }
     }
     echo "Conversation notification settings passed.\n";
+
+    Database::query('UPDATE users SET is_banned = CASE WHEN id = 1 THEN 0 ELSE 1 END');
+    Database::query('UPDATE chat_members SET is_muted = 0');
+    foreach ([
+        [' /hasard membres ', 1, 1, true, 200, ['🎲 alice']],
+        ['/RANDOM members', 1, 1, true, 200, ['🎲 alice']],
+        ['/random red, blue', 1, 1, true, 200, ['🎲 red', '🎲 blue']],
+        ['/hasard rouge, , bleu', 1, 1, true, 200, ['🎲 rouge', '🎲 bleu']],
+        ['/hasard , 0, ', 1, 1, true, 200, ['🎲 0']],
+        ['/randomize red, blue', 1, 1, true, 200, ['/randomize red, blue']],
+        ['/random', 1, 1, true, 400, 'random_usage'],
+        ['/hasard , , ', 1, 1, true, 400, 'random_usage'],
+        ['/random members', 1, 4, true, 403, null],
+        ['/hasard membres', 1, 1, false, 403, null],
+    ] as [$command, $chatId, $viewer, $csrfValid, $expectedStatus, $expected]) {
+        Database::query('DELETE FROM messages');
+        Auth::$viewer = $viewer;
+        Auth::$csrfValid = $csrfValid;
+        Notification::$previews = [];
+        $_POST = ['chat_id' => (string)$chatId, 'content' => $command];
+        try {
+            (new MutationController())->sendMessage();
+            throw new LogicException('Expected a send response.');
+        } catch (MutationResponse $result) {
+            $stored = Database::query('SELECT content FROM messages')->fetchAll(PDO::FETCH_COLUMN);
+            if ($result->status !== $expectedStatus
+                || ($expectedStatus === 200 && (count($stored) !== 1 || !in_array($stored[0], $expected, true)))
+                || ($expectedStatus === 200 && ($result->payload['random_result'] ?? null)
+                    !== (str_starts_with($stored[0], '🎲 ') ? $stored[0] : null))
+                || ($expectedStatus !== 200 && ($stored !== [] || Notification::$previews !== []))
+                || (is_string($expected) && ($result->payload['error'] ?? null) !== $expected)
+            ) {
+                throw new RuntimeException("Unexpected draw result for $command, received HTTP {$result->status}.");
+            }
+        }
+    }
+
+    Database::query('UPDATE users SET is_banned = 0 WHERE id = 2');
+    Auth::$viewer = 1;
+    Auth::$csrfValid = true;
+    $_POST = ['chat_id' => '2', 'content' => '/random members'];
+    try {
+        (new MutationController())->sendMessage();
+        throw new LogicException('Expected a send response.');
+    } catch (MutationResponse $result) {
+        if ($result->status !== 400 || ($result->payload['error'] ?? null) !== 'random_members_group_only'
+            || Database::query('SELECT COUNT(*) FROM messages')->fetchColumn() !== 0
+        ) {
+            throw new RuntimeException('Member draws are limited to groups.');
+        }
+    }
+    $_POST['content'] = '/random tea, coffee';
+    try {
+        (new MutationController())->sendMessage();
+        throw new LogicException('Expected a send response.');
+    } catch (MutationResponse $result) {
+        if ($result->status !== 200 || !in_array($result->payload['random_result'] ?? null, ['🎲 tea', '🎲 coffee'], true)) {
+            throw new RuntimeException('Direct conversations support draws from supplied choices.');
+        }
+    }
+    echo "Random draws use eligible members and supplied choices without changing ordinary messages.\n";
 }

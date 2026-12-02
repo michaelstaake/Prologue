@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php: ['8.5', '8.6']
+        php: ['8.4', '8.5', '8.6']
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -34,6 +34,12 @@ jobs:
           tools: none
       - run: node scripts/check-syntax.mjs
       - run: node --test tests/*.test.mjs
+      - name: Check gettext sources and generated runtime catalogs
+        if: matrix.php == '8.5'
+        run: |
+          npm ci --prefix frontend --ignore-scripts
+          npm run translations:test --prefix frontend
+          npm run translations:check --prefix frontend
       - name: Build and verify the validation ZIP
         if: matrix.php == '8.5'
         run: |

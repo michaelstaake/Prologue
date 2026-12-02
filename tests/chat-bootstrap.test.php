@@ -9,15 +9,20 @@ require_once __DIR__ . '/../public_html/app/models/User.php';
 
 final class Setting
 {
+    public static bool $documentsEnabled = false;
+    public static ?string $interfaceStyle = null;
+
     public static function get(string $key): ?string
     {
         return match ($key) {
             'attachments_accepted_file_types' => 'png,jpg',
             'attachments_maximum_file_size_mb', 'system_messages_auto_combine_2' => '1',
-            'attachments_expiry_enabled', 'attachments_expiry_hours' => null,
+            'attachments_expiry_enabled', 'attachments_expiry_hours', 'attachments_pending_limit' => null,
+            'documents_enabled' => self::$documentsEnabled ? '1' : null,
+            'interface_style' => self::$interfaceStyle,
             'display_defaults', 'display_preferences_2', 'webrtc_stun_servers' => null,
             'saved_messages_2' => '[91]',
-            'chat_notify_101_2' => 'mentions',
+            'chat_notify_101_2', 'chat_notify_102_2' => 'mentions',
             default => throw new RuntimeException('Unexpected setting in chat view: ' . $key),
         };
     }
@@ -25,8 +30,9 @@ final class Setting
     public static function getMany(array $keys): array { return []; }
 }
 
-function base_url(string $path): string { return $path; }
-function base_path(string $path): string { return $path; }
+function base_url(string $path): string { return base_path($path); }
+function base_path(string $path): string { return (defined('FIXTURE_MOUNT') ? FIXTURE_MOUNT : '') . $path; }
+function flash_get(string $key): ?string { return null; }
 
 final class Auth
 {
@@ -46,10 +52,10 @@ final class Database
 
 final class ChatViewFixture extends Controller
 {
-    public function render(array $data): void { $this->view('chat', $data); }
+    public function render(array $data, string $view = 'chat'): void { $this->view($view, $data); }
 }
 
-function renderChatBootstrap(array $pendingAttachments, ?object $pinnedMessage, ?object $activePoll, array $messages = [], bool $asAdmin = false, bool $withLayout = false): string
+function renderChatBootstrap(array $pendingAttachments, ?object $pinnedMessage, ?object $activePoll, array $messages = [], bool $asAdmin = false, bool $withLayout = false, array $channel = []): string
 {
     $chat = (object) ['id' => 101, 'chat_number' => '1000000000000001', 'type' => 'group', 'created_by' => 1];
     $chatTitle = 'Fixture chat';
@@ -57,6 +63,7 @@ function renderChatBootstrap(array $pendingAttachments, ?object $pinnedMessage, 
     $isCurrentUserAdmin = $asAdmin;
     $members = [];
     $csrf = 'view-fixture';
+    extract($channel);
 
     ob_start();
     try {
@@ -73,20 +80,101 @@ function renderChatBootstrap(array $pendingAttachments, ?object $pinnedMessage, 
 }
 
 $_GET['lang'] = 'fr';
+if (($argv[1] ?? '') === '--render-interface') {
+    define('FIXTURE_MOUNT', '/mount');
+    define('CAUSETTE_PUBLIC_PATH', '/mount');
+    define('APP_VERSION', 'test');
+    Setting::$interfaceStyle = $argv[2] ?? null;
+    if (in_array($argv[3] ?? '', ['settings-admin', 'settings-member'], true)) {
+        require_once __DIR__ . '/../public_html/app/core/ContentSecurityPolicy.php';
+        (new ChatViewFixture())->render([
+            'user' => (object) (get_object_vars(Auth::user()) + ['email' => 'fixture@example.test']),
+            'isAdmin' => $argv[3] === 'settings-admin', 'csrf' => 'view-fixture',
+            'interfaceStyleModern' => Setting::$interfaceStyle === 'modern',
+            'invitesEnabled' => false, 'invites' => [], 'sessions' => [], 'totpEnabled' => false,
+            'totpSetupPending' => false, 'totpRecoveryCodesRemaining' => 0, 'totpRecoveryCodes' => [],
+            'usernameCanChangeNow' => true, 'userTimezone' => 'UTC+0', 'fontSizePreference' => 'default',
+            'browserNotif' => 0, 'pokeSoundNotif' => 0, 'newMessageSoundNotif' => 0,
+            'otherNotificationSoundNotif' => 0, 'outgoingCallRingSoundNotif' => 0,
+        ], 'settings');
+        exit;
+    }
+    $second = ($argv[3] ?? '') === 'fragment';
+    if ($second) {
+        $_SERVER['HTTP_X_CAUSETTE_VIEW'] = 'main';
+    }
+    $sample = [
+        'id' => 91, 'user_id' => 2, 'user_number' => '1000000000000002',
+        'username' => 'camille', 'created_at' => '2026-11-22 12:00:00',
+    ];
+    echo renderChatBootstrap([], null, null, [
+        (object) ($sample + ['content' => 'I’ve added the photos from Saturday to the shared folder.']),
+        (object) (['id' => 92, 'user_id' => 3, 'user_number' => '1000000000000003', 'username' => 'morgan']
+            + $sample + ['content' => 'Thanks! I’ll bring the prints when we meet next week.']),
+    ], asAdmin: true, withLayout: true, channel: [
+        'chat' => (object) ['id' => $second ? 102 : 101, 'chat_number' => $second ? '1000000000000002' : '1000000000000001', 'type' => 'group', 'created_by' => 1],
+        'chatTitle' => $second ? 'Reading group' : 'Weekend at the coast',
+        'members' => [Auth::user()], 'channelDocumentCount' => 14,
+    ]);
+    exit;
+}
+if (in_array('--render-channel-dialogs', $argv, true)) {
+    define('FIXTURE_MOUNT', '/mount');
+    echo renderChatBootstrap([], null, null, channel: ['members' => [Auth::user()], 'channelDocumentCount' => 14]);
+    exit;
+}
 if (in_array('--render-dialogs', $argv, true)) {
     echo renderChatBootstrap([], null, null, asAdmin: true);
+    $tr = \Causette\Localization\Locale::current()->html(...);
+    require __DIR__ . '/../public_html/app/views/partials/thread-dialog.php';
     exit;
+}
+
+$channelControls = renderChatBootstrap([], null, null, channel: [
+    'members' => [Auth::user()],
+    'channelDocumentCount' => 14,
+]);
+if (!str_contains($channelControls, 'aria-controls="channel-members-dialog"')
+    || !str_contains($channelControls, 'aria-controls="channel-documents-dialog"')
+    || !str_contains($channelControls, '<dialog id="channel-members-dialog"')
+    || !str_contains($channelControls, '<dialog id="channel-documents-dialog"')
+    || !preg_match('~<dialog id="channel-members-dialog"[^>]*>.*?id="group-members".*?</dialog>~s', $channelControls)
+    || !str_contains($channelControls, 'data-channel-documents-count aria-hidden="true">14</span>')) {
+    throw new RuntimeException('Channel header exposes counted dialog actions and the member list is contained in its dialog.');
+}
+$requestablePreview = renderChatBootstrap([], null, null, channel: [
+    'isGroupMember' => false,
+    'isRequestablePreview' => true,
+    'channelDocumentCount' => 14,
+]);
+if (str_contains($requestablePreview, 'channel-members-dialog') || str_contains($requestablePreview, 'channel-documents-dialog')) {
+    throw new RuntimeException('A requestable channel preview keeps the member and document controls private.');
 }
 
 $html = renderChatBootstrap([], null, null, [(object) [
     'id' => 91, 'user_id' => 2, 'user_number' => '1000000000000002', 'username' => 'fixture',
     'content' => 'Fixture', 'created_at' => '2026-11-22 12:00:00',
-    'attachments' => [(object) [
-        'id' => 16, 'file_size' => 2560, 'file_extension' => 'png', 'url' => '/fixture.png',
-    ]],
+    'attachments' => [
+        (object) ['id' => 16, 'file_size' => 2560, 'file_extension' => 'png', 'url' => '/fixture.png'],
+        (object) [
+            'id' => 17, 'file_size' => 102400, 'file_extension' => 'mp4', 'url' => '/fixture.mp4',
+            'original_name' => 'fixture.mp4',
+        ],
+        (object) [
+            'id' => 18, 'file_size' => 102400, 'file_extension' => 'webm', 'url' => '/expired.webm',
+            'original_name' => 'expired.webm', 'is_deleted' => true,
+        ],
+    ],
 ]]);
 if (!str_contains($html, '2,5 Ko') || !str_contains($html, 'alt="Pièce jointe"')) {
     throw new RuntimeException('The initial French message must localize attachment size and unnamed attachment label.');
+}
+if (!preg_match('~<div class="message-video-attachment[^"]*">\s*<video controls playsinline preload="none" src="/fixture.mp4"~', $html)
+    || !str_contains($html, 'download="fixture.mp4"')
+    || substr_count($html, 'data-app-action="toggle-attachment-video-width" aria-pressed="false"') !== 1
+    || !str_contains($html, 'Vue large')
+    || str_contains($html, 'src="/expired.webm"')) {
+    throw new RuntimeException('The initial timeline must offer a localized, unpressed width toggle only for available videos.');
 }
 
 function bootstrapJson(string $html, string $name): string
@@ -181,6 +269,12 @@ foreach ([
 define('APP_VERSION', (require __DIR__ . '/../public_html/version.php')['app_version']);
 $_SERVER['REQUEST_METHOD'] = 'GET';
 $full = renderChatBootstrap([], (object) $pin, (object) $poll, withLayout: true);
+Setting::$documentsEnabled = true;
+$withDocuments = renderChatBootstrap([], (object) $pin, (object) $poll, withLayout: true);
+if (str_contains($full, 'id="documents-sidebar-link"')
+    || !str_contains($withDocuments, 'id="documents-sidebar-link"')) {
+    throw new RuntimeException('The Documents link follows the optional feature setting.');
+}
 $_SERVER['HTTP_X_CAUSETTE_VIEW'] = 'main';
 $fragment = renderChatBootstrap([], (object) $pin, (object) $poll, withLayout: true);
 $mainElement = '~<main id="app-main-content"[^>]*>.*?</main>~s';

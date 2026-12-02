@@ -4,12 +4,13 @@ set -eu
 # Run inside a disposable Apache environment with a writable /tmp and loopback.
 fixture=$(mktemp -d /tmp/causette-apache.XXXXXX)
 public="$fixture/public"
-mkdir -p "$public/storage/logs" "$public/app/install" "$public/assets" \
+mkdir -p "$public/storage/logs" "$public/storage/documents" "$public/app/install" "$public/assets" \
     "$public/.well-known/acme-challenge" "$public/.well-known/pki-validation"
 cp "$1" "$public/.htaccess"
 printf '%s\n' 'public asset' > "$public/public.txt"
 printf '%s\n' 'front controller' > "$public/index.php"
 printf '%s\n' 'private fixture' > "$public/storage/logs/fixture.txt"
+printf '%s\n' 'private document fixture' > "$public/storage/documents/f0123456789abcdef0123456789abcde"
 printf '%s\n' 'internal fixture' > "$public/app/install/schema-v1.sql"
 printf '%s\n' 'script fixture' > "$public/assets/chat.js"
 printf '%s\n' 'certificate fixture' > "$public/.well-known/acme-challenge/fixture_token"
@@ -63,6 +64,7 @@ for path in /.well-known/acme-challenge/fixture_token /.well-known/pki-validatio
     test "$(curl_local --fail "$origin$path")" = 'certificate fixture'
 done
 for path in /storage /storage/ /storage/logs/fixture.txt /STORAGE/logs/fixture.txt \
+    /storage/documents/f0123456789abcdef0123456789abcde /STORAGE/DOCUMENTS/f0123456789abcdef0123456789abcde \
     /app/install/schema-v1.sql /vendor/example.php /.env /assets/.private /backup.sql.gz \
     /public.txt.bak /accidentally-uploaded.zip /probe.php /probe.php.txt; do
     status=$(curl_local --output /dev/null --write-out '%{http_code}' "$origin$path")

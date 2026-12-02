@@ -26,7 +26,8 @@ final class ChatResponse
     ];
 
     private const SEARCH_FIELDS = [
-        'message_id', 'content', 'created_at', 'sender_id', 'sender_username', 'sender_user_number', 'sender_avatar_url', 'bot_name',
+        'message_id', 'thread_root_id', 'thread_reply_id', 'content', 'created_at',
+        'sender_id', 'sender_username', 'sender_user_number', 'sender_avatar_url', 'bot_name',
         'chat_id', 'chat_number', 'chat_type', 'chat_number_formatted', 'chat_type_normalized', 'chat_title',
     ];
 

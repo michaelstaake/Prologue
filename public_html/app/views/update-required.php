@@ -1,8 +1,11 @@
 <?php $tr = \Causette\Localization\Locale::current()->html(...); ?>
 <?php
 $title = \Causette\Localization\Locale::current()->text('ui.causette_maintenance');
+$locale = \Causette\Localization\Locale::current();
+$languagePath = '';
 ob_start();
 ?>
+<?php require __DIR__ . '/partials/language-links.php'; ?>
 <h1><?= $tr('ui.causette_maintenance') ?></h1>
 <?php if ($updateAvailable): ?>
     <p><?= $tr('ui.an_administrator_needs_to_confirm_the') ?></p>

@@ -296,19 +296,16 @@ class HomeController extends Controller {
             $this->redirect('/settings');
         }
 
-        $inviteLimit = (int) (Setting::get('invite_codes_per_user') ?? 0);
-        if ($inviteLimit <= 0) {
-            $this->flash('error', 'invite_disabled');
-            $this->redirect('/settings');
-        }
-
+        $inviteLimit = Setting::inviteCodesPerUser();
         $created = AuthChallenge::withAccount($user, function (object $account) use ($inviteLimit): bool {
-            $inviteCount = (int)Database::query(
-                'SELECT COUNT(*) FROM invite_codes WHERE creator_id = ?',
-                [$account->id]
-            )->fetchColumn();
-            if ($inviteCount >= $inviteLimit) {
-                return false;
+            if ($inviteLimit > 0) {
+                $inviteCount = (int)Database::query(
+                    'SELECT COUNT(*) FROM invite_codes WHERE creator_id = ?',
+                    [$account->id]
+                )->fetchColumn();
+                if ($inviteCount >= $inviteLimit) {
+                    return false;
+                }
             }
 
             Database::query('INSERT INTO invite_codes (code, creator_id) VALUES (?, ?)', [$this->generateInviteCode(), $account->id]);
@@ -649,19 +646,35 @@ class HomeController extends Controller {
         $userId = (int)Auth::user()->id;
 
         $topLoadingBarEnabled = isset($_POST['top_loading_bar_enabled']) ? '1' : '0';
-        Setting::set('top_loading_bar_enabled_' . $userId, $topLoadingBarEnabled);
-
         $systemMessagesAutoCombineEnabled = isset($_POST['system_messages_auto_combine']) ? '1' : '0';
-        Setting::set('system_messages_auto_combine_' . $userId, $systemMessagesAutoCombineEnabled);
 
         $fontSizePreference = strtolower(trim((string)($_POST['font_size'] ?? 'default')));
         if (!in_array($fontSizePreference, ['default', 'large'], true)) {
             $fontSizePreference = 'default';
         }
-        Setting::set('font_size_' . $userId, $fontSizePreference);
+        $topBarKey = 'top_loading_bar_enabled_' . $userId;
+        $combineKey = 'system_messages_auto_combine_' . $userId;
+        $fontKey = 'font_size_' . $userId;
+        Setting::setMany($this->selectedSettings([
+            $topBarKey => $topLoadingBarEnabled,
+            $combineKey => $systemMessagesAutoCombineEnabled,
+            $fontKey => $fontSizePreference,
+        ], [
+            $topBarKey => 'top_loading_bar_enabled',
+            $combineKey => 'system_messages_auto_combine',
+            $fontKey => 'font_size',
+        ]));
 
-        $this->flash('success', 'preferences_saved');
-        $this->redirect('/settings');
+        $applied = [];
+        if ($this->isSettingsAutosave()) {
+            $stored = Setting::getMany([$topBarKey, $combineKey, $fontKey]);
+            $applied = [
+                'topLoadingBar' => ($stored[$topBarKey] ?? '1') === '1',
+                'combineSystemMessages' => ($stored[$combineKey] ?? '1') === '1',
+                'fontSize' => $stored[$fontKey] ?? 'default',
+            ];
+        }
+        $this->settingsSaveResult('preferences_saved', applied: $applied);
     }
 
     private function usernameChangeAvailableAt($user) {

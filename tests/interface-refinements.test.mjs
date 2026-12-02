@@ -5,15 +5,50 @@ import { createContext, runInContext } from 'node:vm';
 
 const asset = (name) => readFileSync(new URL('../public_html/assets/js/' + name, import.meta.url), 'utf8');
 
-test('MP4 and WebM attachments render a player in live messages', () => {
+test('live videos start compact and offer an inline width toggle', () => {
     const source = asset('app.js');
     const context = createContext({ escapeHtml: String, uiText: String, formatFileSize: String });
     runInContext(source.slice(source.indexOf('function getAttachmentCategory('), source.indexOf('function avatarColorClasses(')), context);
     const fixture = { id: 1, file_name: 'sample', url: '/attachments/1/sample', original_name: 'Sample' };
-    for (const file_extension of ['MP4', 'webm']) {
-        assert.match(context.renderMessageAttachments([{ ...fixture, file_extension }]), /<video controls playsinline preload="none"/);
+    for (const file_extension of ['MP4', 'webm', 'mkv']) {
+        const markup = context.renderMessageAttachments([{ ...fixture, file_extension }]);
+        assert.match(markup, /<div class="message-video-attachment[^"]*">\s*<video controls playsinline preload="none"/);
+        assert.match(markup, /data-app-action="toggle-attachment-video-width" aria-pressed="false"[^>]*>\s*attachment_video_wide_view/);
+        assert.match(markup, /download="Sample"/);
     }
     assert.doesNotMatch(context.renderMessageAttachments([{ ...fixture, file_extension: 'pdf' }]), /<video/);
+    assert.doesNotMatch(context.renderMessageAttachments([
+        { ...fixture, file_extension: 'mp4', is_deleted: true },
+    ]), /message-video-attachment|<video/);
+});
+
+test('the inline width action toggles only the selected video control', () => {
+    const source = asset('app.js');
+    let click;
+    class VideoButton {
+        disabled = false;
+        dataset = { appAction: 'toggle-attachment-video-width' };
+        pressed = 'false';
+        closest() { return this; }
+        getAttribute() { return this.pressed; }
+        setAttribute(name, value) {
+            assert.equal(name, 'aria-pressed');
+            this.pressed = value;
+        }
+    }
+    const context = createContext({
+        Element: VideoButton,
+        document: { addEventListener(name, callback) { if (name === 'click') click = callback; } },
+    });
+    runInContext(source.slice(source.indexOf('function bindAppActions('), source.indexOf('function startAppInitOnce(')), context);
+    context.bindAppActions();
+    const target = new VideoButton();
+    const other = new VideoButton();
+    click({ target });
+    assert.equal(target.pressed, 'true');
+    assert.equal(other.pressed, 'false');
+    click({ target });
+    assert.equal(target.pressed, 'false');
 });
 
 test('push registration requires a real subscription response from the server', async () => {

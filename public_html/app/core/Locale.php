@@ -109,16 +109,13 @@ final class Locale
         if (!preg_match('/\A[a-z][a-z0-9_]*\z/', $group)) {
             return [];
         }
-        return $this->catalogs[$group] ??= array_replace(
-            self::load(self::DEFAULT_LANGUAGE, $group),
-            $this->language === self::DEFAULT_LANGUAGE ? [] : self::load($this->language, $group),
-        );
+        return $this->catalogs[$group] ??= self::load($this->language, $group);
     }
 
     public function text(string $key, array $parameters = []): string
     {
         [$group, $name] = array_pad(explode('.', $key, 2), 2, '');
-        $message = $this->catalog($group)[$name] ?? $key;
+        $message = $this->catalog($group)[$name] ?? $this->catalog('error')['server_error_help'];
         $replacements = [];
         foreach ($parameters as $parameter => $value) {
             $replacements['{' . $parameter . '}'] = (string)$value;

@@ -3,11 +3,12 @@ set -eu
 
 run_php_checks() {
     for name in chat-bootstrap mfa-delivery installer-authorization installer-keys \
-        update-authorization password-reset-request message-response message-mutation message-search-filters reaction-catalog attachment-access poll-draft call-video-preferences \
+        update-authorization password-reset-request message-response message-mutation message-search-filters reaction-catalog attachment-access poll-draft call-video-preferences composer-draft composer-draft-schema documents-schema documents-view \
         request-origin web-push-delivery push-subscription-policy localization localization-surfaces display-theme error-localization notification-localization \
-        smtp-test-localization call-history-localization; do
+        smtp-test-localization call-history-localization settings-autosave; do
         php -d session.save_path=/tmp "/tmp/project/tests/$name.test.php"
     done
+    php /tmp/project/tests/channel-documents.test.php
     php /tmp/project/tests/message-mutation.test.php --legacy
     sh /tmp/project/tests/smtp-transport-fixture.sh
 }
@@ -38,7 +39,8 @@ GRANT ALL PRIVILEGES ON causette_recovery_fixture.* TO 'causette_fixture'@'local
 SQL
     export CAUSETTE_RECOVERY_FIXTURE=1
     for entry in mfa-lifecycle:email mfa-lifecycle:maintenance mfa-lifecycle:invitation mfa-lifecycle:registration-mail mfa-lifecycle:settings \
-        password-recovery:link password-recovery:change reaction-upgrade:reactions attachment-upload:upload \
+        mfa-lifecycle:trust mfa-lifecycle:budget mfa-lifecycle:totp \
+        password-recovery:link password-recovery:change reaction-upgrade:reactions message-search-filters:--mysql attachment-upload:upload documents:fixture \
         call-signal-boundary:signals installer-database-recovery:recovery \
         session-lifecycle:idle session-lifecycle:storage session-lifecycle:absolute session-lifecycle:remember \
         session-lifecycle:remember-expiry session-lifecycle:rotation credential-storage:reset credential-storage:api \

@@ -1,6 +1,6 @@
 # Distributed dependencies
 
-The validation ZIP contains the PHP libraries and browser assets below. PHP, its extensions and the database server are supplied by the host. The npm lockfile covers the development process that builds the local browser assets.
+The validation ZIP contains the PHP libraries and browser assets below. PHP, its extensions and the database server are supplied by the host. The npm lockfile covers the development process that builds the local browser assets and the translation catalogs. The MIT-licensed `gettext-parser` 9.1.1 is used only when building or checking the gettext catalogs. [gettext-parser source](https://github.com/smhg/gettext-parser)
 
 | Component | Source revision | License and notice |
 | --- | --- | --- |

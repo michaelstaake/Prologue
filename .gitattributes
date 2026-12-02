@@ -1,4 +1,8 @@
 /tests/apache-storage-routing.sh text eol=lf
 /tests/isolated-checks.sh text eol=lf
 /tests/smtp-transport-fixture.sh text eol=lf
+/translations/*.po text eol=lf
+/translations/*.pot text eol=lf
+/translations/*.json text eol=lf
+/public_html/app/locales/**/*.php text eol=lf
 /public_html/app/config/example.config.php export-ignore

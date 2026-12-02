@@ -23,7 +23,7 @@ Causette targets shared hosting with Apache, PHP and MySQL. Install, update and 
 
 Serve `public_html/` over HTTPS. Keep `storage/` next to it, outside the document root, without an Apache alias. The app serves attachments, avatars and emoji. Use a database account scoped to Causette's database.
 
-The first release targets PHP 8.5 or later. CI checks PHP 8.5 and 8.6. Use your host's latest PHP security patch. The release ZIP will list the tested versions, extensions and server settings.
+Causette requires PHP 8.4 or later. CI checks PHP 8.4, 8.5 and 8.6. Use your host's latest PHP security patch. The release ZIP will list the tested versions, extensions and server settings.
 
 [Installation and setup recovery](docs/install.md) · [Import an upstream backup](docs/import.md) · [Backup, update and restore](docs/maintenance.md)
 
@@ -37,6 +37,8 @@ node --test tests/source-distribution.test.mjs
 ```
 
 If `php` is missing from `PATH`, set `CAUSETTE_PHP` to the PHP executable. Use separate integration tests for installation, upgrades and browser workflows.
+
+To translate Causette with Poedit, see the [translation contributor guide](docs/localization.md#contribute-a-translation).
 
 ## License and upstream
 

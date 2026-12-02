@@ -57,6 +57,46 @@ class Controller {
         $_SESSION['_flash'][$key] = $value;
     }
 
+    protected function isSettingsAutosave(): bool {
+        return ($_SERVER['HTTP_X_CAUSETTE_SETTINGS'] ?? '') === 'autosave';
+    }
+
+    protected function changedSettings(): ?array {
+        if (!$this->isSettingsAutosave() || !array_key_exists('settings_changed', $_POST)) {
+            return null;
+        }
+        $fields = $_POST['settings_changed'];
+        if (!is_array($fields) || !array_is_list($fields) || $fields === [] || count($fields) > 32
+            || array_filter($fields, static fn($value): bool => !is_string($value) || strlen($value) > 64)) {
+            ErrorHandler::abort(400, 'Invalid settings fields');
+        }
+        return $fields;
+    }
+
+    protected function selectedSettings(array $values, array $formFields = []): array {
+        $changes = $this->changedSettings();
+        if ($changes === null) {
+            return $values;
+        }
+        $selected = array_filter($values, static fn(string $key): bool =>
+            array_intersect((array)($formFields[$key] ?? $key), $changes) !== [], ARRAY_FILTER_USE_KEY);
+        if ($selected === []) {
+            ErrorHandler::abort(400, 'Invalid settings fields');
+        }
+        return $selected;
+    }
+
+    protected function settingsSaveResult(string $successKey, ?string $errorKey = null, array $applied = []): void {
+        if ($this->isSettingsAutosave()) {
+            header('Cache-Control: no-store');
+            $this->json(['success' => $errorKey === null] + $applied, $errorKey === null ? 200 : 422);
+            return;
+        }
+
+        $this->flash($errorKey === null ? 'success' : 'error', $errorKey ?? $successKey);
+        $this->redirect('/settings');
+    }
+
     protected function redirect($url) {
         $candidate = str_replace(["\r", "\n"], '', trim((string)$url));
         $parts = parse_url($candidate);

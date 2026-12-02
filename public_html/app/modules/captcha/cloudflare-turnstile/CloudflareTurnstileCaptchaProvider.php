@@ -1,4 +1,6 @@
 <?php
+use Causette\Localization\Locale;
+
 class CloudflareTurnstileCaptchaProvider implements CaptchaProviderInterface {
     public function getName(): string {
         return 'cloudflare-turnstile';
@@ -14,13 +16,14 @@ class CloudflareTurnstileCaptchaProvider implements CaptchaProviderInterface {
         return $siteKey !== '' && $secretKey !== '';
     }
 
-    public function getScriptUrl(): string {
+    public function getScriptUrl(Locale $locale): string {
         return 'https://challenges.cloudflare.com/turnstile/v0/api.js';
     }
 
-    public function getWidgetHtml(string $siteKey): string {
+    public function getWidgetHtml(string $siteKey, Locale $locale): string {
         $escaped = htmlspecialchars($siteKey, ENT_QUOTES, 'UTF-8');
-        return '<div class="cf-turnstile" data-sitekey="' . $escaped . '" data-theme="dark"></div>';
+        $language = htmlspecialchars($locale->language(), ENT_QUOTES, 'UTF-8');
+        return '<div class="cf-turnstile" data-sitekey="' . $escaped . '" data-theme="dark" data-language="' . $language . '"></div>';
     }
 
     public function getTokenFieldName(): string {

@@ -32,7 +32,7 @@ test('the source retains the public entry point, private storage layout and lice
 test('the tracked source root matches the shared-hosting layout', () => {
     const allowed = new Set([
         '.gitattributes', '.github', '.gitignore', '.gitleaksignore',
-        'LICENSE', 'README.md', 'docs', 'frontend', 'public_html', 'scripts', 'storage', 'tests',
+        'LICENSE', 'README.md', 'docs', 'frontend', 'public_html', 'scripts', 'storage', 'tests', 'translations',
     ]);
     const entries = new Set(trackedPaths().map(path => path.split('/', 1)[0]));
     const unexpected = [...entries].filter(entry => !allowed.has(entry));

@@ -37,12 +37,12 @@ class SettingsController extends Controller {
         Auth::requireAuth();
         $user = Auth::user();
         Auth::csrfValidate(403);
-        if (!DisplayPreferences::save($_POST, (int)$user->id)) {
+        if (!DisplayPreferences::save($_POST, (int)$user->id, $this->changedSettings())) {
             ErrorHandler::abort(400, 'Invalid display preferences');
         }
 
-        $this->flash('success', 'preferences_saved');
-        $this->redirect('/settings');
+        $applied = $this->isSettingsAutosave() ? DisplayPreferences::appliedTo((int)$user->id) : [];
+        $this->settingsSaveResult('preferences_saved', applied: $applied);
     }
 
     public function index() {
@@ -74,13 +74,12 @@ class SettingsController extends Controller {
         $usernameChangeAvailableAt = $this->usernameChangeAvailableAt($user);
 
         $invitesEnabled = (string)(Setting::get('invites_enabled') ?? '1') === '1';
-        $inviteLimit = (int)(Setting::get('invite_codes_per_user') ?? 0);
-        $inviteCount = 0;
+        $inviteLimit = Setting::inviteCodesPerUser();
         $invites = [];
         if ($invitesEnabled) {
-            $inviteCount = (int)Database::query("SELECT COUNT(*) FROM invite_codes WHERE creator_id = ?", [$userId])->fetchColumn();
             $invites = Database::query("SELECT ic.code, ic.used_by, u.username AS used_by_username, ic.used_at, ic.created_at FROM invite_codes ic LEFT JOIN users u ON u.id = ic.used_by WHERE ic.creator_id = ? ORDER BY ic.created_at DESC", [$userId])->fetchAll();
         }
+        $inviteCount = count($invites);
 
         $currentSessionDigest = BrowserSession::sessionDigest($_SESSION['auth_session_token'] ?? null);
         $sessions = User::getActiveSessions($userId);
@@ -146,7 +145,7 @@ class SettingsController extends Controller {
             'isAdmin' => $isAdmin,
             'csrf' => $this->csrfToken(),
             'app_version' => APP_VERSION,
-            'database_version' => (string)(Setting::get('database_version') ?? 'unknown'),
+            'database_version' => Setting::get('database_version'),
             'browserNotif' => (int)$browserNotif,
             'webPushNotif' => (int)$webPushNotif,
             'pokeSoundNotif' => (int)$pokeSoundNotif,
@@ -210,6 +209,7 @@ class SettingsController extends Controller {
 
             $viewData = array_merge($viewData, [
                 'pendingReportCount' => $pendingReportCount,
+                'interfaceStyleModern' => Setting::get('interface_style') === 'modern',
                 'announcement_message' => (string)(Setting::get('announcement_message') ?? ''),
                 'announcement_style' => (string)(Setting::get('announcement_style') ?? 'orange'),
                 'mail_transport' => MailDelivery::transport(),
@@ -220,7 +220,7 @@ class SettingsController extends Controller {
                 'mail_from_name' => Setting::get('mail_from_name') ?? '',
                 'invite_code_required' => (string)(Setting::get('invite_code_required') ?? '1') === '1',
                 'admin_invites_enabled' => (string)(Setting::get('invites_enabled') ?? '1') === '1',
-                'invite_codes_per_user' => (int)(Setting::get('invite_codes_per_user') ?? 3),
+                'invite_codes_per_user' => $inviteLimit,
                 'email_verification_required' => (string)(Setting::get('email_verification_required') ?? '1') === '1',
                 'attachments_accepted_file_types' => (string)(Setting::get('attachments_accepted_file_types') ?? 'png,jpg'),
                 'attachments_maximum_file_size_mb' => (int)(Setting::get('attachments_maximum_file_size_mb') ?? 10),

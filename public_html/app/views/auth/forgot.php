@@ -23,10 +23,7 @@
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
         <label for="forgot-identifier" class="block text-sm text-zinc-300 mb-2"><?= $tr('login.identifier') ?></label>
         <input id="forgot-identifier" type="text" name="identifier" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="254" class="w-full bg-zinc-800 border border-zinc-700 rounded-2xl px-5 py-4 mb-6" required>
-        <?php if (!empty($captchaWidgetHtml)): ?>
-            <div class="mb-4"><?= $captchaWidgetHtml ?></div>
-            <script nonce="<?= \Causette\Security\ContentSecurityPolicy::nonce() ?>" src="<?= htmlspecialchars($captchaScriptUrl, ENT_QUOTES, 'UTF-8') ?>" async defer></script>
-        <?php endif; ?>
+        <?php require __DIR__ . '/../partials/captcha.php'; ?>
         <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 py-4 rounded-2xl font-semibold"><?= $tr('ui.send_reset_link') ?></button>
     </form>
     <div class="text-center mt-6">

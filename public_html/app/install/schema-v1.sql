@@ -185,6 +185,14 @@ CREATE TABLE IF NOT EXISTS chat_members (
 	UNIQUE KEY (chat_id, user_id)
 ) ENGINE=InnoDB ROW_FORMAT=DYNAMIC DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS chat_drafts (
+	member_id INT NOT NULL,
+	text MEDIUMTEXT NOT NULL,
+	revision INT UNSIGNED NOT NULL,
+	PRIMARY KEY (member_id),
+	CONSTRAINT fk_chat_drafts_member FOREIGN KEY (member_id) REFERENCES chat_members(id) ON DELETE CASCADE
+) ENGINE=InnoDB ROW_FORMAT=DYNAMIC DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS group_join_requests (
 	id BIGINT AUTO_INCREMENT PRIMARY KEY,
 	chat_id INT NOT NULL,
@@ -343,6 +351,32 @@ CREATE TABLE IF NOT EXISTS attachments (
 	KEY idx_attachments_pending (user_id, status, created_at),
 	KEY idx_attachments_hash (file_hash, file_extension),
 	KEY idx_attachments_expiry (status, deleted_at, expires_at)
+) ENGINE=InnoDB ROW_FORMAT=DYNAMIC DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS document_folders (
+    id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    owner_id INT NULL,
+    name VARCHAR(100) NOT NULL,
+    UNIQUE KEY uniq_document_folders_name (name),
+    CONSTRAINT fk_document_folders_owner FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE SET NULL
+) ENGINE=InnoDB ROW_FORMAT=DYNAMIC DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS documents (
+    id CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
+    owner_id INT NULL,
+    original_name VARCHAR(255) NOT NULL,
+    file_extension VARCHAR(8) NOT NULL,
+    file_size BIGINT UNSIGNED NOT NULL,
+    allow_member_delete TINYINT(1) NOT NULL DEFAULT 0,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    expires_at TIMESTAMP NULL,
+    deleted_at TIMESTAMP NULL,
+    folder_id INT UNSIGNED NULL DEFAULT NULL,
+    content_verified TINYINT(1) NOT NULL DEFAULT 1,
+    CONSTRAINT fk_documents_owner FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE SET NULL,
+    CONSTRAINT fk_documents_folder FOREIGN KEY (folder_id) REFERENCES document_folders(id) ON DELETE SET NULL,
+    KEY idx_documents_cleanup (deleted_at, expires_at),
+    KEY idx_documents_folder (folder_id, created_at, id)
 ) ENGINE=InnoDB ROW_FORMAT=DYNAMIC DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS chat_system_events (

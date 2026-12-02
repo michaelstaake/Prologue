@@ -2,10 +2,12 @@
 
 use Causette\Localization\DisplayPreferences;
 use Causette\Localization\Locale;
+use Causette\Calls\CallHistoryText;
 use Causette\Calls\CallSignals;
 use Causette\Calls\CallTurnConfiguration;
 
 require_once __DIR__ . '/../core/CallSignals.php';
+require_once __DIR__ . '/../core/CallHistoryText.php';
 require_once __DIR__ . '/../core/CallTurnConfiguration.php';
 
 class CallController extends Controller {
@@ -209,33 +211,19 @@ class CallController extends Controller {
             }
         }
 
-        $durationLabel = $this->formatCallDuration($durationSeconds);
-        $starterUsername = trim((string)($call->starter_username ?? 'Someone'));
-        if ($starterUsername === '') {
-            $starterUsername = 'Someone';
-        }
-
-        $calleeUsername = trim((string)($call->callee_username ?? 'Someone'));
-        if ($calleeUsername === '') {
-            $calleeUsername = 'Someone';
-        }
-
         $isGroupCall = Chat::isGroupType($call->chat_type ?? null);
-        $content = $isGroupCall
-            ? ($starterUsername . ' started a call (' . $durationLabel . ')')
-            : ($starterUsername . ' called ' . $calleeUsername . ' (' . $durationLabel . ')');
-
-        if (!$isGroupCall && $this->supportsSystemEvents()) {
-            Database::query(
-                "INSERT INTO chat_system_events (chat_id, event_type, content) VALUES (?, 'call_completed', ?)",
-                [(int)$call->chat_id, $content]
-            );
-            return;
+        $parameters = [
+            'caller' => trim((string)($call->starter_username ?? '')),
+            'duration' => $this->formatCallDuration($durationSeconds),
+        ];
+        if (!$isGroupCall) {
+            $parameters['callee'] = trim((string)($call->callee_username ?? ''));
         }
-
-        Database::query(
-            "INSERT INTO messages (chat_id, user_id, content) VALUES (?, ?, ?)",
-            [(int)$call->chat_id, (int)$call->started_by, $content]
+        $this->recordCallEvent(
+            (int)$call->chat_id,
+            (int)$call->started_by,
+            $isGroupCall ? 'call_group_completed' : 'call_completed',
+            $parameters,
         );
     }
 
@@ -250,21 +238,7 @@ class CallController extends Controller {
         }
 
         $declinerUsername = trim((string)Database::query("SELECT username FROM users WHERE id = ?", [$declinerUserId])->fetchColumn());
-        if ($declinerUsername === '') {
-            $declinerUsername = 'Someone';
-        }
-
-        $content = $declinerUsername . ' declined a call';
-
-        if ($this->supportsSystemEvents()) {
-            Database::query(
-                "INSERT INTO chat_system_events (chat_id, event_type, content) VALUES (?, 'call_declined', ?)",
-                [$chatId, $content]
-            );
-            return;
-        }
-
-        Database::query("INSERT INTO messages (chat_id, user_id, content) VALUES (?, ?, ?)", [$chatId, $declinerUserId, $content]);
+        $this->recordCallEvent($chatId, $declinerUserId, 'call_declined', ['name' => $declinerUsername]);
     }
 
     private function appendGroupCallPresenceMessage(int $chatId, int $userId, string $action): void {
@@ -282,14 +256,12 @@ class CallController extends Controller {
         }
 
         $username = trim((string)Database::query("SELECT username FROM users WHERE id = ?", [$userId])->fetchColumn());
-        if ($username === '') {
-            $username = 'Someone';
-        }
+        $this->recordCallEvent($chatId, $userId, $action === 'joined' ? 'call_joined' : 'call_left', ['name' => $username]);
+    }
 
-        $content = $username . ($action === 'joined' ? ' joined call' : ' left call');
-
+    private function recordCallEvent(int $chatId, int $userId, string $eventType, array $parameters): void {
+        $content = CallHistoryText::encode($parameters);
         if ($this->supportsSystemEvents()) {
-            $eventType = $action === 'joined' ? 'call_joined' : 'call_left';
             Database::query(
                 "INSERT INTO chat_system_events (chat_id, event_type, content) VALUES (?, ?, ?)",
                 [$chatId, $eventType, $content]
@@ -297,7 +269,10 @@ class CallController extends Controller {
             return;
         }
 
-        Database::query("INSERT INTO messages (chat_id, user_id, content) VALUES (?, ?, ?)", [$chatId, $userId, $content]);
+        Database::query(
+            "INSERT INTO messages (chat_id, user_id, content) VALUES (?, ?, ?)",
+            [$chatId, $userId, CallHistoryText::localize($eventType, $content)]
+        );
     }
 
     public function startCall() {

@@ -111,7 +111,7 @@ final class Database
                 'chat_number' => '0000111122223333', 'chat_type' => 'group', 'chat_custom_title' => 'Fixture group',
                 'internal_fixture_note' => 'Internal fixture value',
             ]],
-            str_starts_with($sql, 'SELECT COUNT(*)') && str_contains($sql, 'FROM messages m') => 1,
+            str_starts_with($sql, 'SELECT SUM(total)') && str_contains($sql, 'FROM messages m') => 1,
             str_starts_with($sql, 'SELECT c.id,') => [(object) [
                 'id' => 8, 'type' => 'group', 'chat_number' => '0000111122223333', 'custom_title' => 'Fixture group',
                 'last_message' => 'Fixture text', 'last_message_sender_username' => 'formeruser',

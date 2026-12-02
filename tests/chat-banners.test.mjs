@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { createContext, runInContext } from 'node:vm';
 
 const source = readFileSync(new URL('../public_html/assets/js/chat.js', import.meta.url), 'utf8');
+const drafts = readFileSync(new URL('../public_html/assets/js/composer-drafts.js', import.meta.url), 'utf8');
 
 function node(tagName) {
     const classes = new Set();
@@ -79,6 +80,7 @@ function fixture(i18n = {}) {
         normalizeChatType: (type) => type,
     });
     runInContext(source, context);
+    runInContext(drafts, context);
     context.canCurrentUserPinMessages = () => true;
     context.findOpenMojiForGrapheme = (value) => value === '☕' ? { url: '/emojis/2615.svg' } : null;
     return { context, element };
@@ -171,6 +173,39 @@ test('sending previews the draft immediately, delays the status, and keeps the d
     assert.equal(input.readOnly, false);
     assert.deepEqual(notices, [['failed_to_send_message', 'error']]);
     assert.equal(timers.size, 0);
+});
+
+test('a random draw replaces the pending command with the server result', async () => {
+    const { context, element } = fixture();
+    const message = node('div');
+    const status = node('span');
+    status.remove = () => {};
+    const preview = node('div');
+    preview.querySelector = selector => selector === '.message-text' ? message : status;
+    context.createOutgoingMessagePreview = (_timeline, text) => {
+        message.textContent = text;
+        return preview;
+    };
+    context.pendingAttachments = [];
+    context.getCsrfToken = () => 'fixture';
+    context.isCurrentChatView = () => true;
+    context.setTimeout = setTimeout;
+    context.clearTimeout = clearTimeout;
+    context.clearTypingStopTimer = () => {};
+    context.sendTypingStatus = async () => {};
+    context.renderPendingAttachmentList = () => {};
+    context.clearQuoteDraft = () => {};
+    context.pollMessages = async () => {};
+    const input = element('message-input');
+    input.value = '/hasard rouge, <bleu>';
+    context.postForm = async (_route, data) => {
+        assert.equal(data.content, '/hasard rouge, <bleu>');
+        return { success: true, message_id: 23, random_result: '🎲 <bleu>' };
+    };
+
+    await context.submitChatMessage(element('message-form'));
+    assert.equal(message.textContent, '🎲 <bleu>');
+    assert.equal(input.value, '');
 });
 
 test('pinned messages use text nodes and preserve supported rich content', () => {
@@ -301,26 +336,48 @@ test('a sidebar refresh keeps existing group links until the displayed list chan
     assert.equal(updatedLink.unread, 1);
 });
 
-test('sidebar filters label conversation types only when the list can contain both', () => {
+test('sidebar links put the localized conversation type icon before the title in every filter', () => {
     const { context, element } = fixture();
     const list = element('chat-sidebar-list');
     list.contains = () => false;
     element('chat-sidebar-mode-toggle').querySelectorAll = () => [];
-    context.window.location = { pathname: '/' };
+    context.window.location = { pathname: '/c/1' };
     context.formatNumber = String;
     context.uiText = (key) => ({sidebar_group: 'Groupe', sidebar_direct: 'MP'})[key] ?? key;
     runInContext(`sidebarChatsCache = [
         { chat_number: 1, chat_title: 'Alpha', type: 'group' },
         { chat_number: 2, chat_title: 'Camille', type: 'personal' },
     ]; renderSidebarList();`, context);
-    assert.match(list.textContent, /AlphaGroupe/);
-    assert.match(list.textContent, /CamilleMP/);
+    const [group, direct] = list.children;
+    function checkLink(link, type, icon, label, title) {
+        assert.equal(link.dataset.sidebarChatType, type);
+        const [typeIndicator, name] = link.children[0].children;
+        assert.match(typeIndicator.children[0].className, new RegExp(icon));
+        assert.equal(typeIndicator.children[0].getAttribute('aria-hidden'), 'true');
+        assert.equal(typeIndicator.children[1].className, 'sr-only');
+        assert.equal(typeIndicator.children[1].textContent, label);
+        assert.equal(name.textContent, title);
+    }
+    checkLink(group, 'group', 'fa-comments', 'Groupe', 'Alpha');
+    checkLink(direct, 'personal', 'fa-user', 'MP', 'Camille');
+    assert.ok(!group.children[0].children.some(child => child.className?.includes('fa-star')));
+    assert.equal(group.getAttribute('aria-current'), 'page');
+    assert.equal(direct.getAttribute('aria-current'), undefined);
+    context.updateSidebarLinkCurrent(group, '/c/2');
+    context.updateSidebarLinkCurrent(direct, '/c/2');
+    assert.equal(group.getAttribute('aria-current'), undefined);
+    assert.equal(direct.getAttribute('aria-current'), 'page');
+    runInContext("sidebarCustomChatNumbers = ['1', '2']; renderSidebarList();", context);
+    for (const link of list.children) {
+        assert.ok(link.children[0].children.some(child => child.getAttribute('aria-label') === 'favorite'),
+            'Adding a group or direct chat to Favorites updates the star in the mixed list');
+    }
     runInContext("sidebarMode = 'group'; renderSidebarList();", context);
     assert.equal(list.children.length, 1);
-    assert.doesNotMatch(list.textContent, /Groupe/);
+    checkLink(list.children[0], 'group', 'fa-comments', 'Groupe', 'Alpha');
     runInContext("sidebarMode = 'pm'; renderSidebarList();", context);
     assert.equal(list.children.length, 1);
-    assert.doesNotMatch(list.textContent, /MP/);
+    checkLink(list.children[0], 'personal', 'fa-user', 'MP', 'Camille');
 });
 
 test('sidebar and live typing text follow the selected language', () => {
@@ -331,7 +388,7 @@ test('sidebar and live typing text follow the selected language', () => {
     context.uiText = (key, values = {}) => ({
         you: 'Vous',
         sidebar_chat_number: `Conversation ${values.number}`,
-        sidebar_custom_empty: `Aucune conversation dans « ${values.category} »`,
+        sidebar_favorites_empty: 'Aucune conversation favorite',
         typing_one: `${values.name} écrit`,
         typing_many: `${values.names} écrivent`,
     })[key] ?? key;
@@ -343,13 +400,51 @@ test('sidebar and live typing text follow the selected language', () => {
     const list = element('chat-sidebar-list');
     list.contains = () => false;
     element('chat-sidebar-mode-toggle').querySelectorAll = () => [];
-    runInContext("sidebarMode = 'custom'; sidebarCustomLabel = 'Équipe'; renderSidebarList();", context);
-    assert.equal(list.textContent, 'Aucune conversation dans « Équipe »');
+    runInContext("sidebarMode = 'custom'; renderSidebarList();", context);
+    assert.equal(list.textContent, 'Aucune conversation favorite');
 
     context.renderTypingIndicator([{ username: 'Lina' }]);
     assert.equal(element('typing-indicator').textContent, 'Lina écrit...');
     context.renderTypingIndicator([{ username: 'Lina' }, { username: 'Sam <3' }]);
     assert.equal(element('typing-indicator').textContent, 'Lina et Sam <3 écrivent...');
+});
+
+test('favorites reuse the saved list and keep group and private conversations in order', async () => {
+    const { context, element } = fixture();
+    const calls = [];
+    context.window.location = { pathname: '/' };
+    context.formatNumber = String;
+    context.uiText = (key) => key;
+    context.getCsrfToken = () => 'fixture';
+    context.showToast = () => {};
+    context.fetch = async (path) => {
+        calls.push(path);
+        return { ok: true, json: async () => ({ chat_numbers: ['2', '1'], custom_label: 'Legacy title' }) };
+    };
+    context.postForm = async (path, data) => {
+        calls.push([path, data.chat_numbers]);
+        return { success: true };
+    };
+    const list = element('chat-sidebar-list');
+    list.contains = () => false;
+    element('chat-sidebar-mode-toggle').querySelectorAll = () => [];
+    runInContext(`sidebarMode = 'custom'; sidebarChatsCache = [
+        { chat_number: '1', type: 'personal', chat_title: 'Lina' },
+        { chat_number: '2', type: 'group', chat_title: 'Planning' },
+        { chat_number: '3', type: 'group', chat_title: 'Design' },
+    ];`, context);
+
+    await context.fetchSidebarCustomConfig();
+    context.renderSidebarList();
+    assert.deepEqual(list.children.map(row => row.dataset.sidebarChatNumber), ['2', '1']);
+    await context.removeChatFromCustomSidebar('2');
+    await context.addChatToCustomSidebar('3');
+    assert.deepEqual(list.children.map(row => row.dataset.sidebarChatNumber), ['1', '3']);
+    assert.deepEqual(calls, [
+        '/api/chats/sidebar-custom',
+        ['/api/chats/sidebar-custom', '["1"]'],
+        ['/api/chats/sidebar-custom', '["1","3"]'],
+    ]);
 });
 
 test('a bot message is labeled even next to messages by its owner', () => {
@@ -404,6 +499,137 @@ test('combined system events use singular and plural labels in the selected lang
     assert.match(container.children[0], /Masquer 2 événements/);
 });
 
+test('a chat composer sends attachments with empty text or with a caption in the same request', async () => {
+    const { context, element } = fixture();
+    const input = element('message-input');
+    const form = element('message-form');
+    const post = [];
+    context.getCsrfToken = () => 'fixture';
+    context.uiText = (key) => key;
+    context.uiActionError = (_error, fallback) => fallback;
+    context.isCurrentChatView = () => true;
+    context.setTimeout = setTimeout;
+    context.clearTimeout = clearTimeout;
+    context.postForm = async (path, fields) => {
+        post.push([path, fields.content, fields.attachment_ids]);
+        return { success: false };
+    };
+    context.showToast = () => {};
+    context.createOutgoingMessagePreview = (_timeline, content, attachments) => {
+        const preview = node('div');
+        preview.append(content, ...attachments.map(attachment => attachment.name));
+        preview.remove = () => {};
+        return preview;
+    };
+
+    context.pendingAttachments = [];
+    context.setChatComposerEnabled(true);
+    assert.equal(input.required, true);
+
+    context.pendingAttachments = [
+        { id: 21, name: 'Budget.png' },
+        { id: 22, name: 'Results.png' },
+    ];
+    context.setChatComposerEnabled(true);
+    assert.equal(input.required, false, 'Native validation permits a message with only attachments');
+    await context.submitChatMessage(form);
+    input.value = '  Final budget  ';
+    await context.submitChatMessage(form);
+
+    assert.deepEqual(post, [
+        ['/api/messages', '', '21,22'],
+        ['/api/messages', 'Final budget', '21,22'],
+    ]);
+    assert.equal(element('messages').children[0].textContent, 'Budget.pngResults.png');
+    assert.equal(element('messages').children[1].textContent, 'Final budgetBudget.pngResults.png');
+});
+
+test('a file drag highlights only a writable conversation and drops into its attachment drawer', async () => {
+    const { context, element } = fixture();
+    const view = element('chat-view');
+    const input = element('attachments-file-input');
+    const drawer = element('attachments-drawer');
+    const meter = element('attachment-upload-meter');
+    const uploadStatus = element('attachment-upload-status');
+    const listeners = new Map();
+    const uploads = [];
+    const send = node('button');
+    element('message-form').querySelector = () => send;
+    Object.assign(input, { isConnected: true, closest: () => view, dataset: { maxCount: '12' } });
+    view.dataset.chatId = '1';
+    view.addEventListener = (name, action) => listeners.set(name, action);
+    view.contains = (target) => target === input;
+    view.querySelector = (selector) => element(selector.slice(1));
+    for (const id of ['attachments-toggle', 'attachments-select-button', 'attachments-list', 'attachments-file-input']) {
+        element(id).addEventListener = () => {};
+    }
+    context.document.addEventListener = () => {};
+    context.pendingAttachments = [];
+    context.renderPendingAttachmentList = () => {};
+    context.uiText = String;
+    context.AbortController = AbortController;
+    let resolveUpload;
+    let updateUploadProgress;
+    context.uploadAttachmentFile = async (file, chat, input, onProgress) => {
+        uploads.push([file.name, chat.id]);
+        updateUploadProgress = onProgress;
+        if (file.name === 'First.png') await new Promise(resolve => { resolveUpload = resolve; });
+    };
+    drawer.classList.add('hidden');
+    context.bindAttachmentsDrawer();
+
+    const first = { name: 'First.png', size: 100 };
+    const second = { name: 'Second.png', size: 300 };
+    let prevented = false;
+    const event = {
+        dataTransfer: { files: [first, second], types: ['text/plain'] },
+        preventDefault() { prevented = true; },
+    };
+    assert.ok(listeners.has('dragover'), 'The conversation accepts a file drag');
+    listeners.get('dragover')(event);
+    assert.equal(view.classList.contains('file-drop-active'), false);
+    assert.equal(prevented, false);
+
+    event.dataTransfer.types = ['Files'];
+    listeners.get('dragover')(event);
+    assert.equal(event.dataTransfer.dropEffect, 'copy');
+    assert.equal(view.classList.contains('file-drop-active'), true);
+    listeners.get('dragleave')({ ...event, relatedTarget: input });
+    assert.equal(view.classList.contains('file-drop-active'), true);
+    listeners.get('dragleave')({ ...event, relatedTarget: null });
+    assert.equal(view.classList.contains('file-drop-active'), false);
+
+    listeners.get('dragover')(event);
+    const drop = listeners.get('drop')(event);
+    assert.equal(prevented, true);
+    assert.equal(view.classList.contains('file-drop-active'), false);
+    assert.equal(drawer.classList.contains('hidden'), false);
+    assert.equal(send.disabled, true, 'Wait for the batch before enabling Send');
+    assert.deepEqual(uploads, [['First.png', 1]]);
+    assert.equal(uploadStatus.textContent, 'attachment_uploading');
+    assert.equal(meter.value, 0);
+    updateUploadProgress?.(0.5);
+    assert.equal(meter.value, 12.5, 'The progress bar shows the sent fraction of the full batch');
+    updateUploadProgress?.(1, true);
+    assert.equal(meter.value, 25);
+    assert.equal(uploadStatus.textContent, 'attachment_processing');
+    element('message-input').value = 'Caption entered while uploading';
+    await context.submitChatMessage(element('message-form'));
+    assert.equal(element('messages').children.length, 0, 'An early submission cannot split the batch');
+    resolveUpload();
+    await drop;
+    assert.deepEqual(uploads, [['First.png', 1], ['Second.png', 1]]);
+    assert.equal(send.disabled, false);
+    assert.equal(element('attachment-upload-progress').classList.contains('hidden'), true);
+
+    context.currentChat.can_send_messages = false;
+    listeners.get('dragover')(event);
+    await listeners.get('drop')(event);
+    assert.equal(event.dataTransfer.dropEffect, 'none');
+    assert.equal(view.classList.contains('file-drop-active'), false);
+    assert.equal(uploads.length, 2);
+});
+
 test('an attachment response from a previous conversation leaves the current draft alone', async () => {
     const { context } = fixture();
     const originatingChat = context.currentChat;
@@ -413,12 +639,12 @@ test('an attachment response from a previous conversation leaves the current dra
     context.normalizeAttachment = (attachment) => attachment;
     context.renderPendingAttachmentList = () => {};
     let resolveUpload;
-    context.fetch = () => new Promise((resolve) => { resolveUpload = resolve; });
+    context.uploadMultipart = () => new Promise((resolve) => { resolveUpload = resolve; });
 
     const sourceInput = { isConnected: true, closest: () => ({ dataset: { chatId: '1' } }) };
     const upload = context.uploadAttachmentFile(new Blob(['fixture']), originatingChat, sourceInput);
     context.currentChat = { id: 8, type: 'group', is_group_member: true };
-    resolveUpload({ ok: true, text: async () => JSON.stringify({ success: true, attachment: { id: 13 } }) });
+    resolveUpload({ status: 200, text: JSON.stringify({ success: true, attachment: { id: 13 } }) });
     await upload;
 
     assert.deepEqual(context.pendingAttachments, []);
@@ -433,11 +659,11 @@ test('leaving the conversation view ignores the pending attachment response', as
     context.normalizeAttachment = (attachment) => attachment;
     context.renderPendingAttachmentList = () => {};
     let resolveUpload;
-    context.fetch = () => new Promise((resolve) => { resolveUpload = resolve; });
+    context.uploadMultipart = () => new Promise((resolve) => { resolveUpload = resolve; });
 
     const upload = context.uploadAttachmentFile(new Blob(['fixture']), context.currentChat, sourceInput);
     sourceInput.isConnected = false;
-    resolveUpload({ ok: true, text: async () => JSON.stringify({ success: true, attachment: { id: 13 } }) });
+    resolveUpload({ status: 200, text: JSON.stringify({ success: true, attachment: { id: 13 } }) });
     await upload;
 
     assert.deepEqual(context.pendingAttachments, []);
@@ -452,12 +678,23 @@ test('an active call in another conversation cannot redirect an attachment', asy
     context.renderPendingAttachmentList = () => {};
     const sourceInput = { isConnected: true, closest: () => ({ dataset: { chatId: '8' } }) };
     let requests = 0;
-    context.fetch = async () => {
+    context.uploadMultipart = async () => {
         requests++;
-        return { ok: true, text: async () => JSON.stringify({ success: true, attachment: { id: 13 } }) };
+        return { status: 200, text: JSON.stringify({ success: true, attachment: { id: 13 } }) };
     };
     await context.uploadAttachmentFile(new Blob(['fixture']), context.currentChat, sourceInput);
     assert.equal(requests, 0);
+});
+
+test('a size limit from the web server still shows the attachment size error', async () => {
+    const { context, element } = fixture();
+    context.FormData = FormData;
+    context.getCsrfToken = () => 'fixture-csrf';
+    context.uploadMultipart = async () => ({ status: 413, text: '<html>Too large</html>' });
+    context.uiText = key => ({ attachment_too_large: 'File exceeds the upload limit.' })[key] ?? key;
+    const sourceInput = { isConnected: true, closest: () => ({ dataset: { chatId: '1' } }) };
+    await context.uploadAttachmentFile(new Blob(['fixture']), context.currentChat, sourceInput);
+    assert.equal(element('attachment-upload-error').textContent, 'File exceeds the upload limit.');
 });
 
 test('poll labels and tooltips are literal and malformed values cannot enable actions', () => {

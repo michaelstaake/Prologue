@@ -2,6 +2,8 @@
 
 The main and standalone layouts load a local Tailwind stylesheet. The main layout also loads Font Awesome from local CSS and web fonts. These files are part of the uploadable package and require no build tools on the host.
 
+Administrators can select **Modern** or **Classic** under **Settings → System → Interface style**. The choice applies site-wide on the next full page load. Classic is the default for new and existing sites without a saved choice. Modern loads `public_html/assets/css/interface-modern.css` from the main layout and uses the existing account theme and display preferences.
+
 Run `npm ci --ignore-scripts` and `npm run build` from `frontend/` in a development environment after changing markup or utility classes. The lockfile pins the build dependencies. The build scans application views, models, controllers, core classes and browser JavaScript. Keep complete utility class names visible to Tailwind when generating styles in code.
 
 - Tailwind CSS 3.4.17 is distributed under the MIT license. The compiled stylesheet is `public_html/assets/css/causette.css` and the upstream notice is `tailwind-license.txt` in the same directory.

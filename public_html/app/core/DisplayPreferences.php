@@ -58,15 +58,25 @@ final class DisplayPreferences
             return;
         }
 
-        $personal = self::read($userId);
-        self::$effective = array_replace($site, array_filter($personal, static fn(string $value): bool => $value !== ''));
+        $applied = self::appliedTo($userId);
+        self::$effective = $applied['display'];
         self::$timezone = $timezone ?? (string)(Setting::get('timezone_' . $userId) ?? 'UTC+0');
-        Locale::initializeForAccount($personal['language'], $site['language']);
     }
 
     public static function effective(): array
     {
         return self::$effective;
+    }
+
+    public static function appliedTo(int $userId): array
+    {
+        $site = self::read();
+        $personal = self::read($userId);
+        Locale::initializeForAccount($personal['language'], $site['language']);
+        return [
+            'display' => array_replace($site, array_filter($personal, static fn(string $value): bool => $value !== '')),
+            'language' => Locale::current()->language(),
+        ];
     }
 
     public static function localeForRecipient(int $userId): Locale
@@ -127,7 +137,7 @@ final class DisplayPreferences
         return $preferences;
     }
 
-    public static function save(array $input, ?int $userId = null): bool
+    public static function save(array $input, ?int $userId = null, ?array $changed = null): bool
     {
         $preferences = [];
         foreach (self::options() as $field => $options) {
@@ -149,6 +159,14 @@ final class DisplayPreferences
             }
         }
         $key = self::key($userId);
+        if ($changed !== null) {
+            if ($changed === [] || array_diff($changed, array_keys($preferences)) !== []) {
+                return false;
+            }
+            Setting::mergeJsonFields($key, array_intersect_key($preferences, array_flip($changed)));
+            unset(self::$stored[$key]);
+            return true;
+        }
         Setting::set($key, json_encode($preferences, JSON_THROW_ON_ERROR));
         self::$stored[$key] = $preferences + self::PERSONAL_DEFAULTS;
         return true;

@@ -32,6 +32,9 @@ class Router {
             $pattern = '#^' . $pattern . '$#';
 
             if ($route['method'] === $method && preg_match($pattern, $uri, $matches)) {
+                if (str_starts_with($route['uri'], '/api/')) {
+                    RateLimiter::enforceApiLimit($route['uri'], $method);
+                }
                 $params = array_filter($matches, 'is_string', ARRAY_FILTER_USE_KEY);
                 $this->callAction($route['action'], $params);
                 return;

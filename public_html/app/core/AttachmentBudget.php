@@ -40,6 +40,21 @@ final class AttachmentBudget
 
     public static function availableBytes(int $userId, int $chatId): int
     {
+        return self::remainingBytes($userId, $chatId);
+    }
+
+    public static function availableDocumentBytes(int $userId): int
+    {
+        return self::remainingBytes($userId, null);
+    }
+
+    public static function pendingLimit(): int
+    {
+        return min(self::MAX_PENDING_COUNT, self::setting('attachments_pending_limit', 12));
+    }
+
+    private static function remainingBytes(int $userId, ?int $chatId): int
+    {
         // Each logical attachment is charged, including deduplicated references and
         // expired files awaiting deletion. The minimum also bounds tiny-file growth.
         $usage = Database::query(
@@ -51,15 +66,27 @@ final class AttachmentBudget
             [self::MINIMUM_CHARGE, $userId, self::MINIMUM_CHARGE, $chatId, self::MINIMUM_CHARGE, $userId]
         )->fetch();
 
-        if ((int)$usage->pending_count >= min(self::MAX_PENDING_COUNT, self::setting('attachments_pending_limit', 12))) {
+        if ($chatId !== null
+            && (int)$usage->pending_count >= self::pendingLimit()
+        ) {
             return 0;
         }
 
-        return max(0, min(
-            self::setting('attachments_site_quota_bytes', 1024 * 1024 * 1024) - (int)$usage->site_bytes,
-            self::setting('attachments_user_quota_bytes', 256 * 1024 * 1024) - (int)$usage->user_bytes,
-            self::setting('attachments_chat_quota_bytes', 512 * 1024 * 1024) - (int)$usage->chat_bytes,
-        ));
+        // Tombstones continue to reserve space until the private bytes are removed.
+        $documents = Database::query(
+            'SELECT COALESCE(SUM(GREATEST(file_size, CAST(? AS UNSIGNED))), 0) AS site_bytes,
+                    COALESCE(SUM(CASE WHEN owner_id = ? THEN GREATEST(file_size, CAST(? AS UNSIGNED)) ELSE 0 END), 0) AS user_bytes
+             FROM documents',
+            [self::MINIMUM_CHARGE, $userId, self::MINIMUM_CHARGE],
+        )->fetch();
+        $available = min(
+            self::setting('attachments_site_quota_bytes', 1024 * 1024 * 1024) - (int)$usage->site_bytes - (int)$documents->site_bytes,
+            self::setting('attachments_user_quota_bytes', 256 * 1024 * 1024) - (int)$usage->user_bytes - (int)$documents->user_bytes,
+        );
+        if ($chatId !== null) {
+            $available = min($available, self::setting('attachments_chat_quota_bytes', 512 * 1024 * 1024) - (int)$usage->chat_bytes);
+        }
+        return max(0, $available);
     }
 
     public static function allowsImage(int $width, int $height, int $inputBytes): bool

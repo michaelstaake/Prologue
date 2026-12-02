@@ -46,6 +46,8 @@ class Auth
 
 class Setting
 {
+    public static function getMany(array $names): array { return []; }
+
     public static function get(string $name): ?string
     {
         return match ($name) {
@@ -68,6 +70,8 @@ class User
 {
     public static function formatUserNumber(string $number): string { return $number; }
     public static function avatarUrl(object $user): string { return '/fixture-avatar.svg'; }
+    public static function avatarInitial(string $username): string { return 'F'; }
+    public static function avatarColorClasses(string $number): string { return ''; }
 }
 
 class Chat
@@ -242,6 +246,58 @@ if (!preg_match('/bg-blue-500\/20 text-blue-300">\s*Robot\s*<\/span>/', $apiKeys
     throw new RuntimeException('The list of issued API keys must localize the bot badge.');
 }
 expectIn('Example &amp; Co.', $apiKeys, 'Unchanged escaped key name');
+expectIn('data-modal-close="ak-create-modal" aria-label="Fermer"', $apiKeys, 'French close button');
+
+$settings = renderLocalizationView('settings', [
+    'user' => (object) ['id' => 1, 'username' => 'fixture', 'email' => 'fixture@example.test', 'user_number' => '0000000000000000'],
+    'isAdmin' => false,
+    'csrf' => 'fixture',
+    'app_version' => '2.0.0-fixture',
+    'database_version' => null,
+    'invitesEnabled' => true,
+    'inviteCount' => 1,
+    'inviteLimit' => 3,
+    'invites' => [(object) ['code' => 'fixture', 'used_at' => '2026-11-30 20:10:00', 'used_by' => 2, 'used_by_username' => 'Thé & café']],
+    'usernameCanChangeNow' => true,
+    'totpEnabled' => false,
+    'totpSetupPending' => false,
+    'browserNotif' => 0,
+    'pokeSoundNotif' => 0,
+    'newMessageSoundNotif' => 0,
+    'otherNotificationSoundNotif' => 0,
+    'outgoingCallRingSoundNotif' => 0,
+]);
+expectIn('Utilisée par Thé &amp; café', $settings, 'French invite attribution');
+expectIn('>inconnue</div>', $settings, 'French version fallback');
+expectIn('>Utilisée</span>', $settings, 'French invite status');
+
+require_once __DIR__ . '/../public_html/app/modules/captcha/CaptchaManager.php';
+foreach (['fr', 'en'] as $language) {
+    Locale::initializeForAccount($language, 'en');
+    foreach ([
+        'cloudflare-turnstile' => 'data-language="' . $language . '"',
+        'google-recaptcha-v2' => '/recaptcha/api.js?hl=' . $language . '"',
+    ] as $providerName => $expected) {
+        $provider = CaptchaManager::getProviderByName($providerName);
+        $login = renderLocalizationView('auth/login', [
+            'csrf' => 'fixture',
+            'captchaProvider' => $provider,
+            'captchaSiteKey' => 'fixture&sitekey',
+        ]);
+        expectIn($expected, $login, "$providerName follows the selected $language locale");
+        expectIn('data-sitekey="fixture&amp;sitekey"', $login, "$providerName site key stays escaped");
+    }
+}
+
+foreach (['fr' => 'Langue', 'en' => 'Language'] as $language => $label) {
+    Locale::initializeForAccount($language, 'en');
+    $maintenance = renderLocalizationView('update-required', ['updateAvailable' => true]);
+    expectIn('lang="' . $language . '"', $maintenance, 'Maintenance document language');
+    expectIn('aria-label="' . $label . '"', $maintenance, 'Maintenance language switcher');
+    expectIn('href="?lang=fr"', $maintenance, 'Maintenance French link');
+    expectIn('href="?lang=en"', $maintenance, 'Maintenance English link');
+}
+Locale::initializeForAccount('fr', 'en');
 
 $rename = GroupHistoryText::encodeRename('Paris to Rouen', 'Thé & café');
 expectIn(

@@ -48,7 +48,14 @@ class UpdateController extends Controller
                 && version_compare($version, ReactionSchemaUpgrade::GROUP_NOTIFICATIONS_TARGET, '<'),
             'openMojiUpgrade' => version_compare(CAUSETTE_DATABASE_VERSION, ReactionSchemaUpgrade::OPENMOJI_TARGET, '>=')
                 && version_compare($version, ReactionSchemaUpgrade::OPENMOJI_TARGET, '<'),
-            'threadsUpgrade' => CAUSETTE_DATABASE_VERSION === ReactionSchemaUpgrade::THREADS_TARGET,
+            'threadsUpgrade' => version_compare(CAUSETTE_DATABASE_VERSION, ReactionSchemaUpgrade::THREADS_TARGET, '>=')
+                && version_compare($version, ReactionSchemaUpgrade::THREADS_TARGET, '<'),
+            'draftsUpgrade' => version_compare(CAUSETTE_DATABASE_VERSION, ReactionSchemaUpgrade::DRAFTS_TARGET, '>=')
+                && version_compare($version, ReactionSchemaUpgrade::DRAFTS_TARGET, '<'),
+            'documentsUpgrade' => version_compare(CAUSETTE_DATABASE_VERSION, ReactionSchemaUpgrade::DOCUMENTS_TARGET, '>=')
+                && version_compare($version, ReactionSchemaUpgrade::DOCUMENTS_TARGET, '<'),
+            'documentFoldersUpgrade' => version_compare(CAUSETTE_DATABASE_VERSION, ReactionSchemaUpgrade::DOCUMENT_FOLDERS_TARGET, '>=')
+                && version_compare($version, ReactionSchemaUpgrade::DOCUMENT_FOLDERS_TARGET, '<'),
         ]);
     }
 

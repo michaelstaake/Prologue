@@ -51,7 +51,8 @@ const OUTGOING_PRIVATE_RINGING_FUN_LABELS = [
 ];
 
 function callText(key, parameters = {}) {
-    const label = window.CAUSETTE_CALLS?.labels?.[key] ?? key;
+    const labels = window.CAUSETTE_CALLS?.labels;
+    const label = Object.hasOwn(labels ?? {}, key) ? labels[key] : window.CAUSETTE_UI?.labels?.unexpected_error ?? '';
     return label.replace(/\{([a-z_]+)\}/g,
         (token, name) => Object.hasOwn(parameters, name) ? String(parameters[name]) : token);
 }

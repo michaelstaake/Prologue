@@ -46,15 +46,6 @@ class AdminUserController extends Controller {
             return 0;
         }
 
-        $retainedEmail = 'deleted-retained-' . $targetUserId . '@prologue.local.invalid';
-        $existing = Database::query(
-            "SELECT id FROM users WHERE email = ? LIMIT 1",
-            [$retainedEmail]
-        )->fetch();
-        if ($existing && (int)($existing->id ?? 0) > 0) {
-            return (int)$existing->id;
-        }
-
         $usernameBase = 'deletedretained' . $targetUserId;
         $username = substr($usernameBase, 0, 32);
         $suffix = 1;
@@ -67,6 +58,7 @@ class AdminUserController extends Controller {
 
         $passwordHash = password_hash(bin2hex(random_bytes(32)), PASSWORD_DEFAULT);
         $userNumber = $this->generateUniqueUserNumber();
+        $retainedEmail = 'deleted-retained-' . $userNumber . '@prologue.local.invalid';
 
         Database::query(
             "INSERT INTO users (username, email, password, user_number, presence_status, is_banned, role, email_verified_at)
@@ -164,13 +156,13 @@ class AdminUserController extends Controller {
         return $user;
     }
 
-    private function findTargetUser($targetUserId) {
+    private function findTargetUser($targetUserId, bool $lock = false) {
         if ($targetUserId <= 0) {
             return null;
         }
 
         return Database::query(
-            "SELECT id, username, role, is_banned FROM users WHERE id = ? LIMIT 1",
+            'SELECT id, username, role, is_banned FROM users WHERE id = ? LIMIT 1' . ($lock ? ' FOR UPDATE' : ''),
             [(int)$targetUserId]
         )->fetch();
     }
@@ -264,15 +256,17 @@ class AdminUserController extends Controller {
             $this->json(['error' => \Causette\Localization\Locale::current()->text('response.invalid_user')], 400);
         }
 
-        $targetUser = $this->findTargetUser($targetUserId);
-        if (!$targetUser) {
-            $this->json(['error' => \Causette\Localization\Locale::current()->text('response.user_not_found')], 404);
-        }
-
         $pdo = Database::getInstance();
         $pdo->beginTransaction();
 
         try {
+            $targetUser = $this->findTargetUser($targetUserId, true);
+            if (!$targetUser) {
+                $pdo->rollBack();
+                $this->json(['error' => \Causette\Localization\Locale::current()->text('response.user_not_found')], 404);
+                return;
+            }
+
             $targetUsername = (string)($targetUser->username ?? 'deleted-user');
 
             $personalChats = $this->getPersonalChatsForDeletedUser((int)$targetUserId);
@@ -315,6 +309,10 @@ class AdminUserController extends Controller {
                 Database::query(
                     "UPDATE messages SET user_id = ? WHERE user_id = ?",
                     [$retainedMessagesUserId, (int)$targetUserId]
+                );
+                Database::query(
+                    'UPDATE thread_replies SET user_id = ? WHERE user_id = ?',
+                    [$retainedMessagesUserId, $targetUserId]
                 );
                 Database::query(
                     "UPDATE calls SET started_by = ? WHERE started_by = ?",

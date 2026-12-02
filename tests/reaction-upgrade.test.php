@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Causette\Chat\ReactionCatalog;
 use Causette\Installation\InstallDatabase;
 use Causette\Installation\ReactionSchemaUpgrade;
+use Causette\Messaging\ComposerDrafts;
 use Causette\Messaging\SavedMessages;
 use Causette\Messaging\ThreadReplies;
 
@@ -17,6 +18,7 @@ const DB_NAME = 'causette_recovery_fixture';
 const DB_USER = 'causette_fixture';
 const DB_PASS = 'fixture-only-database-password';
 
+ob_start();
 $app = __DIR__ . '/../public_html/app/';
 foreach (['core/Database.php', 'core/Model.php', 'core/RateLimiter.php', 'models/Setting.php', 'install/SetupConfiguration.php',
     'install/InstallDatabase.php', 'install/ReactionSchemaUpgrade.php'] as $file) {
@@ -44,6 +46,10 @@ requireReactionUpgrade(
     $db->query("SHOW TABLES LIKE 'api_rate_limits'")->fetchColumn() === 'api_rate_limits',
     'Fresh installation must provision the API rate-limit table before any API request.',
 );
+requireReactionUpgrade(
+    in_array('chat_drafts', $db->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN), true),
+    'Fresh installation must provision the composer draft table.',
+);
 $db->exec("INSERT INTO users (id, username, email, password, user_number)
     VALUES (2, 'fixturepeer', 'peer@example.test', 'fixture-disabled-password', '1234123412341234')");
 $db->exec("INSERT INTO chats (id, chat_number, type, created_by) VALUES (1, '1234123412341111', 'group', 1)");
@@ -62,9 +68,9 @@ foreach (['message' => '1F44D', 'post' => '2665'] as $kind => $oldCode) {
     );
     Database::query("UPDATE `$table` SET reaction_code = ? WHERE user_id = 1", [$oldCode]);
     $values = implode(',', array_map($db->quote(...), ReactionCatalog::CODES));
-    $db->exec("ALTER TABLE `$table` $dropCheck `${base}_v4`,
+    $db->exec("ALTER TABLE `$table` $dropCheck `{$base}_v4`,
         MODIFY COLUMN reaction_code VARCHAR(12) NOT NULL,
-        ADD CONSTRAINT `${base}_v3` CHECK (reaction_code IN ($values))");
+        ADD CONSTRAINT `{$base}_v3` CHECK (reaction_code IN ($values))");
 }
 
 $legacy = array_slice(ReactionCatalog::CODES_V2, 0, 7);
@@ -231,3 +237,173 @@ requireReactionUpgrade((int)$db->query('SELECT COUNT(*) FROM thread_replies')->f
     && (int)$db->query('SELECT COUNT(*) FROM thread_followers')->fetchColumn() === 0,
     'Permanently deleting a root message must also delete its replies and followers.');
 echo "Thread migration, interrupted update and reply cascade passed.\n";
+
+$db->exec('DROP TABLE chat_drafts');
+$db->exec('CREATE TABLE chat_drafts (member_id INT PRIMARY KEY) ENGINE=InnoDB');
+$rejected = false;
+try {
+    ReactionSchemaUpgrade::apply('1.0.8', '1.0.9');
+} catch (RuntimeException) {
+    $rejected = true;
+}
+requireReactionUpgrade($rejected && Setting::get('database_version') === '1.0.8',
+    'The draft migration must refuse a malformed table and preserve the version marker.');
+$db->exec('DROP TABLE chat_drafts');
+requireReactionUpgrade(ReactionSchemaUpgrade::apply('1.0.8', '1.0.9')
+    && Setting::get('database_version') === '1.0.9', 'An existing installation must upgrade to the draft schema.');
+
+Setting::set('database_version', '1.0.8');
+$db->exec('ALTER TABLE chat_drafts MODIFY revision INT NOT NULL');
+$rejected = false;
+try {
+    ReactionSchemaUpgrade::apply('1.0.8', '1.0.9');
+} catch (RuntimeException) {
+    $rejected = true;
+}
+requireReactionUpgrade($rejected && Setting::get('database_version') === '1.0.8',
+    'The draft migration must refuse a signed revision column and preserve the old marker.');
+$db->exec('ALTER TABLE chat_drafts MODIFY revision INT UNSIGNED NOT NULL');
+requireReactionUpgrade(ReactionSchemaUpgrade::apply('1.0.8', '1.0.9'), 'An unsigned revision column must pass migration.');
+
+require_once $app . 'core/ComposerDrafts.php';
+$draftText = str_repeat('🙂', ComposerDrafts::MAX_LENGTH);
+$saved = ComposerDrafts::save(1, 1, $draftText, 0);
+requireReactionUpgrade($saved === ['draft' => ['text' => $draftText, 'revision' => 1], 'accepted' => true]
+    && ComposerDrafts::get(1, 2) === ['text' => '', 'revision' => 0],
+    'InnoDB must persist the full Unicode limit and isolate drafts for members of the same conversation.');
+
+Setting::set('database_version', '1.0.8');
+requireReactionUpgrade(ReactionSchemaUpgrade::apply('1.0.8', '1.0.9')
+    && ComposerDrafts::get(1, 1) === $saved['draft'], 'A resumed migration must preserve saved drafts.');
+$cleared = ComposerDrafts::save(1, 1, '', 1);
+requireReactionUpgrade($cleared === ['draft' => ['text' => '', 'revision' => 2], 'accepted' => true]
+    && ComposerDrafts::save(1, 1, $draftText, 1) === ['draft' => $cleared['draft'], 'accepted' => false],
+    'A stale writer must see the cleared revision in InnoDB.');
+
+$db->exec('DELETE FROM chat_members WHERE chat_id = 1 AND user_id = 1');
+requireReactionUpgrade(ComposerDrafts::get(1, 1) === null
+    && (int)$db->query('SELECT COUNT(*) FROM chat_drafts')->fetchColumn() === 0,
+    'Membership revocation must delete the draft row.');
+
+$db->exec('DROP TABLE thread_followers');
+$db->exec('DROP TABLE thread_replies');
+Setting::set('database_version', '1.0.7');
+requireReactionUpgrade(ReactionSchemaUpgrade::apply('1.0.7', '1.0.9')
+    && Setting::get('database_version') === '1.0.9'
+    && (int)$db->query('SELECT COUNT(*) FROM thread_replies')->fetchColumn() === 0,
+    'Direct upgrades must provision the skipped thread schema as well as drafts.');
+echo "Composer drafts migrate, resume, preserve revisions, and cascade with membership removal.\n";
+
+foreach (['core/Controller.php', 'models/ApiKey.php', 'controllers/AdminUserController.php'] as $file) {
+    require_once $app . $file;
+}
+
+final class Auth
+{
+    public static int $accountId = 1;
+    public static function requireAuth(): object { return self::user(); }
+    public static function user(): object { return (object)['id' => self::$accountId, 'role' => self::$accountId === 1 ? 'admin' : 'user']; }
+    public static function csrfValidate(): void
+    {
+        requireReactionUpgrade(($_POST['csrf_token'] ?? '') === 'fixture-csrf', 'Expected administrator CSRF token.');
+    }
+}
+
+$adminAction = new class extends AdminUserController {
+    public array $response = [];
+    protected function json($data, $status = 200) { $this->response = [$status, $data]; }
+};
+$db->exec("INSERT INTO users (id, username, email, password, user_number) VALUES
+    (3, 'fixturepurge', 'purge@example.test', 'disabled', '1234123412341235'),
+    (4, 'fixtureother', 'deleted-retained-2@prologue.local.invalid', 'disabled', '1234123412341236')");
+$root = (int)$db->query('SELECT MIN(id) FROM messages WHERE chat_id = 1')->fetchColumn();
+$db->exec("INSERT INTO messages (chat_id, user_id, content) VALUES (1, 2, 'Peer root')");
+$peerRoot = (int)$db->lastInsertId();
+$reply = $db->prepare('INSERT INTO thread_replies (root_id, user_id, client_key, content) VALUES (?, ?, ?, ?)');
+$reply->execute([$root, 2, 'e82e2881-0800-4bc5-a6a1-338ef4dcf770', 'Reply on another root']);
+$reply->execute([$peerRoot, 2, 'e82e2881-0800-4bc5-a6a1-338ef4dcf770', 'Reply on own root']);
+$reply->execute([$root, 3, 'e82e2881-0800-4bc5-a6a1-338ef4dcf770', 'Reply to purge']);
+
+$_POST = ['user_id' => 2, 'retain_messages' => 1, 'csrf_token' => 'fixture-csrf'];
+$adminAction->delete();
+requireReactionUpgrade($adminAction->response === [200, ['success' => true, 'retain_messages' => true]],
+    'An administrator must be able to retain authored messages.');
+$retainedRoot = Database::query('SELECT user_id FROM messages WHERE id = ?', [$peerRoot])->fetchColumn();
+$retainedIdentity = Database::query('SELECT username, is_banned FROM users WHERE id = ?', [$retainedRoot])->fetch();
+requireReactionUpgrade((int)$retainedRoot > 4 && $retainedIdentity->username === 'fixturepeer' && (int)$retainedIdentity->is_banned === 1,
+    'Retention must create a separate disabled identity, even when another account already has a legacy placeholder address.');
+$retainedReplies = Database::query('SELECT content FROM thread_replies WHERE user_id = ? ORDER BY id', [$retainedRoot])->fetchAll(PDO::FETCH_COLUMN);
+requireReactionUpgrade($retainedReplies === ['Reply on another root', 'Reply on own root'],
+    'Retention must preserve authored replies under the same identity as the retained root.');
+$_POST = ['user_id' => 3, 'retain_messages' => 0, 'csrf_token' => 'fixture-csrf'];
+$adminAction->delete();
+requireReactionUpgrade($adminAction->response === [200, ['success' => true, 'retain_messages' => false]]
+    && (int)$db->query('SELECT COUNT(*) FROM thread_replies WHERE user_id = 3')->fetchColumn() === 0,
+    'Full account deletion must still purge that account’s replies.');
+echo "Account deletion preserves or purges thread replies as requested.\n";
+
+require_once $app . 'core/Router.php';
+final class FixtureApiController
+{
+    public static array $resolvedIds = [];
+    public function show(array $params): void { self::$resolvedIds[] = $params['thread_id']; }
+}
+final class ErrorHandler
+{
+    public static function abort(int $status, string $message, array $context = []): never
+    {
+        throw new RuntimeException($message, $status);
+    }
+}
+$router = new Router();
+$router->get('/api/fixture-threads/{thread_id}', 'FixtureApiController@show');
+$_SERVER['REQUEST_METHOD'] = 'GET';
+$_SERVER['REMOTE_ADDR'] = '192.0.2.1';
+$_SESSION['user_id'] = 1;
+$router->dispatch('/api/fixture-threads/15');
+$router->dispatch('/api/fixture-threads/16');
+requireReactionUpgrade(FixtureApiController::$resolvedIds === ['15', '16'], 'Registered API requests must still dispatch.');
+$counters = static fn(): array => $db->query("SELECT route_key, SUM(request_count) FROM api_rate_limits
+    WHERE ip_address = '192.0.2.1' AND user_id = 1 GROUP BY route_key")->fetchAll(PDO::FETCH_KEY_PAIR);
+$before = $counters();
+requireReactionUpgrade(array_map('intval', $before) === ['/api/fixture-threads/:id' => 2],
+    'Registered resources must share a fixed route bucket.');
+try {
+    $router->dispatch('/api/fixture-unregistered');
+    throw new LogicException('An unregistered route must not dispatch.');
+} catch (RuntimeException $error) {
+    requireReactionUpgrade($error->getCode() === 404 && $counters() === $before,
+        'An unregistered route must return 404 without creating a rate bucket.');
+}
+echo "API limits count registered route families and ignore unregistered routes.\n";
+
+require_once $app . 'controllers/ChatController.php';
+define('APP_VERSION', (require $app . '../version.php')['app_version']);
+$preview = new class extends ChatController {
+    public array $response = [];
+    protected function json($data, $status = 200) { $this->response = [$status, $data]; }
+};
+$_SERVER['HTTP_X_CAUSETTE_VIEW'] = 'group-access';
+$db->exec("UPDATE chats SET title = 'Fixture group', non_member_visibility = 'public' WHERE id = 2");
+$db->exec('INSERT INTO chat_members (chat_id, user_id) VALUES (2, 1), (2, 4)');
+$db->exec("INSERT INTO messages (chat_id, user_id, content) VALUES (2, 1, 'Before moderation'), (2, 1, 'Removed message')");
+$target = ['chat_number' => '1234-1234-1234-2222'];
+$preview->show($target);
+requireReactionUpgrade(array_column($preview->response[1]['rows'], 'text') === ['Before moderation', 'Removed message'],
+    'An active member must see the current group preview.');
+$db->exec("UPDATE messages SET content = 'After moderation' WHERE chat_id = 2 AND content = 'Before moderation'");
+$db->exec("DELETE FROM messages WHERE chat_id = 2 AND content = 'Removed message'");
+$preview->show($target);
+requireReactionUpgrade(array_column($preview->response[1]['rows'], 'text') === ['After moderation']
+    && array_keys($preview->response[1]['rows'][0]) === ['text', 'author', 'timestamp'],
+    'The fresh preview must omit removed and superseded text and expose only its public fields.');
+$preview->response = [];
+Auth::$accountId = 4;
+$db->exec('DELETE FROM chat_members WHERE chat_id = 2 AND user_id = 4');
+$preview->show($target);
+requireReactionUpgrade(http_response_code() === 404 && $preview->response === [], 'A removed member must not receive a preview.');
+Auth::$accountId = 1;
+$db->exec('UPDATE chats SET deleted_at = CURRENT_TIMESTAMP WHERE id = 2');
+$preview->show($target);
+requireReactionUpgrade(http_response_code() === 404 && $preview->response === [], 'An archived group must not return a preview.');
+echo "Group previews reflect edits and deletion and respect current membership and archive state.\n";

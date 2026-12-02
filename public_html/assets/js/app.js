@@ -119,14 +119,16 @@ let currentClientRenderedUrl = '';
 const groupMessagePreviews = new Map();
 const GROUP_PREVIEW_LIMIT = 8;
 const GROUP_PREVIEW_MAX_AGE_MS = 5 * 60 * 1000;
-let serverConnectionFailureCount = 0;
-let serverConnectionOverlayVisible = false;
-let serverConnectionRetryTimeoutId = null;
-let serverConnectionRetryInFlight = false;
+let serverConnectionOutage = null;
+let serverConnectionRequestSequence = 0;
+let lastSuccessfulServerRequest = 0;
 let serverConnectionOverlayControlsBound = false;
 let serverConnectionEventsBound = false;
 let shellPollingPausedForConnectionLoss = false;
-const SERVER_CONNECTION_FAILURE_THRESHOLD = 3;
+const SERVER_CONNECTION_GRACE_MS = 10000;
+const SERVER_CONNECTION_FIRST_PROBE_MS = 1000;
+const SERVER_CONNECTION_GRACE_RETRY_MS = 2000;
+const SERVER_CONNECTION_PROBE_TIMEOUT_MS = 4000;
 const SERVER_CONNECTION_RETRY_MS = 15000;
 const beforeRouteChangeHooks = new Set();
 const afterRouteChangeHooks = new Set();
@@ -264,12 +266,6 @@ function isLikelyServerConnectionError(error) {
     return /failed to fetch|networkerror|load failed|internet disconnected|fetch/i.test(message);
 }
 
-function clearServerConnectionRetryTimer() {
-    if (!serverConnectionRetryTimeoutId) return;
-    clearTimeout(serverConnectionRetryTimeoutId);
-    serverConnectionRetryTimeoutId = null;
-}
-
 function pauseShellPollingForConnectionLoss() {
     clearInterval(chatPollIntervalId);
     clearInterval(sidebarPollIntervalId);
@@ -279,7 +275,7 @@ function pauseShellPollingForConnectionLoss() {
 }
 
 function startShellPolling() {
-    if (serverConnectionOverlayVisible) return;
+    if (serverConnectionOutage) return;
     if (!notificationPollIntervalId && document.getElementById('notification-history-button')) {
         notificationPollIntervalId = setInterval(() => {
             if (!clientNavigation) fetchNotifications().catch(() => {});
@@ -294,7 +290,7 @@ function startShellPolling() {
 }
 
 function startChatPolling() {
-    if (serverConnectionOverlayVisible || chatPollIntervalId || !document.getElementById('messages')) return;
+    if (serverConnectionOutage || chatPollIntervalId || !document.getElementById('messages')) return;
     chatPollIntervalId = setInterval(() => {
         if (!clientNavigation) pollMessages({ background: true }).catch(() => {});
     }, 3000);
@@ -307,44 +303,47 @@ function resumeShellPollingAfterConnectionLoss() {
     shellPollingPausedForConnectionLoss = false;
 }
 
-function showServerConnectionOverlay() {
-    if (!isServerConnectionOverlayEnabled()) return;
-
-    const overlay = document.getElementById('server-connection-overlay');
-    if (!overlay) return;
-
-    serverConnectionOverlayVisible = true;
-    overlay.classList.remove('hidden');
-    overlay.setAttribute('aria-hidden', 'false');
-    pauseShellPollingForConnectionLoss();
+function setServerConnectionPanel(id, visible) {
+    const panel = document.getElementById(id);
+    panel?.classList.toggle('hidden', !visible);
+    panel?.setAttribute('aria-hidden', String(!visible));
 }
 
-function hideServerConnectionOverlay() {
-    const overlay = document.getElementById('server-connection-overlay');
-    if (!overlay) return;
-
-    serverConnectionOverlayVisible = false;
-    overlay.classList.add('hidden');
-    overlay.setAttribute('aria-hidden', 'true');
-    resumeShellPollingAfterConnectionLoss();
-}
-
-function scheduleServerConnectionRetry() {
-    if (!serverConnectionOverlayVisible || serverConnectionRetryTimeoutId) return;
-
-    serverConnectionRetryTimeoutId = setTimeout(() => {
-        serverConnectionRetryTimeoutId = null;
+function scheduleServerConnectionRetry(outage, delay) {
+    outage.retryTimer = setTimeout(() => {
+        outage.retryTimer = null;
         attemptServerConnectionRecovery().catch(() => {});
-    }, SERVER_CONNECTION_RETRY_MS);
+    }, delay);
 }
 
-function handleServerConnectionSuccess() {
-    serverConnectionFailureCount = 0;
-    clearServerConnectionRetryTimer();
+function beginServerConnectionRecovery() {
+    if (serverConnectionOutage || !isServerConnectionOverlayEnabled()) return;
 
-    if (!serverConnectionOverlayVisible) return;
+    const outage = { startedAfterRequest: serverConnectionRequestSequence, alertTimer: null, retryTimer: null, probe: null };
+    serverConnectionOutage = outage;
+    setServerConnectionPanel('server-connection-loading', true);
+    pauseShellPollingForConnectionLoss();
+    outage.alertTimer = setTimeout(() => {
+        outage.alertTimer = null;
+        setServerConnectionPanel('server-connection-loading', false);
+        setServerConnectionPanel('server-connection-overlay', true);
+    }, SERVER_CONNECTION_GRACE_MS);
+    scheduleServerConnectionRetry(outage, SERVER_CONNECTION_FIRST_PROBE_MS);
+}
 
-    hideServerConnectionOverlay();
+function handleServerConnectionSuccess(requestId) {
+    const outage = serverConnectionOutage;
+    if (outage && requestId <= outage.startedAfterRequest) return;
+    lastSuccessfulServerRequest = Math.max(lastSuccessfulServerRequest, requestId);
+    if (!outage) return;
+
+    serverConnectionOutage = null;
+    clearTimeout(outage.alertTimer);
+    clearTimeout(outage.retryTimer);
+    outage.probe?.abort();
+    setServerConnectionPanel('server-connection-loading', false);
+    setServerConnectionPanel('server-connection-overlay', false);
+    resumeShellPollingAfterConnectionLoss();
 
     if (document.getElementById('messages')) {
         pollMessages({ scrollMode: 'preserve' }).catch(() => {});
@@ -357,26 +356,21 @@ function handleServerConnectionSuccess() {
     loadSidebarChats().catch(() => {});
 }
 
-function registerServerConnectionFailure(error) {
-    if (!isServerConnectionOverlayEnabled()) return;
-    if (!isLikelyServerConnectionError(error)) return;
-
-    serverConnectionFailureCount += 1;
-    if (!serverConnectionOverlayVisible && serverConnectionFailureCount >= SERVER_CONNECTION_FAILURE_THRESHOLD) {
-        showServerConnectionOverlay();
-    }
-
-    if (serverConnectionOverlayVisible) {
-        scheduleServerConnectionRetry();
+function registerServerConnectionFailure(error, requestId) {
+    if (requestId > lastSuccessfulServerRequest && error?.name !== 'AbortError' && isLikelyServerConnectionError(error)) {
+        beginServerConnectionRecovery();
     }
 }
 
 async function attemptServerConnectionRecovery() {
-    if (!isServerConnectionOverlayEnabled()) return false;
-    if (!serverConnectionOverlayVisible) return true;
-    if (serverConnectionRetryInFlight) return false;
+    const outage = serverConnectionOutage;
+    if (!outage || outage.probe) return;
 
-    serverConnectionRetryInFlight = true;
+    clearTimeout(outage.retryTimer);
+    outage.retryTimer = null;
+    const probe = new AbortController();
+    outage.probe = probe;
+    const timeout = setTimeout(() => probe.abort(), SERVER_CONNECTION_PROBE_TIMEOUT_MS);
     try {
         await fetch(appPath('/api/notifications/recent'), {
             method: 'GET',
@@ -384,15 +378,17 @@ async function attemptServerConnectionRecovery() {
                 Accept: 'application/json',
                 'X-Requested-With': 'XMLHttpRequest'
             },
-            cache: 'no-store'
+            cache: 'no-store',
+            signal: probe.signal
         });
-        return true;
     } catch {
-        return false;
+        // The current outage remains open and schedules another probe below.
     } finally {
-        serverConnectionRetryInFlight = false;
-        if (serverConnectionOverlayVisible) {
-            scheduleServerConnectionRetry();
+        clearTimeout(timeout);
+        outage.probe = null;
+        if (serverConnectionOutage === outage) {
+            scheduleServerConnectionRetry(outage, outage.alertTimer === null
+                ? SERVER_CONNECTION_RETRY_MS : SERVER_CONNECTION_GRACE_RETRY_MS);
         }
     }
 }
@@ -404,11 +400,7 @@ function bindServerConnectionOverlayControls() {
     const retryButton = document.getElementById('server-connection-retry');
     if (!retryButton) return;
 
-    retryButton.addEventListener('click', () => {
-        serverConnectionFailureCount = Math.max(serverConnectionFailureCount, SERVER_CONNECTION_FAILURE_THRESHOLD);
-        clearServerConnectionRetryTimer();
-        attemptServerConnectionRecovery().catch(() => {});
-    });
+    retryButton.addEventListener('click', () => attemptServerConnectionRecovery().catch(() => {}));
 }
 
 function bindServerConnectionEvents() {
@@ -416,63 +408,107 @@ function bindServerConnectionEvents() {
     if (!isServerConnectionOverlayEnabled()) return;
     serverConnectionEventsBound = true;
 
-    window.addEventListener('offline', () => {
-        serverConnectionFailureCount = Math.max(serverConnectionFailureCount, SERVER_CONNECTION_FAILURE_THRESHOLD);
-        showServerConnectionOverlay();
-        scheduleServerConnectionRetry();
-    });
+    window.addEventListener('offline', beginServerConnectionRecovery);
 
     window.addEventListener('online', () => {
         attemptServerConnectionRecovery().catch(() => {});
     });
 }
 
-function isSearchProgressRequest(input, options) {
-    if (!isTopProgressEnabled() || String(options?.method ?? input?.method ?? 'GET').toUpperCase() !== 'GET') {
-        return false;
-    }
+function appFetchRoute(input) {
     try {
         const target = new URL(input?.url ?? input, window.location.href);
-        if (target.origin !== window.location.origin) return false;
-        const route = appRoute(target.pathname);
-        return route === '/api/messages/search' || route === '/api/posts/search';
+        return target.origin === window.location.origin ? appRoute(target.pathname) : null;
     } catch {
-        return false;
+        return null;
     }
+}
+
+function isSearchProgressRequest(input, options, route) {
+    return isTopProgressEnabled()
+        && (route === '/api/messages/search' || route === '/api/posts/search')
+        && String(options?.method ?? input?.method ?? 'GET').toUpperCase() === 'GET';
+}
+
+function isLiveAppRequest(route) {
+    // These local assets may be served from a browser cache during an outage.
+    return route !== null && !/^\/(?:assets|emojis|fonts)\//.test(route) && route !== '/service-worker.js';
+}
+
+function shouldSendIdlePresence(route) {
+    return window.CURRENT_USER_ID && route?.startsWith('/api/')
+        && (systemPresenceIdle || Date.now() - lastPresenceInteraction >= 60000);
+}
+
+function handleLiveAppResponse(requestId, status, serverVersion) {
+    if (!requestId) return;
+    if (![0, 502, 503, 504].includes(status)) {
+        handleServerConnectionSuccess(requestId);
+    }
+    if (!versionUpdateDetected && serverVersion && window.APP_VERSION && serverVersion !== window.APP_VERSION) {
+        showVersionUpdateOverlay();
+    }
+}
+
+function uploadMultipart(path, data, onProgress, signal) {
+    return new Promise((resolve, reject) => {
+        if (signal?.aborted) {
+            reject(signal.reason);
+            return;
+        }
+
+        const url = appPath(path);
+        const route = appFetchRoute(url);
+        const requestId = isLiveAppRequest(route) ? ++serverConnectionRequestSequence : 0;
+        const request = new XMLHttpRequest();
+        const cancel = () => request.abort();
+        request.upload.addEventListener('progress', (event) => {
+            onProgress?.(event.lengthComputable && event.total > 0 ? Math.min(1, event.loaded / event.total) : null);
+        });
+        request.upload.addEventListener('load', () => onProgress?.(1, true));
+        request.addEventListener('load', () => {
+            handleLiveAppResponse(requestId, request.status, request.getResponseHeader('X-App-Version'));
+            resolve({ status: request.status, text: request.responseText });
+        });
+        request.addEventListener('error', () => {
+            const error = new TypeError('Multipart upload failed');
+            if (requestId) registerServerConnectionFailure(error, requestId);
+            reject(error);
+        });
+        request.addEventListener('abort', () => reject(signal?.reason ?? new DOMException('Upload aborted', 'AbortError')));
+        request.addEventListener('loadend', () => signal?.removeEventListener('abort', cancel));
+        request.open('POST', url);
+        if (shouldSendIdlePresence(route)) request.setRequestHeader('X-Causette-Presence', 'idle');
+        signal?.addEventListener('abort', cancel, { once: true });
+        request.send(data);
+    });
 }
 
 (function() {
     const _fetch = window.fetch;
     window.fetch = async function(...args) {
+        const [input, options] = args;
+        const route = appFetchRoute(input);
+        const requestId = isLiveAppRequest(route) ? ++serverConnectionRequestSequence : 0;
         let progressShown = false;
         let progressTimer = null;
-        if (isSearchProgressRequest(...args)) {
+        if (isSearchProgressRequest(input, options, route)) {
             progressTimer = setTimeout(() => {
                 progressShown = isTopProgressEnabled();
                 if (progressShown) startTopProgressLoad();
             }, SEARCH_PROGRESS_DELAY_MS);
         }
         try {
-            if (window.CURRENT_USER_ID && (systemPresenceIdle || Date.now() - lastPresenceInteraction >= 60000)) {
-                const [input, options] = args;
-                const target = new URL(input?.url ?? input, window.location.href);
-                if (target.origin === window.location.origin && appRoute(target.pathname).startsWith('/api/')) {
-                    const headers = new Headers(options?.headers ?? input?.headers);
-                    headers.set('X-Causette-Presence', 'idle');
-                    args[1] = { ...options, headers };
-                }
+            if (shouldSendIdlePresence(route)) {
+                const headers = new Headers(options?.headers ?? input?.headers);
+                headers.set('X-Causette-Presence', 'idle');
+                args[1] = { ...options, headers };
             }
             const response = await _fetch.apply(this, args);
-            handleServerConnectionSuccess();
-            if (!versionUpdateDetected) {
-                const serverVersion = response.headers.get('X-App-Version');
-                if (serverVersion && window.APP_VERSION && serverVersion !== window.APP_VERSION) {
-                    showVersionUpdateOverlay();
-                }
-            }
+            if (requestId) handleLiveAppResponse(requestId, response.status, response.headers.get('X-App-Version'));
             return response;
         } catch (error) {
-            if (error?.name !== 'AbortError') registerServerConnectionFailure(error);
+            if (requestId) registerServerConnectionFailure(error, requestId);
             throw error;
         } finally {
             if (progressTimer !== null) clearTimeout(progressTimer);
@@ -484,14 +520,10 @@ function isSearchProgressRequest(input, options) {
 function registerRouteLifecycleHook(type, callback) {
     if (typeof callback !== 'function') return;
 
-    if (type === 'before') {
-        beforeRouteChangeHooks.add(callback);
-        return;
-    }
-
-    if (type === 'after') {
-        afterRouteChangeHooks.add(callback);
-    }
+    const hooks = type === 'before' ? beforeRouteChangeHooks : type === 'after' ? afterRouteChangeHooks : null;
+    if (!hooks) return;
+    hooks.add(callback);
+    return () => hooks.delete(callback);
 }
 
 function runRouteLifecycleHooks(type, detail = {}) {
@@ -565,26 +597,7 @@ function rememberGroupPreview(url) {
     if (chat?.dataset.chatType !== 'group' || chat.dataset.isGroupMember !== '1'
         || chat.dataset.currentUserId !== viewer || formatNumber(chat.dataset.chatNumber) !== key.split('/').at(-1)) return;
 
-    const list = chat.querySelector('#messages');
-    if (!list) return;
-    const title = chat.querySelector('#chat-title')?.textContent || '';
-    const rows = [];
-    let totalLength = 0;
-    for (const row of Array.from(list.querySelectorAll(':scope > [data-message-id]')).slice(-60).reverse()) {
-        const body = row.querySelector('.js-message-content');
-        if (!body) continue;
-        const text = decodeStoredMentionsToPlainText(body.dataset.rawContent ?? body.textContent)
-            || (row.dataset.messageHasAttachments === '1' ? uiText('attachment_label') : '');
-        if (totalLength + text.length > 160000) break;
-        totalLength += text.length;
-        rows.push({
-            author: row.querySelector(':scope > .min-w-0 > div > .causette-accent')?.textContent.trim() || '',
-            text,
-            timestamp: row.querySelector('[data-timeline-time]:not([hidden])')?.textContent.trim() || '',
-        });
-    }
-    if (rows.length === 0) return;
-    groupMessagePreviews.set(key, { viewer, title, rows: rows.reverse(), capturedAt: Date.now() });
+    groupMessagePreviews.set(key, { viewer, capturedAt: Date.now() });
     if (groupMessagePreviews.size > GROUP_PREVIEW_LIMIT) {
         groupMessagePreviews.delete(groupMessagePreviews.keys().next().value);
     }
@@ -604,22 +617,24 @@ async function showAuthorizedGroupPreview(navigation, targetUrl) {
             headers: { 'X-Requested-With': 'XMLHttpRequest', 'X-Causette-View': 'group-access' },
         });
         if (clientNavigation !== navigation || navigation.controller.signal.aborted) return;
-        if (response.status !== 204 || response.headers.get('X-Causette-Group-Viewer') !== snapshot.viewer) {
+        if (response.status !== 200 || response.headers.get('X-Causette-Group-Viewer') !== snapshot.viewer) {
             groupMessagePreviews.delete(key);
             return;
         }
+        const { title, rows } = await response.json();
+        if (clientNavigation !== navigation || navigation.controller.signal.aborted) return;
         const main = document.getElementById('app-main-content');
-        if (!main || versionUpdateDetected) return;
+        if (!main || versionUpdateDetected || typeof title !== 'string' || !Array.isArray(rows) || rows.length === 0) return;
 
-        // Only previously displayed text is reused. Controls and resources come from the fresh view.
+        // Both responses are current. Controls and resources come from the full view.
         const preview = document.createElement('section');
         preview.className = 'group-message-preview flex flex-1 min-h-0 flex-col';
         const heading = document.createElement('h2');
         heading.className = 'h-16 shrink-0 border-b border-zinc-800 flex items-center px-6 font-semibold';
-        heading.textContent = snapshot.title;
+        heading.textContent = title;
         const timeline = document.createElement('div');
         timeline.className = 'group-preview-timeline flex-1 min-h-0 p-6 overflow-y-auto';
-        for (const row of snapshot.rows) {
+        for (const row of rows) {
             const item = document.createElement('div');
             item.className = row.author ? 'mt-4' : 'mt-1';
             if (row.author) {
@@ -630,12 +645,12 @@ async function showAuthorizedGroupPreview(navigation, targetUrl) {
             }
             const message = document.createElement('div');
             message.className = 'message-text whitespace-pre-wrap text-zinc-200';
-            message.textContent = row.text;
+            message.textContent = decodeStoredMentionsToPlainText(row.text);
             item.append(message);
             if (row.timestamp) {
                 const time = document.createElement('div');
                 time.className = 'text-xs text-zinc-500';
-                time.textContent = row.timestamp;
+                time.textContent = formatCompactMessageTimestamp(row.timestamp);
                 item.append(time);
             }
             timeline.append(item);
@@ -775,7 +790,7 @@ async function navigateApp(url, options = {}) {
             window.history.replaceState(window.history.state, '', fromUrl);
         }
         const message = document.getElementById('app-route-status')?.dataset.errorLabel;
-        if (message && !serverConnectionOverlayVisible) showToast(message, 'error');
+        if (message && !serverConnectionOutage) showToast(message, 'error');
         return false;
     };
 
@@ -964,8 +979,9 @@ let utcTimestampRefreshTimeoutId = null;
 const timestampFormatters = new Map();
 
 function uiText(key, parameters = {}) {
-    const label = window.CAUSETTE_UI?.labels?.[key];
-    return (typeof label === 'string' ? label : key).replace(/\{([a-z_]+)\}/g,
+    const labels = window.CAUSETTE_UI?.labels;
+    const label = Object.hasOwn(labels ?? {}, key) ? labels[key] : labels?.unexpected_error;
+    return (typeof label === 'string' ? label : '').replace(/\{([a-z_]+)\}/g,
         (token, name) => Object.hasOwn(parameters, name) ? String(parameters[name]) : token);
 }
 
@@ -979,9 +995,9 @@ function uiLanguage() {
 }
 
 function uiActionError(message, fallbackKey) {
-    return uiLanguage() === 'en' && typeof message === 'string' && message !== ''
-        ? message
-        : uiText(fallbackKey);
+    const labels = window.CAUSETTE_UI?.labels;
+    const key = typeof message === 'string' && Object.hasOwn(labels ?? {}, message) ? message : fallbackKey;
+    return uiText(key);
 }
 
 function parseUtcTimestamp(value) {
@@ -1205,7 +1221,7 @@ function formatFileSize(bytes) {
 function getAttachmentCategory(ext) {
     const extension = String(ext).toLowerCase();
     if (['png', 'jpg', 'jpeg', 'webp'].includes(extension)) return 'image';
-    return ['mp4', 'webm'].includes(extension) ? 'video' : 'file';
+    return ['mp4', 'webm', 'mkv'].includes(extension) ? 'video' : 'file';
 }
 
 function normalizeAttachment(attachment) {
@@ -1273,16 +1289,25 @@ function renderMessageAttachments(attachments, canDelete = false, collapseImages
                     ? `<span class="chat-image-filename"><i class="fa-regular fa-image" aria-hidden="true"></i>${escapeHtml(attachment.original_name)}</span>`
                     : `<img src="${escapeHtml(attachment.url)}" alt="${escapeHtml(attachment.original_name)}" class="w-full h-24 object-cover rounded-lg border border-zinc-700" loading="lazy" decoding="async">`;
                 const preview = category === 'video'
-                    ? `<video controls playsinline preload="none" src="${escapeHtml(attachment.url)}" aria-label="${escapeHtml(attachment.original_name)}" class="w-full rounded-lg bg-black aspect-video"></video>`
+                    ? `<video controls playsinline preload="none" src="${escapeHtml(attachment.url)}" aria-label="${escapeHtml(attachment.original_name)}"></video>`
                     : `<button type="button" class="js-lightbox-trigger block w-full" data-image-url="${escapeHtml(attachment.url)}" data-image-title="${escapeHtml(attachment.original_name)}">
                             ${imageLabel}
                         </button>`;
+                const cardClass = category === 'video'
+                    ? 'message-video-attachment bg-zinc-800/70 border border-zinc-700 rounded p-2'
+                    : 'w-44 bg-zinc-800/70 border border-zinc-700 rounded-xl p-2';
+                const widthToggle = category === 'video'
+                    ? `<button type="button" class="message-video-width-toggle rounded border border-zinc-600 px-2 py-1 hover:bg-zinc-700" data-app-action="toggle-attachment-video-width" aria-pressed="false">
+                            ${escapeHtml(uiText('attachment_video_wide_view'))}
+                        </button>`
+                    : '';
                 return `
-                    <div class="${category === 'video' ? 'w-72 max-w-full' : 'w-44'} bg-zinc-800/70 border border-zinc-700 rounded-xl p-2">
+                    <div class="${cardClass}">
                         ${preview}
                         <div class="mt-2 text-xs text-zinc-400 flex items-center justify-between gap-2">
                             <span>${escapeHtml(formatFileSize(attachment.file_size))}</span>
                             <div class="flex items-center gap-2">
+                                ${widthToggle}
                                 ${deleteButton}
                                 <a href="${escapeHtml(attachment.url)}" download="${downloadAttr}" class="text-zinc-300 hover:text-zinc-100" title="${escapeHtml(uiText('download'))}">
                                     <i class="fa-solid fa-download"></i>
@@ -1457,6 +1482,7 @@ function init() {
         bindTakeOwnershipModal();
         bindMessageSettingsModal();
         bindGroupJoinRequestButtons();
+        bindChannelDialogs(chatView);
         bindGroupMemberActionMenus();
         bindDeleteMessageModal();
         bindMessageEditAndDelete();
@@ -1485,6 +1511,7 @@ function init() {
 
     const messageInput = document.getElementById('message-input');
     if (messageInput) {
+        bindComposerDraft(messageInput, currentChat, currentUserId);
         messageInput.addEventListener('input', handleMessageInputTyping);
         messageInput.addEventListener('blur', () => {
             if (!typingActive) return;
@@ -1579,10 +1606,10 @@ function initAppShell() {
         if (typeof window.initWebPushNotifications === 'function') {
             window.initWebPushNotifications().catch(() => {});
         }
-        if (!serverConnectionOverlayVisible) fetchNotifications().catch(() => {});
+        if (!serverConnectionOutage) fetchNotifications().catch(() => {});
     }
 
-    if (!serverConnectionOverlayVisible) {
+    if (!serverConnectionOutage) {
         loadSidebarChats().catch(() => {});
     }
     startShellPolling();
@@ -1741,7 +1768,14 @@ function bindTimezoneCombobox() {
         hiddenInput.value = offset;
         selectedLabel.textContent = uiText('timezone_selected', { timezone: label });
         updateSelectedOptionStyles(offset);
-        window.USER_TIMEZONE = offset;
+    };
+
+    const saveSelection = (option) => {
+        const previous = hiddenInput.value;
+        applySelection(option);
+        if (hiddenInput.value !== previous) {
+            hiddenInput.form?.dispatchEvent(new Event('causette:settings-change'));
+        }
     };
 
     const filterOptions = () => {
@@ -1812,7 +1846,7 @@ function bindTimezoneCombobox() {
         if (event.key === 'Enter') {
             event.preventDefault();
             const optionToSelect = activeIndex >= 0 ? visibleOptions[activeIndex] : visibleOptions[0];
-            applySelection(optionToSelect);
+            saveSelection(optionToSelect);
             searchInput.value = '';
             filterOptions();
             setAriaExpanded(false);
@@ -1830,7 +1864,7 @@ function bindTimezoneCombobox() {
 
     options.forEach((option) => {
         option.addEventListener('click', () => {
-            applySelection(option);
+            saveSelection(option);
             searchInput.value = '';
             filterOptions();
             setAriaExpanded(false);
@@ -2137,6 +2171,8 @@ function bindSidebarToggle() {
         setSidebarOpen(!isOpen, true);
     });
 
+    document.getElementById('sidebar-close-mobile')?.addEventListener('click', () => setSidebarOpen(false, true));
+
     backdrop.addEventListener('click', () => {
         setSidebarOpen(false, true);
         window.collapseNotificationPanel?.(true);
@@ -2231,6 +2267,9 @@ function bindAppActions() {
         'toggle-pip': () => togglePipMode(),
         'toggle-mute': () => toggleMute(),
         'toggle-video': () => toggleVideoInCall(),
+        'toggle-attachment-video-width': (_data, button) => {
+            button.setAttribute('aria-pressed', String(button.getAttribute('aria-pressed') !== 'true'));
+        },
         'toggle-screen-share': () => toggleScreenShare(),
         'start-screen-share': (data) => startScreenShare(
             data.quality, Boolean(document.getElementById('remember-screenshare-quality')?.checked)
@@ -2288,14 +2327,13 @@ function startAppInitOnce() {
     appInitStarted = true;
     bindConversationSwitcher();
     bindThreadDialog();
+    bindComposerDraftLifecycle();
     bindDynamicViewportHeight();
     applyTopProgressPreference();
     bindServerConnectionOverlayControls();
     bindServerConnectionEvents();
-    if (isServerConnectionOverlayEnabled() && typeof navigator !== 'undefined' && navigator.onLine === false) {
-        serverConnectionFailureCount = SERVER_CONNECTION_FAILURE_THRESHOLD;
-        showServerConnectionOverlay();
-        scheduleServerConnectionRetry();
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        beginServerConnectionRecovery();
     }
     currentClientRenderedUrl = window.location.pathname + window.location.search + window.location.hash;
     bindClientNavigation();

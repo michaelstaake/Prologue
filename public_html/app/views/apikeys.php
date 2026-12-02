@@ -117,7 +117,7 @@ require_once __DIR__ . '/../core/HtmlJson.php';
         <div class="<?= $modalBoxClass ?>" data-modal-box>
             <div class="mb-4 flex items-center justify-between">
                 <h3 class="text-xl font-semibold"><?= $tr('ui.create_api_key') ?></h3>
-                <button type="button" data-modal-close="ak-create-modal" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
+                <button type="button" data-modal-close="ak-create-modal" aria-label="<?= $tr('ui.close') ?>" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
             </div>
 
             <form id="ak-create-form" class="space-y-4">
@@ -213,7 +213,7 @@ require_once __DIR__ . '/../core/HtmlJson.php';
         <div class="<?= $modalBoxClass ?>" data-modal-box>
             <div class="mb-4 flex items-center justify-between">
                 <h3 class="text-xl font-semibold"><?= $tr('ui.api_key_created') ?></h3>
-                <button type="button" data-modal-close="ak-created-modal" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
+                <button type="button" data-modal-close="ak-created-modal" aria-label="<?= $tr('ui.close') ?>" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
             </div>
 
             <div class="rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm text-amber-200 mb-4">
@@ -250,7 +250,7 @@ require_once __DIR__ . '/../core/HtmlJson.php';
         <div class="<?= $modalBoxClass ?>" data-modal-box>
             <div class="mb-4 flex items-center justify-between">
                 <h3 class="text-xl font-semibold"><?= $tr('ui.manage_2') ?> <span id="ak-manage-key-name"></span></h3>
-                <button type="button" data-modal-close="ak-manage-modal" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
+                <button type="button" data-modal-close="ak-manage-modal" aria-label="<?= $tr('ui.close') ?>" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
             </div>
 
             <form id="ak-manage-form" class="space-y-4">
@@ -306,7 +306,7 @@ require_once __DIR__ . '/../core/HtmlJson.php';
         <div class="<?= $modalBoxClass ?>" data-modal-box>
             <div class="mb-4 flex items-center justify-between">
                 <h3 class="text-xl font-semibold"><?= $tr('ui.expire_api_key') ?></h3>
-                <button type="button" data-modal-close="ak-expire-modal" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
+                <button type="button" data-modal-close="ak-expire-modal" aria-label="<?= $tr('ui.close') ?>" class="rounded-lg px-2 py-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200">&times;</button>
             </div>
 
             <p class="text-sm text-zinc-300 mb-4">

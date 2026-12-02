@@ -188,10 +188,15 @@ class ErrorHandler {
         $debugBlock = '';
         if (self::$debugMode) {
             $versions = self::versionMetadata();
+            $versionLabel = static fn(string $value): string => match ($value) {
+                'unknown' => $locale->text('error.version_unknown'),
+                'unavailable' => $locale->text('error.version_unavailable'),
+                default => $value,
+            };
             $details = [
                 $locale->text('error.debug_message', ['value' => $message]),
-                $locale->text('error.debug_application_version', ['value' => $versions['appVersion']]),
-                $locale->text('error.debug_database_version', ['value' => $versions['databaseVersion']]),
+                $locale->text('error.debug_application_version', ['value' => $versionLabel($versions['appVersion'])]),
+                $locale->text('error.debug_database_version', ['value' => $versionLabel($versions['databaseVersion'])]),
             ];
 
             if (!empty($debug['file'])) {

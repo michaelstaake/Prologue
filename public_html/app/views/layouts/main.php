@@ -8,13 +8,14 @@ require_once __DIR__ . '/../../core/AssetUrl.php';
 require_once __DIR__ . '/../../core/ReactionCatalog.php';
 require_once __DIR__ . '/../../core/CallIceServers.php';
 require_once __DIR__ . '/../../core/CallVideoPreferences.php';
-$scripts = ['notification.js', 'chat.js', 'call.js', 'user.js', 'threads.js', 'app.js'];
+$scripts = ['notification.js', 'chat.js', 'call.js', 'user.js', 'threads.js', 'composer-drafts.js', 'app.js', 'documents.js', 'settings-autosave.js'];
 $brandTitle = htmlspecialchars('Causette ' . APP_VERSION, ENT_QUOTES, 'UTF-8');
 $initialTheme = $displayFormats['theme'] === 'system' ? 'dark' : $displayFormats['theme'];
+$modernInterface = !($renderMainOnly ?? false) && Setting::get('interface_style') === 'modern';
 ?>
 <!DOCTYPE html>
 <html lang="<?= $locale->language() ?>" data-date-format="<?= $displayFormats['date_format'] ?>" data-time-format="<?= $displayFormats['time_format'] ?>"
-      data-theme="<?= $initialTheme ?>" data-message-density="<?= $displayFormats['message_density'] ?>"
+      data-theme="<?= $initialTheme ?>" data-theme-preference="<?= $displayFormats['theme'] ?>" data-message-density="<?= $displayFormats['message_density'] ?>"
       data-chat-width="<?= $displayFormats['chat_width'] ?>" data-chat-open-at="<?= $displayFormats['chat_open_at'] ?>"
       data-image-preview="<?= $displayFormats['image_preview'] ?>" data-unread-grouping="<?= $displayFormats['unread_grouping'] ?>"<?= $initialTheme === 'light' ? '' : ' class="dark"' ?>>
 <head>
@@ -23,13 +24,16 @@ $initialTheme = $displayFormats['theme'] === 'system' ? 'dark' : $displayFormats
     <meta name="csrf-token" content="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
     <link rel="icon" type="image/png" sizes="64x64" href="<?= \Causette\View\AssetUrl::html('/assets/img/favicon.png') ?>">
     <title>Causette</title>
-    <?php if ($displayFormats['theme'] === 'system' && !($renderMainOnly ?? false)): ?>
+    <?php if (!($renderMainOnly ?? false)): ?>
         <script nonce="<?= \Causette\Security\ContentSecurityPolicy::nonce() ?>" src="<?= \Causette\View\AssetUrl::html('/assets/js/system-theme.js') ?>"></script>
     <?php endif; ?>
     <link rel="stylesheet" href="<?= \Causette\View\AssetUrl::html('/assets/css/causette.css') ?>">
     <link rel="stylesheet" href="<?= \Causette\View\AssetUrl::html('/assets/css/fontawesome.min.css') ?>">
     <link rel="stylesheet" href="<?= \Causette\View\AssetUrl::html('/assets/css/layout.css') ?>">
     <link rel="stylesheet" href="<?= \Causette\View\AssetUrl::html('/assets/css/reactions.css') ?>">
+    <?php if ($modernInterface): ?>
+        <link rel="stylesheet" href="<?= \Causette\View\AssetUrl::html('/assets/css/interface-modern.css') ?>">
+    <?php endif; ?>
     <?php require __DIR__ . '/../partials/typography.php'; ?>
 </head>
 <?php if ($renderMainOnly ?? false): ?>
@@ -236,9 +240,14 @@ $initialTheme = $displayFormats['theme'] === 'system' ? 'dark' : $displayFormats
                 <img src="<?= \Causette\View\AssetUrl::html('/assets/img/logo.png') ?>" width="32" height="32" alt="" class="shrink-0">
                 <span class="text-2xl font-bold">Causette</span>
             </a>
+            <?php if ($modernInterface): ?>
+                <button id="sidebar-close-mobile" type="button" class="lg:hidden" aria-label="<?= $tr('ui.close') ?>">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+            <?php endif; ?>
             <div id="sidebar-resize-handle" role="separator" tabindex="0" aria-orientation="vertical"
                  aria-controls="app-sidebar" aria-label="<?= $tr('ui.resize_sidebar') ?>"></div>
-            <div class="flex-1 min-h-0 p-4 flex flex-col gap-3">
+            <div class="sidebar-content flex-1 min-h-0 p-4 flex flex-col gap-3">
                 <button id="open-chat-switcher" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K"
                         class="conversation-switcher-button">
                     <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
@@ -248,39 +257,46 @@ $initialTheme = $displayFormats['theme'] === 'system' ? 'dark' : $displayFormats
                     <i class="fa-regular fa-bookmark" aria-hidden="true"></i>
                     <span><?= $tr('ui.saved_messages') ?></span>
                 </a>
-                <div class="inline-flex flex-wrap self-start max-w-full items-center rounded-lg border border-zinc-700 p-1 text-xs" id="chat-sidebar-mode-toggle">
-                    <button type="button" data-chat-sidebar-mode="all" aria-pressed="true" class="px-2.5 py-1 rounded-md transition bg-zinc-700 text-zinc-100"><?= $tr('ui.all') ?></button>
-                    <button type="button" data-chat-sidebar-mode="unread" aria-pressed="false" class="px-2.5 py-1 rounded-md transition text-zinc-400 hover:text-zinc-200"><?= $tr('ui.unread') ?></button>
-                    <button type="button" data-chat-sidebar-mode="pm" aria-pressed="false" class="px-2.5 py-1 rounded-md transition text-zinc-400 hover:text-zinc-200"><?= $tr('ui.pm') ?></button>
-                    <button type="button" data-chat-sidebar-mode="group" aria-pressed="false" class="px-2.5 py-1 rounded-md transition text-zinc-400 hover:text-zinc-200"><?= $tr('ui.group') ?></button>
-                    <button type="button" data-chat-sidebar-mode="custom" aria-pressed="false" class="px-2.5 py-1 rounded-md transition text-zinc-400 hover:text-zinc-200" title="<?= $tr('ui.right_click_to_rename') ?>" aria-label="<?= $tr('ui.custom_category_right_click_to_rename') ?>"><span id="chat-sidebar-custom-mode-label"><?= $tr('ui.custom') ?></span></button>
+                <div class="inline-flex flex-wrap self-start max-w-full items-center rounded-md border border-zinc-700 p-1 text-xs" id="chat-sidebar-mode-toggle">
+                    <button type="button" data-chat-sidebar-mode="all" aria-pressed="true" class="px-2.5 py-1 rounded transition bg-zinc-700 text-zinc-100"><?= $tr('ui.all') ?></button>
+                    <button type="button" data-chat-sidebar-mode="unread" aria-pressed="false" class="px-2.5 py-1 rounded transition text-zinc-400 hover:text-zinc-200"><?= $tr('ui.unread') ?></button>
+                    <button type="button" data-chat-sidebar-mode="pm" aria-pressed="false" class="px-2.5 py-1 rounded transition text-zinc-400 hover:text-zinc-200"><?= $tr('ui.pm') ?></button>
+                    <button type="button" data-chat-sidebar-mode="group" aria-pressed="false" class="px-2.5 py-1 rounded transition text-zinc-400 hover:text-zinc-200"><?= $tr('ui.group') ?></button>
+                    <button type="button" data-chat-sidebar-mode="custom" aria-pressed="false" class="px-2.5 py-1 rounded transition text-zinc-400 hover:text-zinc-200"><?= $tr('ui.favorites') ?></button>
                 </div>
 
                 <nav class="flex-1 min-h-0 flex flex-col">
                     <div class="flex flex-wrap items-center justify-between gap-2 pb-2">
                         <span class="text-xs uppercase tracking-wide text-zinc-500"><?= $tr('ui.chats') ?></span>
-                        <button type="button" data-app-action="create-group-chat" class="inline-flex items-center gap-2 rounded-lg border border-zinc-700 px-3 py-2 text-xs text-zinc-100 hover:bg-zinc-800">
+                        <button type="button" data-app-action="create-group-chat" class="inline-flex items-center gap-2 rounded border border-zinc-700 px-3 py-2 text-xs text-zinc-100 hover:bg-zinc-800">
                             <i class="fa-solid fa-plus" aria-hidden="true"></i> <?= $tr('ui.new_group') ?>
                         </button>
                     </div>
                     <div id="chat-sidebar-list" class="space-y-1 overflow-y-auto min-h-0"></div>
                 </nav>
+                <?php if (Setting::get('documents_enabled') === '1'): ?>
+                    <a id="documents-sidebar-link" href="<?= htmlspecialchars(base_url('/documents'), ENT_QUOTES, 'UTF-8') ?>"
+                       class="conversation-switcher-button"<?= parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) === base_path('/documents') ? ' aria-current="page"' : '' ?>>
+                        <i class="fa-solid fa-folder-open" aria-hidden="true"></i>
+                        <span><?= $tr('documents.title') ?></span>
+                    </a>
+                <?php endif; ?>
                 <div id="chat-sidebar-custom-controls" class="hidden space-y-2">
-                    <div id="chat-sidebar-custom-count" class="px-1 text-xs uppercase tracking-wide text-zinc-500"><?= $tr('ui.custom_0_8') ?></div>
-                    <div id="chat-sidebar-custom-help" class="px-1 text-xs text-zinc-500"><?= $tr('ui.add_a_chat_to_custom_by') ?></div>
+                    <div id="chat-sidebar-custom-count" class="px-1 text-xs uppercase tracking-wide text-zinc-500"></div>
+                    <div class="px-1 text-xs text-zinc-500"><?= $tr('ui.sidebar_favorites_help') ?></div>
                 </div>
-                <div id="chat-sidebar-custom-menu" class="hidden fixed z-50 min-w-[14rem] bg-zinc-900 border border-zinc-700 rounded-xl p-1.5 shadow-lg">
-                    <button type="button" data-custom-menu-action="open" class="w-full text-left px-3 py-2 rounded-lg hover:bg-zinc-800 text-sm whitespace-nowrap"><?= $tr('ui.open_in_new_tab') ?></button>
-                    <button type="button" data-custom-menu-action="add" class="w-full text-left px-3 py-2 rounded-lg hover:bg-zinc-800 text-sm whitespace-nowrap"><?= $tr('ui.add_to_custom') ?></button>
-                    <button type="button" data-custom-menu-action="copy-link" class="w-full text-left px-3 py-2 rounded-lg hover:bg-zinc-800 text-sm whitespace-nowrap"><?= $tr('ui.copy_link_to_group') ?></button>
-                    <button type="button" data-custom-menu-action="copy-number" class="w-full text-left px-3 py-2 rounded-lg hover:bg-zinc-800 text-sm whitespace-nowrap"><?= $tr('ui.copy_group_number') ?></button>
-                    <button type="button" data-custom-menu-action="remove" class="w-full text-left px-3 py-2 rounded-lg hover:bg-zinc-800 text-sm text-red-300 whitespace-nowrap"><?= $tr('ui.remove_from_custom_list') ?></button>
+                <div id="chat-sidebar-custom-menu" class="hidden fixed z-50 min-w-[14rem] bg-zinc-900 border border-zinc-700 rounded-md p-1.5 shadow-lg">
+                    <button type="button" data-custom-menu-action="open" class="w-full text-left px-3 py-2 rounded hover:bg-zinc-800 text-sm whitespace-nowrap"><?= $tr('ui.open_in_new_tab') ?></button>
+                    <button type="button" data-custom-menu-action="add" class="w-full text-left px-3 py-2 rounded hover:bg-zinc-800 text-sm whitespace-nowrap"><?= $tr('ui.add_to_favorites') ?></button>
+                    <button type="button" data-custom-menu-action="copy-link" class="w-full text-left px-3 py-2 rounded hover:bg-zinc-800 text-sm whitespace-nowrap"><?= $tr('ui.copy_link_to_group') ?></button>
+                    <button type="button" data-custom-menu-action="copy-number" class="w-full text-left px-3 py-2 rounded hover:bg-zinc-800 text-sm whitespace-nowrap"><?= $tr('ui.copy_group_number') ?></button>
+                    <button type="button" data-custom-menu-action="remove" class="w-full text-left px-3 py-2 rounded hover:bg-zinc-800 text-sm text-red-300 whitespace-nowrap"><?= $tr('ui.remove_favorite') ?></button>
                 </div>
             </div>
-            <div class="p-4 border-t border-zinc-700 text-sm text-zinc-400">
+            <div class="sidebar-account p-4 border-t border-zinc-700 text-sm text-zinc-400">
                 <?php $currentUserAvatarUrl = User::avatarUrl($currentUser); ?>
                 <details id="account-menu" class="relative">
-                    <summary class="flex items-center gap-3 cursor-pointer hover:bg-zinc-800/40 rounded-xl p-2 transition"
+                    <summary class="flex items-center gap-3 cursor-pointer hover:bg-zinc-800/40 rounded p-2 transition"
                              aria-label="<?= $tr('ui.account_menu', ['username' => $currentUser->username]) ?>">
                         <?php if ($currentUserAvatarUrl): ?>
                             <img src="<?= htmlspecialchars($currentUserAvatarUrl, ENT_QUOTES, 'UTF-8') ?>" alt="" class="w-10 h-10 shrink-0 rounded-full object-cover border border-zinc-700">
@@ -295,14 +311,14 @@ $initialTheme = $displayFormats['theme'] === 'system' ? 'dark' : $displayFormats
                         </span>
                         <i class="fa fa-chevron-up text-xs" aria-hidden="true"></i>
                     </summary>
-                    <div class="absolute bottom-full left-0 right-0 z-40 mb-2 p-2 rounded-xl border border-zinc-700 bg-zinc-900 shadow-lg">
+                    <div class="absolute bottom-full left-0 right-0 z-40 mb-2 p-2 rounded border border-zinc-700 bg-zinc-900 shadow-lg">
                         <a href="<?= htmlspecialchars(base_url('/u/' . User::formatUserNumber($currentUser->user_number)), ENT_QUOTES, 'UTF-8') ?>"
-                           class="flex items-center gap-2 px-3 py-3 rounded-lg text-zinc-100 hover:bg-zinc-800">
+                           class="flex items-center gap-2 px-3 py-3 rounded text-zinc-100 hover:bg-zinc-800">
                             <i class="fa-regular fa-user" aria-hidden="true"></i> <?= $tr('ui.view_profile') ?>
                         </a>
                         <form method="post" action="<?= htmlspecialchars(base_path('/logout'), ENT_QUOTES, 'UTF-8') ?>">
                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
-                            <button type="submit" class="w-full flex items-center gap-2 px-3 py-3 rounded-lg text-red-300 hover:bg-zinc-800">
+                            <button type="submit" class="w-full flex items-center gap-2 px-3 py-3 rounded text-red-300 hover:bg-zinc-800">
                                 <i class="fa fa-right-from-bracket" aria-hidden="true"></i> <?= $tr('ui.sign_out') ?>
                             </button>
                         </form>
@@ -317,24 +333,24 @@ $initialTheme = $displayFormats['theme'] === 'system' ? 'dark' : $displayFormats
                             </span>
                             <i class="fa fa-chevron-up text-[10px] text-zinc-500"></i>
                         </button>
-                        <div id="status-menu" class="hidden absolute bottom-full mb-2 left-0 w-44 bg-zinc-900 border border-zinc-700 rounded-xl p-2 space-y-1 z-30">
-                            <button type="button" class="w-full text-left px-3 py-2 rounded-lg hover:bg-zinc-800 flex items-center justify-between" data-status-choice="online">
+                        <div id="status-menu" class="hidden absolute bottom-full mb-2 left-0 w-44 bg-zinc-900 border border-zinc-700 rounded p-2 space-y-1 z-30">
+                            <button type="button" class="w-full text-left px-3 py-2 rounded hover:bg-zinc-800 flex items-center justify-between" data-status-choice="online">
                                 <span class="flex items-center gap-2"><span class="presence-dot inline-block w-2 h-2 rounded-full bg-emerald-500"></span><?= $tr('ui.online') ?></span>
                                 <i class="fa fa-check text-xs text-emerald-400 hidden" data-status-check="online"></i>
                             </button>
-                            <button type="button" class="w-full text-left px-3 py-2 rounded-lg hover:bg-zinc-800 flex items-center justify-between" data-status-choice="busy">
+                            <button type="button" class="w-full text-left px-3 py-2 rounded hover:bg-zinc-800 flex items-center justify-between" data-status-choice="busy">
                                 <span class="flex items-center gap-2"><span class="presence-dot inline-block w-2 h-2 rounded-full bg-amber-500"></span><?= $tr('ui.busy') ?></span>
                                 <i class="fa fa-check text-xs text-amber-400 hidden" data-status-check="busy"></i>
                             </button>
-                            <button type="button" class="w-full text-left px-3 py-2 rounded-lg hover:bg-zinc-800 flex items-center justify-between" data-status-choice="offline">
+                            <button type="button" class="w-full text-left px-3 py-2 rounded hover:bg-zinc-800 flex items-center justify-between" data-status-choice="offline">
                                 <span class="flex items-center gap-2"><span class="presence-dot inline-block w-2 h-2 rounded-full bg-red-500"></span><?= $tr('ui.offline') ?></span>
                                 <i class="fa fa-check text-xs text-red-400 hidden" data-status-check="offline"></i>
                             </button>
-                            <button type="button" id="enable-system-pause" class="hidden w-full text-left px-3 py-2 rounded-lg hover:bg-zinc-800 text-sm"><?= $tr('ui.enable_system_pause') ?></button>
+                            <button type="button" id="enable-system-pause" class="hidden w-full text-left px-3 py-2 rounded hover:bg-zinc-800 text-sm"><?= $tr('ui.enable_system_pause') ?></button>
                         </div>
                     </div>
                     <a href="<?= htmlspecialchars(base_url('/settings'), ENT_QUOTES, 'UTF-8') ?>" class="text-zinc-300 hover:text-zinc-100"><i class="fa fa-cog"></i> <?= $tr('ui.settings') ?></a>
-                    <button type="button" id="notification-history-launcher" class="ml-auto h-8 w-8 shrink-0 items-center justify-center rounded-lg text-zinc-300 hover:bg-zinc-800"
+                    <button type="button" id="notification-history-launcher" class="ml-auto h-8 w-8 shrink-0 items-center justify-center rounded text-zinc-300 hover:bg-zinc-800"
                             aria-label="<?= $tr('ui.toggle_notification_history') ?>" aria-controls="notification-history-list" aria-expanded="false">
                         <i class="fa-regular fa-bell" aria-hidden="true"></i>
                     </button>
@@ -359,23 +375,6 @@ $initialTheme = $displayFormats['theme'] === 'system' ? 'dark' : $displayFormats
             <ul id="chat-switcher-results"></ul>
         </dialog>
         <?php require __DIR__ . '/../partials/thread-dialog.php'; ?>
-        <div id="sidebar-custom-rename-modal" class="hidden fixed inset-0 bg-black/70 z-50 p-4 md:p-6" aria-hidden="true">
-            <div class="h-full w-full flex items-center justify-center">
-                <div class="w-full max-w-md bg-zinc-900 border border-zinc-700 rounded-2xl shadow-2xl p-6" role="dialog" aria-modal="true" aria-labelledby="sidebar-custom-rename-title">
-                    <h2 id="sidebar-custom-rename-title" class="text-lg font-semibold text-zinc-100"><?= $tr('ui.rename_custom_category') ?></h2>
-                    <p class="mt-2 text-sm text-zinc-400"><?= $tr('ui.choose_a_category_name_leave_blank') ?></p>
-                    <form id="sidebar-custom-rename-form" class="mt-4 space-y-4">
-                        <label for="sidebar-custom-rename-input" class="block text-sm text-zinc-300"><?= $tr('ui.category_name') ?></label>
-                        <input type="text" id="sidebar-custom-rename-input" class="w-full bg-zinc-800 border border-zinc-700 rounded-xl px-4 py-2.5 text-zinc-100" placeholder="<?= $tr('ui.custom') ?>" maxlength="10">
-                        <div class="flex items-center justify-end gap-3">
-                            <button type="button" id="sidebar-custom-rename-cancel" class="px-4 py-2 rounded-xl bg-zinc-800 border border-zinc-700 hover:bg-zinc-700 text-zinc-200"><?= $tr('ui.cancel') ?></button>
-                            <button type="submit" id="sidebar-custom-rename-submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white"><?= $tr('ui.save') ?></button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-
         <aside id="notification-history-panel" class="notification-history-empty w-20 shrink-0 border-l border-zinc-800 bg-zinc-900/90 flex flex-col"
                aria-label="<?= $tr('ui.notifications') ?>" inert>
             <div class="p-4 border-b border-zinc-700 flex shrink-0 items-center justify-center" id="notification-history-header">
@@ -580,7 +579,7 @@ $initialTheme = $displayFormats['theme'] === 'system' ? 'dark' : $displayFormats
         </div>
     </div>
     <?php else: ?>
-    <div class="min-h-[100dvh] flex items-start sm:items-center justify-center px-4 py-6 sm:py-8">
+    <div class="guest-shell min-h-[100dvh] flex items-start sm:items-center justify-center px-4 py-6 sm:py-8">
         <div class="w-full max-w-md">
             <div class="text-center mb-6">
                 <div class="inline-flex items-center gap-2 text-2xl font-bold">
@@ -630,10 +629,16 @@ $initialTheme = $displayFormats['theme'] === 'system' ? 'dark' : $displayFormats
         </div>
     </div>
     <?php if ($currentUser): ?>
+    <div id="server-connection-loading" class="hidden" role="status" aria-hidden="true">
+        <span class="connection-loading-art" aria-hidden="true">
+            <img src="<?= \Causette\View\AssetUrl::html('/assets/img/connection-loading.png') ?>" width="48" height="48" alt="">
+        </span>
+        <p><?= $tr('ui.connecting_to_server') ?></p>
+    </div>
     <div id="server-connection-overlay" class="hidden fixed inset-0 bg-black/90 z-[9998] flex items-center justify-center p-4 md:p-6" aria-hidden="true">
         <div class="w-full max-w-md bg-zinc-900 p-8 rounded-3xl border border-zinc-700 text-center shadow-2xl">
             <div class="mb-4 text-4xl text-amber-400"><i class="fa-solid fa-triangle-exclamation"></i></div>
-            <h2 class="text-2xl font-bold mb-2 text-zinc-100"><?= $tr('ui.unable_to_connect_to_server') ?></h2>
+            <h2 class="text-2xl font-bold mb-2 text-zinc-100" role="alert"><?= $tr('ui.unable_to_connect_to_server') ?></h2>
             <p class="text-zinc-400 mb-5"><?= $tr('ui.we_lost_connection_and_are_trying') ?></p>
             <ul class="text-left text-sm text-zinc-300 space-y-2 mb-6">
                 <li class="flex items-start gap-2"><i class="fa-solid fa-circle-check mt-1 text-zinc-500 text-[10px]"></i><span><?= $tr('ui.check_your_internet_connection') ?></span></li>

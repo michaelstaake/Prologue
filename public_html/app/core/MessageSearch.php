@@ -9,6 +9,8 @@ use Database;
 use DateTimeImmutable;
 use DateTimeZone;
 
+require_once __DIR__ . '/ThreadReplies.php';
+
 final class MessageSearch
 {
     private const MODIFIERS = 'from|in|before|after|on';
@@ -81,27 +83,44 @@ final class MessageSearch
             $conditions .= ' AND m.id IN (' . implode(', ', array_fill(0, count($savedIds), '?')) . ')';
             $parameters = [...$parameters, ...$savedIds];
         }
-        // Only fixed predicates and generated placeholders form the SQL. Search text always remains a bound value.
-        $scope = "FROM messages m JOIN chats c ON c.id = m.chat_id
-            JOIN chat_members cm ON cm.chat_id = c.id AND cm.user_id = ?
-            JOIN users u ON u.id = m.user_id WHERE $conditions";
+        $matchingSender = "JOIN users u ON u.id = m.user_id WHERE $conditions";
+        $messageScope = "FROM messages m JOIN chats c ON c.id = m.chat_id
+            JOIN chat_members cm ON cm.chat_id = c.id AND cm.user_id = ? $matchingSender";
         if (Chat::supportsSoftDelete()) {
-            $scope .= ' AND c.deleted_at IS NULL';
+            $messageScope .= ' AND c.deleted_at IS NULL';
+        }
+        $counts = "SELECT COUNT(*) AS total $messageScope";
+        $hits = "SELECT m.id AS message_id, NULL AS thread_reply_id, m.created_at $messageScope";
+        $bindings = [$userId, ...$parameters];
+        if ($savedIds === null) {
+            $replyScope = ThreadReplies::MEMBER_ROOTS_SQL . " JOIN thread_replies m ON m.root_id = root.id $matchingSender";
+            $counts .= " UNION ALL SELECT COUNT(*) AS total $replyScope";
+            $hits .= " UNION ALL SELECT m.root_id, m.id, m.created_at $replyScope";
+            $bindings = [...$bindings, ...$bindings];
         }
         $perPage = 10;
-        $total = (int)Database::query('SELECT COUNT(*) ' . $scope, [$userId, ...$parameters])->fetchColumn();
+        $total = (int)Database::query("SELECT SUM(total) FROM ($counts) AS match_counts", $bindings)->fetchColumn();
         $totalPages = max(1, (int)ceil($total / $perPage));
         $page = max(1, min($page, $totalPages));
         $offset = ($page - 1) * $perPage;
         $titleField = $supportsChatTitle ? 'c.title' : 'NULL';
-        $query = "SELECT m.id AS message_id, m.content, m.created_at, m.user_id AS sender_id, m.bot_name,
+        // Sort IDs and timestamps together, then load the text and metadata for the requested page.
+        $query = "SELECT CASE WHEN hit.thread_reply_id IS NULL THEN root.id END AS message_id,
+                CASE WHEN hit.thread_reply_id IS NOT NULL THEN root.id END AS thread_root_id,
+                hit.thread_reply_id, COALESCE(reply.content, root.content) AS content, hit.created_at, u.id AS sender_id,
+                CASE WHEN hit.thread_reply_id IS NULL THEN root.bot_name END AS bot_name,
                 u.username AS sender_username, u.email AS sender_email, u.user_number AS sender_user_number,
                 u.avatar_filename AS sender_avatar_filename, c.id AS chat_id, c.chat_number, c.type AS chat_type,
                 $titleField AS chat_custom_title,
                 (SELECT u2.username FROM chat_members cm2 JOIN users u2 ON u2.id = cm2.user_id
                  WHERE cm2.chat_id = c.id AND cm2.user_id != ? ORDER BY cm2.joined_at ASC LIMIT 1) AS other_username
-            $scope ORDER BY m.created_at DESC, m.id DESC LIMIT $perPage OFFSET $offset";
-        $rows = Database::query($query, [$userId, $userId, ...$parameters])->fetchAll();
+            FROM ($hits ORDER BY created_at DESC, message_id DESC, thread_reply_id DESC LIMIT $perPage OFFSET $offset) AS hit
+            JOIN messages root ON root.id = hit.message_id
+            LEFT JOIN thread_replies reply ON reply.id = hit.thread_reply_id
+            JOIN users u ON u.id = COALESCE(reply.user_id, root.user_id)
+            JOIN chats c ON c.id = root.chat_id
+            ORDER BY hit.created_at DESC, hit.message_id DESC, hit.thread_reply_id DESC";
+        $rows = Database::query($query, [$userId, ...$bindings])->fetchAll();
         return ['rows' => $rows, 'total' => $total, 'total_pages' => $totalPages, 'page' => $page];
     }
 

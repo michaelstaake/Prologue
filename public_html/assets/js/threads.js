@@ -49,6 +49,7 @@ function bindThreadDialog() {
         const followVersion = state.followVersion;
         state.request = request;
         const query = new URLSearchParams();
+        if (direction === 'initial' && state.replyId) query.set('reply', String(state.replyId));
         if (direction === 'earlier') query.set('before', replies.firstElementChild?.dataset.threadReply || '');
         if (direction === 'later') query.set('after', String(state.latest));
         try {
@@ -85,7 +86,17 @@ function bindThreadDialog() {
             data.replies.forEach(addReply);
             if (direction !== 'earlier') {
                 state.latest = data.replies.at(-1)?.id ?? state.latest;
-                if (atBottom || direction === 'initial') history.scrollTop = history.scrollHeight;
+                if (direction === 'initial' && state.replyId) {
+                    const target = replies.querySelector(`[data-thread-reply="${state.replyId}"]`);
+                    if (target) {
+                        target.setAttribute('aria-current', 'true');
+                        target.tabIndex = -1;
+                        target.focus({preventScroll: true});
+                        target.scrollIntoView({block: 'center'});
+                    }
+                } else if (direction === 'initial' || (atBottom && !state.replyId)) {
+                    history.scrollTop = history.scrollHeight;
+                }
             } else {
                 history.scrollTop += history.scrollHeight - previousHeight;
             }
@@ -101,11 +112,11 @@ function bindThreadDialog() {
         }
     }
 
-    function openThread(id) {
+    function openThread(id, replyId = null) {
         const chatId = Number(currentChat?.id);
         if (!Number.isSafeInteger(id) || id <= 0 || !(chatId > 0) || dialog.open) return;
         reset();
-        const state = {id, chatId, latest: 0, request: null, pending: null, followVersion: 0};
+        const state = {id, chatId, replyId, latest: 0, request: null, pending: null, followVersion: 0};
         current = state;
         root.replaceChildren();
         replies.replaceChildren();
@@ -124,7 +135,9 @@ function bindThreadDialog() {
     }
 
     function openFromLocation() {
-        openThread(Number(new URLSearchParams(location.search).get('thread')));
+        const params = new URLSearchParams(location.search);
+        const replyId = Number(params.get('reply'));
+        openThread(Number(params.get('thread')), Number.isSafeInteger(replyId) && replyId > 0 ? replyId : null);
     }
 
     document.addEventListener('click', event => {
