@@ -1,6 +1,6 @@
 # Causette
 
-Causette is a self-hosted chat app for shared hosting. It supports direct and group conversations, posts, polls, file sharing, and browser-based voice and video calls with screen sharing.
+Causette gives groups a place to talk, share files, and store documents on a standard web hosting plan. You can install it yourself using a browser and your hosting panel. It supports direct and group conversations, posts, polls, and browser-based voice and video calls with screen sharing.
 
 ## What's new in Causette 2
 
