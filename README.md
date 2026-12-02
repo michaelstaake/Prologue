@@ -42,4 +42,4 @@ To translate Causette with Poedit, see the [translation contributor guide](docs/
 
 ## License and upstream
 
-Causette is a hardened fork of [Prologue v1.0.1](https://github.com/michaelstaake/Prologue) by Michael Staake and contributors. See [LICENSE](LICENSE) for the GPL terms, the source notices for component credits and the [branding record](docs/branding.md) for compatibility references.
+Causette is a hardened fork of [Prologue v1.0.1](https://github.com/michaelstaake/Prologue) by Michael Staake and contributors. Version 2 substantially expands the fork with message threads, shared documents, and drafts that sync across browsers. See [LICENSE](LICENSE) for the GPL terms, the source notices for component credits and the [branding record](docs/branding.md) for compatibility references.
