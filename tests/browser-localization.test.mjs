@@ -165,18 +165,31 @@ test('message search opens ordinary messages and exact thread replies inside the
     assert.match(results.innerHTML, /search_thread_reply/);
 });
 
-test('a thread reply deep link requests the matching reply and brings it into view', async () => {
+test('a thread reply deep link focuses the reply and polling updates text without replacing attachments', async () => {
     const nodes = new Map();
     let scrolledReply;
     function element() {
         return {
             dataset: {},
             children: [],
-            setAttribute() {},
+            attributes: {},
+            setAttribute(name, value) { this.attributes[name] = value; },
+            getAttribute(name) { return this.attributes[name]; },
             addEventListener() {},
-            append(...children) { this.children.push(...children); },
+            contains(node) { return this.children.includes(node); },
+            append(...children) {
+                for (const child of children) {
+                    if (typeof child === 'object') child.parent = this;
+                    this.children.push(child);
+                }
+            },
             replaceChildren(...children) { this.children = children; },
-            insertBefore(child) { this.children.push(child); },
+            insertBefore(child) { child.parent = this; this.children.push(child); },
+            replaceWith(node) {
+                node.parent = this.parent;
+                this.parent.children[this.parent.children.indexOf(this)] = node;
+            },
+            remove() { this.parent.children = this.parent.children.filter(child => child !== this); },
             querySelector(selector) {
                 const existing = /^\[data-thread-reply="(\d+)"\]$/.exec(selector)?.[1];
                 if (existing) return this.children.find(child => child.dataset.threadReply === existing);
@@ -191,23 +204,28 @@ test('a thread reply deep link requests the matching reply and brings it into vi
     const dialog = element();
     dialog.querySelector('[data-thread-form]').elements = { content: element() };
     const urls = [];
+    let poll;
+    const attachments = [{ original_name: 'fixture.png', is_deleted: true }];
+    let refreshed = [{ id: 12, content: 'Updated reply', edited_at: '2026-12-03', attachments }];
     const context = createContext({
-        document: { getElementById: () => dialog, createElement: element, addEventListener() {} },
+        document: { getElementById: () => dialog, createElement: element, addEventListener() {}, visibilityState: 'visible' },
         location: { search: '?thread=5&reply=12' },
         AbortController, URLSearchParams, queueMicrotask,
-        setInterval: () => 1,
+        setInterval: callback => { poll = callback; return 1; },
         registerRouteLifecycleHook() {},
         appPath: path => `/discussion${path}`,
         uiText: key => key,
         currentChat: { id: 8 },
         formatCompactMessageTimestamp: text => text,
         decodeStoredMentionsToPlainText: text => text,
+        normalizeAttachment: value => value,
         fetch: async url => {
             urls.push(url);
             return { ok: true, json: async () => ({
                 chat_id: 8,
                 root: { id: 5, content: 'Roadmap' },
-                replies: [{ id: 12, content: 'First reply' }],
+                replies: urls.length === 1 ? [{ id: 12, content: 'First reply', attachments }] : [],
+                refreshed: urls.length === 1 ? [] : refreshed,
             }) };
         },
     });
@@ -216,6 +234,100 @@ test('a thread reply deep link requests the matching reply and brings it into vi
     await new Promise(resolve => setImmediate(resolve));
     assert.deepEqual(urls, ['/discussion/api/threads/5?reply=12']);
     assert.equal(scrolledReply, '12');
+    const replies = dialog.querySelector('[data-thread-replies]');
+    const files = replies.children[0].children[2];
+    poll();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(urls[1], '/discussion/api/threads/5?after=12&refresh=12');
+    assert.equal(replies.children[0].children[1].textContent, 'Updated reply');
+    assert.equal(replies.children[0].getAttribute('aria-current'), 'true');
+    assert.equal(replies.children[0].children[2], files);
+    refreshed = [];
+    poll();
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(replies.children, []);
+});
+
+test('a stale reply deep link retries only its mounted thread and respects cancellation', async () => {
+    const rootData = { chat_id: 8, root: { id: 5, content: 'Roadmap' }, replies: [] };
+    const endpoint = '/discussion/api/threads/5';
+    const wait = () => new Promise(resolve => setImmediate(resolve));
+    const response = (status, data) => ({ status, ok: status === 200, json: async () => data });
+
+    function bind(fetchResponse) {
+        const nodes = new Map();
+        const urls = [];
+        let reset;
+        const element = () => ({
+            dataset: {}, children: [],
+            addEventListener() {},
+            setAttribute() {},
+            append(...items) { this.children.push(...items); },
+            replaceChildren(...items) { this.children = items; },
+        });
+        const dialog = Object.assign(element(), {
+            showModal() { this.open = true; },
+            close() { this.open = false; },
+            querySelector(selector) {
+                if (!nodes.has(selector)) nodes.set(selector, element());
+                return nodes.get(selector);
+            },
+        });
+        const form = dialog.querySelector('[data-thread-form]');
+        form.elements = { content: element() };
+        form.querySelector = selector => selector === 'button[type="submit"]' ? element() : null;
+        const context = createContext({
+            document: { getElementById: () => dialog, createElement: element, addEventListener() {} },
+            location: { search: '?thread=5&reply=12' },
+            AbortController, URLSearchParams, queueMicrotask,
+            setInterval: () => 1,
+            clearInterval() {},
+            registerRouteLifecycleHook(type, callback) { if (type === 'before') reset = callback; },
+            appPath: path => `/discussion${path}`,
+            uiText: key => key,
+            uiActionError: (_error, key) => key,
+            currentChat: { id: 8 },
+            formatCompactMessageTimestamp: text => text,
+            decodeStoredMentionsToPlainText: text => text,
+            fetch: async (url, {signal}) => {
+                urls.push(url);
+                return fetchResponse(url, signal);
+            },
+        });
+        runInContext(threads, context);
+        context.bindThreadDialog();
+        return { urls, dialog, reset };
+    }
+
+    const found = bind(url => url.endsWith('?reply=12') ? response(404, {}) : response(200, rootData));
+    await wait();
+    assert.deepEqual(found.urls, [endpoint + '?reply=12', endpoint]);
+    assert.equal(found.dialog.dataset.loadedThreadId, '5');
+
+    const refused = bind(() => response(403, {}));
+    await wait();
+    assert.deepEqual(refused.urls, [endpoint + '?reply=12']);
+    assert.equal(refused.dialog.dataset.loadedThreadId, undefined);
+
+    const mismatched = bind(url => url.endsWith('?reply=12') ? response(404, {}) : response(200, {...rootData, chat_id: 9}));
+    await wait();
+    assert.deepEqual(mismatched.urls, [endpoint + '?reply=12', endpoint]);
+    assert.equal(mismatched.dialog.dataset.loadedThreadId, undefined);
+
+    let finishFallback;
+    let fallbackSignal;
+    const departed = bind((url, signal) => {
+        if (url.endsWith('?reply=12')) return response(404, {});
+        fallbackSignal = signal;
+        return new Promise(resolve => { finishFallback = resolve; });
+    });
+    await wait();
+    assert.deepEqual(departed.urls, [endpoint + '?reply=12', endpoint]);
+    departed.reset();
+    assert.equal(fallbackSignal.aborted, true);
+    finishFallback(response(200, rootData));
+    await wait();
+    assert.equal(departed.dialog.dataset.loadedThreadId, undefined);
 });
 
 test('user search shows the appropriate localized direct message or friend action', () => {

@@ -41,19 +41,43 @@ class WebPushService
     public static function sendForNotification(int $userId, string $type, ?PushTransport $transport = null): void
     {
         $type = strtolower(trim($type));
-        if ($userId < 1 || self::$attempts >= self::MAX_ATTEMPTS_PER_REQUEST
-            || (self::$deadlineNs !== null && hrtime(true) >= self::$deadlineNs)
-            || !in_array($type, ['message', 'poke'], true)
+        if ($userId < 1 || !self::hasDeliveryBudget() || !in_array($type, ['message', 'poke'], true)
             || Setting::get('web_push_notifications_' . $userId) !== '1' || !self::isConfigured()
         ) {
             return;
         }
 
         self::$deadlineNs ??= hrtime(true) + self::REQUEST_BUDGET_NS;
+        self::sendToSubscriptions(PushSubscription::getActiveForUser($userId), self::allowedProviders(), $transport);
+    }
+
+    /** @param list<int> $userIds Authorized recipients of the persisted in-app notice */
+    public static function sendForThreadRecipients(array $userIds, ?PushTransport $transport = null): void
+    {
+        if ($userIds === [] || !self::hasDeliveryBudget() || !self::isConfigured()) {
+            return;
+        }
+
+        self::$deadlineNs ??= hrtime(true) + self::REQUEST_BUDGET_NS;
         $providers = self::allowedProviders();
+        $subscriptions = PushSubscription::getActiveForUsers(
+            $userIds, self::MAX_ATTEMPTS_PER_REQUEST - self::$attempts, PushEndpoint::providerHostFilter($providers),
+        );
+        self::sendToSubscriptions($subscriptions, $providers, $transport);
+    }
+
+    private static function hasDeliveryBudget(): bool
+    {
+        return self::$attempts < self::MAX_ATTEMPTS_PER_REQUEST
+            && (self::$deadlineNs === null || hrtime(true) < self::$deadlineNs);
+    }
+
+    /** @param list<object> $subscriptions */
+    private static function sendToSubscriptions(array $subscriptions, array $providers, ?PushTransport $transport): void
+    {
         $transport ??= new PushTransport();
-        foreach (PushSubscription::getActiveForUser($userId) as $subscription) {
-            if (self::$attempts >= self::MAX_ATTEMPTS_PER_REQUEST || hrtime(true) >= self::$deadlineNs) {
+        foreach ($subscriptions as $subscription) {
+            if (!self::hasDeliveryBudget()) {
                 return;
             }
             self::$attempts++;

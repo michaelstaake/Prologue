@@ -3,8 +3,8 @@ set -eu
 
 run_php_checks() {
     for name in chat-bootstrap mfa-delivery installer-authorization installer-keys \
-        update-authorization password-reset-request message-response message-mutation message-search-filters reaction-catalog attachment-access poll-draft call-video-preferences composer-draft composer-draft-schema documents-schema documents-view \
-        request-origin web-push-delivery push-subscription-policy localization localization-surfaces display-theme error-localization notification-localization \
+        update-authorization password-reset-request message-response message-mutation message-search-filters reaction-catalog attachment-access poll-draft call-video-preferences composer-draft composer-draft-schema documents-schema documents-view conversation-unread \
+        followed-threads thread-media-schema request-origin web-push-delivery push-subscription-policy localization localization-surfaces display-theme error-localization notification-localization \
         smtp-test-localization call-history-localization settings-autosave; do
         php -d session.save_path=/tmp "/tmp/project/tests/$name.test.php"
     done

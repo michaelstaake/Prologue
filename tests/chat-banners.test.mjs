@@ -5,6 +5,7 @@ import { createContext, runInContext } from 'node:vm';
 
 const source = readFileSync(new URL('../public_html/assets/js/chat.js', import.meta.url), 'utf8');
 const drafts = readFileSync(new URL('../public_html/assets/js/composer-drafts.js', import.meta.url), 'utf8');
+const fileExtensions = readFileSync(new URL('../public_html/assets/js/file-extensions.js', import.meta.url), 'utf8');
 
 function node(tagName) {
     const classes = new Set();
@@ -79,6 +80,7 @@ function fixture(i18n = {}) {
         formatTimelineTimestamp: (value) => value,
         normalizeChatType: (type) => type,
     });
+    runInContext(fileExtensions, context);
     runInContext(source, context);
     runInContext(drafts, context);
     context.canCurrentUserPinMessages = () => true;
@@ -555,14 +557,17 @@ test('a file drag highlights only a writable conversation and drops into its att
     const uploads = [];
     const send = node('button');
     element('message-form').querySelector = () => send;
-    Object.assign(input, { isConnected: true, closest: () => view, dataset: { maxCount: '12' } });
+    Object.assign(input, { isConnected: true, accept: '.png,.jpg', closest: () => view, dataset: { maxCount: '12' } });
     view.dataset.chatId = '1';
     view.addEventListener = (name, action) => listeners.set(name, action);
     view.contains = (target) => target === input;
     view.querySelector = (selector) => element(selector.slice(1));
-    for (const id of ['attachments-toggle', 'attachments-select-button', 'attachments-list', 'attachments-file-input']) {
+    for (const id of ['attachments-toggle', 'attachments-select-button', 'attachments-list']) {
         element(id).addEventListener = () => {};
     }
+    input.addEventListener = (name, action) => listeners.set(`file-${name}`, action);
+    const composer = element('message-input');
+    composer.addEventListener = (name, action) => listeners.set(`composer-${name}`, action);
     context.document.addEventListener = () => {};
     context.pendingAttachments = [];
     context.renderPendingAttachmentList = () => {};
@@ -570,11 +575,15 @@ test('a file drag highlights only a writable conversation and drops into its att
     context.AbortController = AbortController;
     let resolveUpload;
     let updateUploadProgress;
+    let uploadAccepted = true;
     context.uploadAttachmentFile = async (file, chat, input, onProgress) => {
         uploads.push([file.name, chat.id]);
         updateUploadProgress = onProgress;
         if (file.name === 'First.png') await new Promise(resolve => { resolveUpload = resolve; });
+        return uploadAccepted;
     };
+    const submissionRequests = [];
+    element('message-form').requestSubmit = () => submissionRequests.push(composer.value);
     drawer.classList.add('hidden');
     context.bindAttachmentsDrawer();
 
@@ -599,6 +608,15 @@ test('a file drag highlights only a writable conversation and drops into its att
     listeners.get('dragleave')({ ...event, relatedTarget: null });
     assert.equal(view.classList.contains('file-drop-active'), false);
 
+    const invalid = { name: 'Report.png.disabled', type: 'image/png', size: 100 };
+    await listeners.get('drop')({ ...event, dataTransfer: { files: [second, invalid], types: ['Files'] } });
+    assert.deepEqual(uploads, [], 'Reject the entire mixed drop before opening any upload request');
+    assert.equal(element('attachment-upload-error').textContent, 'attachment_invalid_type');
+    input.files = [invalid];
+    await listeners.get('file-change')();
+    assert.deepEqual(uploads, [], 'Selecting the unavailable extension also skips the request');
+    assert.equal(element('attachment-upload-error').textContent, 'attachment_invalid_type');
+
     listeners.get('dragover')(event);
     const drop = listeners.get('drop')(event);
     assert.equal(prevented, true);
@@ -616,18 +634,29 @@ test('a file drag highlights only a writable conversation and drops into its att
     element('message-input').value = 'Caption entered while uploading';
     await context.submitChatMessage(element('message-form'));
     assert.equal(element('messages').children.length, 0, 'An early submission cannot split the batch');
+    let enterHandled = false;
+    listeners.get('composer-keydown')?.({ key: 'Enter', preventDefault() { enterHandled = true; } });
     resolveUpload();
     await drop;
+    assert.deepEqual(submissionRequests, ['Caption entered while uploading'], 'One Enter sends the caption once the server accepts the files');
+    assert.equal(enterHandled, true);
     assert.deepEqual(uploads, [['First.png', 1], ['Second.png', 1]]);
     assert.equal(send.disabled, false);
     assert.equal(element('attachment-upload-progress').classList.contains('hidden'), true);
+
+    uploadAccepted = false;
+    const failed = listeners.get('drop')(event);
+    listeners.get('composer-keydown')({ key: 'Enter', preventDefault() {} });
+    resolveUpload();
+    await failed;
+    assert.equal(submissionRequests.length, 1, 'An upload refusal leaves the caption unsent');
 
     context.currentChat.can_send_messages = false;
     listeners.get('dragover')(event);
     await listeners.get('drop')(event);
     assert.equal(event.dataTransfer.dropEffect, 'none');
     assert.equal(view.classList.contains('file-drop-active'), false);
-    assert.equal(uploads.length, 2);
+    assert.equal(uploads.length, 4);
 });
 
 test('an attachment response from a previous conversation leaves the current draft alone', async () => {

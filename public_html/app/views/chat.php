@@ -185,6 +185,7 @@ $renderStoredMentionsToPlain = static function (string $content, $mentionMap): s
             </button>
             <div id="chat-header-menu" class="hidden absolute top-full left-0 mt-2 min-w-44 bg-zinc-900 border border-zinc-700 rounded-xl shadow-2xl p-1 z-30">
                 <?php if ($canSetConversationNotifications): ?>
+                    <button type="button" data-chat-action="mark-unread" class="w-full text-left text-sm px-3 py-2 rounded-lg hover:bg-zinc-800"><?= $tr('ui.mark_conversation_unread') ?></button>
                     <?php $notificationMode = ConversationNotifications::mode((int)$chat->id, (int)$currentUserId); ?>
                     <div class="px-3 py-2 text-sm">
                         <label for="chat-notification-mode" class="block"><?= $tr('ui.chat_notification_mode') ?></label>

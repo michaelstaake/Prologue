@@ -81,17 +81,17 @@ Before reopening the site, verify that an old reaction is still displayed and a 
 
 Grant the scoped database user `ALTER` on `notifications`, and on `message_reactions` and `post_reactions` when upgrading from before 1.0.4. MySQL additionally requires `CREATE` and `INSERT` on each altered table. Ensure `CREATE` is available for `api_rate_limits` if that table is missing. [MySQL ALTER TABLE](https://dev.mysql.com/doc/refman/8.4/en/alter-table.html) · [MariaDB ALTER TABLE](https://mariadb.com/docs/server/reference/sql-statements/data-definition/alter/alter-table)
 
-## Update to Causette 2.0
+## Update to Causette 2
 
-Causette 2.0.0 uses schema 1.0.11 for shared document folders. The browser updater adds the folders and leaves existing files at the root. Follow the schema update steps below for an installation on 1.0.10 or earlier.
+Causette 2.0.1-dev.1 uses schema 1.0.12 for thread actions, manual unread markers and shared document display names. Existing replies and membership read cursors are retained. Existing documents keep using their filenames as labels until a display name is set. Causette 2.0.0 uses schema 1.0.11 for shared document folders. Upgrading from an earlier schema also adds the folders and leaves existing files at the root.
 
 Causette 2.0.0-dev.6 uses database schema 1.0.10. The browser updater creates the Documents table. Causette 2.0.0-dev.5 uses schema 1.0.9. Check the source marker against `compatible_database_versions` in the incoming package. Causette 1.2.7 uses schema 1.0.7. A site on 1.0.8 already has message threads and needs the draft table. Upgrades from 1.0.7 or earlier also provision the thread and follower tables.
 
 1. Rehearse the update and restore on a disposable HTTPS site. Restrict access through the hosting panel, let active requests finish and save a matching backup of the database, application and private storage.
-2. Through the hosting panel, grant `ALTER` on `documents` to the dedicated Causette database account when the table already exists. Keep the existing `CREATE`, `REFERENCES` and data access privileges. MySQL also requires `CREATE` and `INSERT` on the altered table and `REFERENCES` on the applicable parent tables, including `users` and `document_folders` for the shared library. Without `ALTER`, applying this update from schema 1.0.10 returns HTTP 503. Grant the privilege, then retry `/update` with the same package. Check the earlier migration sections for any additional grants required by the source version.
+2. Through the hosting panel, grant the dedicated Causette database account `ALTER` on `chat_members`, `thread_replies`, `attachments` and `documents`, and `CREATE` for `thread_reply_reactions`. MySQL also requires `CREATE` and `INSERT` on altered tables and `REFERENCES` on applicable parent tables, including `users` and `thread_replies` for these changes. Keep the existing data access privileges and check the earlier migration sections for any additional grants required by the source version.
 3. Install the verified package using the file manager, preserving live private storage and host settings. Allow operator access, sign in as a verified administrator and open `/update`. Reauthenticate with the form and confirm the backup within five minutes.
 4. If the operation stops, keep the site restricted and reopen `/update` with the same package. The updater checks the existing tables and advances the marker only after the required changes pass. If it reports an incompatible table, keep the site restricted and use the error information and matched backup to plan recovery.
-5. Confirm schema 1.0.11 in the database manager. On the rehearsal site, verify that files from the backup are still at the root and can be downloaded. Create a folder, move a test file into it, then delete the folder and check that the file reappears at the root. If upgrading from before 1.0.9, also verify existing replies and draft sync with a synthetic account. Remove temporary migration grants and reopen traffic after verification.
+5. Confirm schema 1.0.12 in the database manager. On the rehearsal site, download a document from the backup, give it a display name, and confirm the download still uses its filename. Check that existing replies remain accessible, mark a conversation unread, and use two synthetic accounts to test following and replying to a thread. If upgrading from before 1.0.11, also verify that backed-up files start at the root and can be moved into a folder. If upgrading from before 1.0.9, verify draft sync. Remove temporary migration grants and reopen traffic after verification.
 
 To roll back a schema-changing update, restore the previous application, database and private storage from the same backup point. Changes made after that point will be lost.
 
@@ -123,6 +123,8 @@ Keep a verified matching backup and restrict traffic as above. In `storage/integ
 Use the same backup point for the database, files and private configuration when recovering a site. Restoring that set also restores the recorded version. A schema-changing upgrade or an import from an older format needs its own migration and recovery procedure.
 
 ## Verify attachment access and account recovery
+
+When deleting an account with message retention, existing submitted attachments move to the disabled identity that retains the messages. Deleting without retention releases the affected private files and preserves files still used by a surviving deduplicated attachment. Large removals can require another submission after the first cleanup batch. If storage is unavailable, restore access to private storage before retrying.
 
 Administrators can enable XLS and XLSX under **Settings → Administration → Attachments**. Both formats are downloaded using their original filenames. The upload checks the detected [registered media type](https://www.iana.org/assignments/media-types) for the selected extension. Existing file-type settings are preserved.
 
@@ -188,6 +190,8 @@ Each installation uses its own service worker scope. For a mounted site, serve `
 Each account can register four devices. A permanently failed device can free a slot when a replacement registers. Existing registrations remain associated with their accounts. To replace an expired browser subscription or change the configured VAPID key, disable and re-enable push in that browser. Automatic registration refreshes preserve the retry cooldown.
 
 Push is best effort. Each request can attempt four deliveries across all recipients and the site can reserve 60 attempts per minute. The HTTP requests share a 2.5-second budget after dispatch begins, with a maximum of 1.2 seconds per connection attempt including its response. DNS resolution uses the hosting resolver and its timeout. Transient errors delay the next attempt for that device by at least 60 seconds. After three consecutive failures, the subscription needs replacement. Notifications still appear in Causette when these limits are reached.
+
+A reply in a followed thread can wake a subscribed browser and open that exact reply. The worker retrieves the most recent unread notification after waking, so several replies close together can result in one browser notification. Participants who leave the conversation or silence it stop receiving thread notifications.
 
 On a disposable installation, enable push in a browser and send a message from a second account. If a delivery is missed, the hosting database manager can show the last outcome in `push_subscriptions.last_http_status` and `last_error`. New delivery errors use fixed codes. Do not export endpoint columns or historical delivery logs in a diagnostic report. They may contain private subscription URLs. The update uses the existing database schema.
 

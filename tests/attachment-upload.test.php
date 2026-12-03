@@ -25,6 +25,18 @@ function base_url(string $path): string
     return $path;
 }
 
+final class Auth
+{
+    public static int $accountId = 1;
+
+    public static function requireAuth(): object { return self::user(); }
+    public static function user(): object { return (object)['id' => self::$accountId, 'role' => 'user']; }
+    public static function csrfValidate(): void
+    {
+        expectUpload(($_POST['csrf_token'] ?? null) === 'fixture-csrf', 'Expected the fixture form token.');
+    }
+}
+
 function expectUpload(bool $ok, string $message): void
 {
     if (!$ok) {
@@ -51,7 +63,9 @@ if (PHP_SAPI === 'cli-server') {
                 throw new LogicException('Could not inject a short write.');
             }
             try {
-                $response = Attachment::createPendingFromUpload((int)$_POST['chat'], $user, $_FILES['attachment']);
+                $threadRoot = (int)($_POST['thread_root_id'] ?? 0);
+                $response = Attachment::createPendingFromUpload((int)$_POST['chat'], $user, $_FILES['attachment'],
+                    threadRootId: $threadRoot === 0 ? null : $threadRoot);
             } finally {
                 if ($limited) {
                     posix_setrlimit(POSIX_RLIMIT_FSIZE, POSIX_RLIMIT_INFINITY, POSIX_RLIMIT_INFINITY);
@@ -66,7 +80,8 @@ if (PHP_SAPI === 'cli-server') {
 }
 
 function uploadFixture(
-    string $address, string $bytes, string $filename, int $user = 1, int $chat = 1, string $action = '', int $id = 0
+    string $address, string $bytes, string $filename, int $user = 1, int $chat = 1, string $action = '', int $id = 0,
+    int $threadRoot = 0
 ): array
 {
     $boundary = 'fixture-multipart-' . bin2hex(random_bytes(8));
@@ -74,6 +89,7 @@ function uploadFixture(
         . "--{$boundary}\r\nContent-Disposition: form-data; name=\"chat\"\r\n\r\n{$chat}\r\n"
         . "--{$boundary}\r\nContent-Disposition: form-data; name=\"action\"\r\n\r\n{$action}\r\n"
         . "--{$boundary}\r\nContent-Disposition: form-data; name=\"attachment_id\"\r\n\r\n{$id}\r\n"
+        . "--{$boundary}\r\nContent-Disposition: form-data; name=\"thread_root_id\"\r\n\r\n{$threadRoot}\r\n"
         . "--{$boundary}\r\nContent-Disposition: form-data; name=\"attachment\"; filename=\"{$filename}\"\r\n"
         . "Content-Type: application/octet-stream\r\n\r\n{$bytes}\r\n--{$boundary}--\r\n";
     $response = file_get_contents("http://{$address}/", false, stream_context_create(['http' => [
@@ -278,6 +294,73 @@ try {
         }
         expectUpload(uploadFixture($address, $pdf, 'unused.pdf', 1, 1, 'submit', $id)['status'] === 'submitted',
             'The authorized submission must succeed when the lock is available.');
+    });
+
+    $test('thread reply media scope, retry and deletion', static function () use ($address, $pdf, $application, $db, $files): void {
+        foreach (['models/Chat.php', 'models/Message.php', 'models/User.php'] as $source) {
+            require_once $application . $source;
+        }
+        $db->exec("INSERT INTO messages (id, chat_id, user_id, content) VALUES (2, 1, 1, 'Another root')");
+        $db->exec('INSERT INTO chat_members (chat_id, user_id) VALUES (1, 1), (1, 2)');
+        Setting::set('group_delete_window_1', 'forever');
+        $thread = uploadFixture($address, $pdf, 'thread.pdf', threadRoot: 1)['attachment'];
+        $ordinary = uploadFixture($address, $pdf . '% another PDF', 'message.pdf')['attachment'];
+        $threadId = $thread['id'];
+        $ordinaryId = $ordinary['id'];
+        expectUpload(array_map('intval', array_column(Attachment::listPendingForChatUser(1, 1), 'id')) === [$ordinaryId]
+            && array_map('intval', array_column(Attachment::listPendingForChatUser(1, 1, 1), 'id')) === [$threadId],
+            'Pending attachments must appear only in the composer that owns them.');
+        expectUpload(!Attachment::markPendingSubmitted(1, 1, 2, [$threadId]),
+            'The ordinary message composer cannot consume a thread upload.');
+        $response = new class extends ChatController {
+            public array $response = [];
+            protected function json($data, $status = 200) { $this->response = [$status, $data]; }
+        };
+        $requestId = 'c8cc6f7a-fdc7-4ea6-81ef-' . bin2hex(random_bytes(6));
+        $_POST = ['attachment_ids' => (string)$threadId, 'content' => '', 'csrf_token' => 'fixture-csrf',
+            'client_key' => $requestId];
+        $response->replyToThread(['message_id' => '2']);
+        expectUpload($response->response[0] === 409
+            && (int)$db->query('SELECT COUNT(*) FROM thread_replies')->fetchColumn() === 0,
+            'A reply on another root must reject the pending file without storing partial text.');
+        Auth::$accountId = 2;
+        $response->replyToThread(['message_id' => '1']);
+        expectUpload($response->response[0] === 409, 'Another member cannot claim the pending file.');
+        Auth::$accountId = 1;
+        $response->replyToThread(['message_id' => '1']);
+        [$status, $result] = $response->response;
+        $reply = $result['reply'] ?? [];
+        expectUpload($status === 200 && $reply['content'] === '' && array_column($reply['attachments'], 'id') === [$threadId],
+            'A member can send an attachment-only reply with its authorized file.');
+        $response->replyToThread(['message_id' => '1']);
+        expectUpload($response->response === [$status, $result], 'Retrying the attachment reply preserves its identity.');
+        $_POST['attachment_ids'] = (string)$ordinaryId;
+        $response->replyToThread(['message_id' => '1']);
+        expectUpload($response->response[0] === 409, 'A retry cannot replace the original reply attachment list.');
+        $roots = [(object)['id' => 1]];
+        Attachment::attachSubmittedToMessages($roots);
+        expectUpload($roots[0]->attachments === [], 'Thread attachments do not appear in the root message timeline.');
+
+        $ids = ['message_id' => '1', 'reply_id' => (string)$reply['id']];
+        $_POST = ['reaction_code' => '1F44D', 'csrf_token' => 'fixture-csrf'];
+        $response->setThreadReplyReaction($ids);
+        $response->setThreadReplyReaction($ids);
+        expectUpload($response->response === [200, ['reactions' => [
+            ['reaction_code' => '1F44D', 'count' => 1, 'reacted_by_current_user' => true],
+        ]]], 'Repeated reaction writes retain one selection per member.');
+        Auth::$accountId = 2;
+        $response->setThreadReplyReaction(['message_id' => '2'] + $ids);
+        expectUpload($response->response[0] === 404, 'Reactions must target a reply of the authorized root.');
+        $db->exec('DELETE FROM chat_members WHERE chat_id = 1 AND user_id = 2');
+        $response->setThreadReplyReaction($ids);
+        expectUpload($response->response[0] === 404, 'A removed member cannot react to the reply.');
+        Auth::$accountId = 1;
+        $_POST['reaction_code'] = '';
+        $response->setThreadReplyReaction($ids);
+        expectUpload($response->response === [200, ['reactions' => []]], 'A reaction can be removed.');
+        $response->deleteThreadReply($ids);
+        expectUpload($response->response[0] === 200 && count($files()) === 1,
+            'Deleting the reply must release its attachment bytes and retain the other composer file.');
     });
 
     $test('deduplicated quota and owner deletion', static function () use ($address, $pdf, $files, $db): void {

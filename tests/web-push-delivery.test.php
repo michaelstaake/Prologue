@@ -139,6 +139,7 @@ class Setting
 class PushSubscription
 {
     public static array $outcomes = [];
+    public static array $reserved = [];
 
     public static function getActiveForUser(int $userId): array
     {
@@ -150,12 +151,44 @@ class PushSubscription
         self::$outcomes[] = $outcome;
     }
 
-    public static function reserveDelivery(): never
+    public static function getActiveForUsers(array $userIds, int $limit, string $providerHostFilter): array
     {
-        throw new RuntimeException('Paused subscriptions must not reserve any outbound budget');
+        checkPush($userIds === [1, 2] && $limit === 3, 'Thread push did not use the budget remaining after ordinary delivery');
+        checkPush(preg_match('~' . $providerHostFilter . '~', 'https://fcm.googleapis.com:443/fcm/send/fixture') === 1
+            && preg_match('~' . $providerHostFilter . '~', 'https://updates.push.services.mozilla.com/wpush/v2/fixture') === 0,
+            'Disabled providers must not fill the selection cap');
+        return array_map(static fn(int $id): object => (object)[
+            'id' => $id,
+            'endpoint' => 'https://fcm.googleapis.com/fcm/send/fixture-' . $id,
+        ], [2, 3, 4]);
+    }
+
+    public static function reserveDelivery(): bool
+    {
+        self::$reserved[] = true;
+        return true;
     }
 }
 
 WebPushService::sendForNotification(1, 'message', $unsafeResolution);
-checkPush(PushSubscription::$outcomes === [], 'Disabling a trusted provider should pause existing subscriptions without changing delivery state');
+checkPush(PushSubscription::$outcomes === [] && PushSubscription::$reserved === [],
+    'Disabling a trusted provider should pause existing subscriptions without changing delivery state');
 echo "Operator-disabled providers preserve existing subscriptions for later re-enablement.\n";
+
+$threadRequests = [];
+$threadTransport = new PushTransport(
+    static fn(): array => pushRecords('8.8.8.8'),
+    static function (string $url, array $options) use (&$threadRequests): array {
+        checkPush($options[CURLOPT_POSTFIELDS] === '' && $options[CURLOPT_FOLLOWLOCATION] === false,
+            'Thread push uses a private inbox and the validated transport');
+        $threadRequests[] = $url;
+        return [true, 201];
+    },
+);
+WebPushService::sendForThreadRecipients([1, 2], $threadTransport);
+WebPushService::sendForThreadRecipients([1, 2], $threadTransport);
+checkPush($threadRequests === array_map(static fn(int $id): string =>
+    'https://fcm.googleapis.com/fcm/send/fixture-' . $id, [2, 3, 4])
+    && PushSubscription::$outcomes === ['delivered', 'delivered', 'delivered'],
+    'Thread replies must share the per-request budget and deliver through the existing transport');
+echo "Thread notification delivery shares the budget and keeps reply data in the authenticated inbox.\n";

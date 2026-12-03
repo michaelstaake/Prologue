@@ -23,7 +23,7 @@ function packagePathAllowed(string $path): bool
         return false;
     }
 
-    return (bool)preg_match('~\A(?:LICENSE|README\.md|docs/(?:install|import|maintenance|branding|localization|frontend-assets|dependencies|functional-coverage)\.md'
+    return (bool)preg_match('~\A(?:LICENSE|README(?:\.fr)?\.md|docs/(?:install|import|maintenance|branding|localization|frontend-assets|dependencies|functional-coverage|v2-feature-coverage|security-verification)\.md'
         . '|public_html/(?:\.htaccess|index\.php|version\.php|robots\.txt|service-worker\.js)'
         . '|public_html/fonts/(?:atkinson\.css|atkinson-hyperlegible-(?:next|mono)-(?:OFL\.txt|latin(?:-ext)?-wght-(?:normal|italic)\.woff2))'
         . '|public_html/app/config/private-runtime\.php|public_html/app/install/schema-v1\.sql'
@@ -228,7 +228,7 @@ function buildPackage(string $root, string $output, ?DateTimeImmutable $date = n
         $time = $date->getTimestamp() - ($date->getTimestamp() % 2);
         $baseCommit = trim(packageGit($root, 'rev-parse', 'HEAD'));
         $candidates = packageGit($root, 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '--',
-            'public_html', 'storage', 'docs', 'README.md', 'LICENSE');
+            'public_html', 'storage', 'docs', 'README.md', 'README.fr.md', 'LICENSE');
         $paths = [];
         foreach (explode("\0", $candidates) as $path) {
             if (!packagePathAllowed($path)) {

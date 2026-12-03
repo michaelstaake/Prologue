@@ -108,6 +108,10 @@ $cases = [
     'private WebM range reaches storage for a member' => [2, ['viewer_member' => 2], 200, 'webm', 'bytes=0-15'],
     'private MKV range is denied to an outsider' => [3, [], 404, 'mkv', 'bytes=0-15'],
     'private MKV range reaches storage for a member' => [2, ['viewer_member' => 2], 200, 'mkv', 'bytes=0-15'],
+    'member can stream a thread reply attachment' => [2, ['viewer_member' => 2, 'thread_reply_id' => 3, 'linked_reply_id' => 3], 200, 'webm', 'bytes=0-15'],
+    'public group reader cannot stream a reply attachment' => [3, ['non_member_visibility' => 'public', 'thread_reply_id' => 3, 'linked_reply_id' => 3], 404, 'webm', 'bytes=0-15'],
+    'deleted or unrelated reply cannot serve an attachment' => [2, ['viewer_member' => 2, 'thread_reply_id' => 3], 404],
+    'archived thread cannot serve a reply attachment' => [4, ['viewer_member' => 4, 'thread_reply_id' => 3, 'linked_reply_id' => 3, 'chat_deleted_at' => '2026-01-01 00:00:00'], 404],
     'group member can use the MKV Documents download' => [2, ['viewer_member' => 2], 200, 'mkv', null, true],
 ];
 

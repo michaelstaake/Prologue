@@ -177,6 +177,7 @@ CREATE TABLE IF NOT EXISTS chat_members (
 	muted_by INT NULL,
 	muted_at TIMESTAMP NULL,
 	last_seen_message_id INT NULL,
+	manually_unread TINYINT(1) NOT NULL DEFAULT 0,
 	joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
 	FOREIGN KEY (chat_id) REFERENCES chats(id) ON DELETE CASCADE,
 	FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
@@ -270,6 +271,9 @@ CREATE TABLE IF NOT EXISTS thread_replies (
 	client_key CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
 	content TEXT NOT NULL,
 	created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+	edited_at DATETIME NULL DEFAULT NULL,
+	deleted_at DATETIME NULL DEFAULT NULL,
+	original_content_digest CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL DEFAULT NULL,
 	CONSTRAINT fk_thread_replies_root FOREIGN KEY (root_id) REFERENCES messages(id) ON DELETE CASCADE,
 	CONSTRAINT fk_thread_replies_author FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
 	UNIQUE KEY uniq_thread_reply_request (root_id, user_id, client_key),
@@ -282,6 +286,16 @@ CREATE TABLE IF NOT EXISTS thread_followers (
 	PRIMARY KEY (root_id, user_id),
 	CONSTRAINT fk_thread_followers_root FOREIGN KEY (root_id) REFERENCES messages(id) ON DELETE CASCADE,
 	CONSTRAINT fk_thread_followers_account FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB ROW_FORMAT=DYNAMIC DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS thread_reply_reactions (
+	reply_id INT NOT NULL,
+	user_id INT NOT NULL,
+	reaction_code VARCHAR(128) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+	PRIMARY KEY (reply_id, user_id),
+	CONSTRAINT fk_thread_reaction_reply FOREIGN KEY (reply_id) REFERENCES thread_replies(id) ON DELETE CASCADE,
+	CONSTRAINT fk_thread_reaction_account FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+	CONSTRAINT chk_thread_reaction_code CHECK (CHAR_LENGTH(reaction_code) BETWEEN 2 AND 128)
 ) ENGINE=InnoDB ROW_FORMAT=DYNAMIC DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS message_reactions (
@@ -327,6 +341,7 @@ CREATE TABLE IF NOT EXISTS attachments (
 	chat_id INT NOT NULL,
 	user_id INT NOT NULL,
 	message_id INT NULL,
+	thread_reply_id INT NULL,
 	original_name VARCHAR(255) NOT NULL,
 	file_name CHAR(16) NOT NULL,
 	file_extension VARCHAR(8) NOT NULL,
@@ -345,6 +360,7 @@ CREATE TABLE IF NOT EXISTS attachments (
 	FOREIGN KEY (chat_id) REFERENCES chats(id) ON DELETE CASCADE,
 	FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
 	FOREIGN KEY (message_id) REFERENCES messages(id) ON DELETE CASCADE,
+	CONSTRAINT fk_attachment_thread_reply FOREIGN KEY (thread_reply_id) REFERENCES thread_replies(id) ON DELETE CASCADE,
 	FOREIGN KEY (dedup_source_id) REFERENCES attachments(id) ON DELETE SET NULL,
 	UNIQUE KEY uniq_attachment_user_file (user_id, file_name),
 	KEY idx_attachments_message (message_id),
@@ -365,6 +381,7 @@ CREATE TABLE IF NOT EXISTS documents (
     id CHAR(32) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
     owner_id INT NULL,
     original_name VARCHAR(255) NOT NULL,
+	display_name VARCHAR(255) NULL DEFAULT NULL,
     file_extension VARCHAR(8) NOT NULL,
     file_size BIGINT UNSIGNED NOT NULL,
     allow_member_delete TINYINT(1) NOT NULL DEFAULT 0,

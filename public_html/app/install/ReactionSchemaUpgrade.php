@@ -24,8 +24,10 @@ final class ReactionSchemaUpgrade
     public const DRAFTS_TARGET = '1.0.9';
     public const DOCUMENTS_TARGET = '1.0.10';
     public const DOCUMENT_FOLDERS_TARGET = '1.0.11';
+    public const CONVERSATION_ACTIONS_TARGET = '1.0.12';
     public const TARGETS = [self::TARGET, self::API_LIMIT_TARGET, self::GROUP_NOTIFICATIONS_TARGET, self::OPENMOJI_TARGET,
-        self::THREADS_TARGET, self::DRAFTS_TARGET, self::DOCUMENTS_TARGET, self::DOCUMENT_FOLDERS_TARGET];
+        self::THREADS_TARGET, self::DRAFTS_TARGET, self::DOCUMENTS_TARGET, self::DOCUMENT_FOLDERS_TARGET,
+        self::CONVERSATION_ACTIONS_TARGET];
     public const PROGRESS_KEY = 'reaction_schema_upgrade_104';
     private const ORIGINAL_NOTIFICATION_TYPES = "'message','call','friend_request','friend_request_accepted','report','poke'";
     private const GROUP_NOTIFICATION_TYPES = "'group_join_request','group_join_approved','group_join_denied'";
@@ -85,6 +87,10 @@ final class ReactionSchemaUpgrade
                 && version_compare($expectedVersion, self::DOCUMENT_FOLDERS_TARGET, '<')) {
                 self::installDocumentFolders($connection);
             }
+            if (version_compare($targetVersion, self::CONVERSATION_ACTIONS_TARGET, '>=')
+                && version_compare($expectedVersion, self::CONVERSATION_ACTIONS_TARGET, '<')) {
+                self::installConversationActions($connection);
+            }
 
             return Setting::advanceDatabaseVersion($expectedVersion, $targetVersion);
         } finally {
@@ -118,6 +124,55 @@ final class ReactionSchemaUpgrade
             KEY idx_documents_cleanup (deleted_at, expires_at)
         ) ENGINE=InnoDB ROW_FORMAT=DYNAMIC DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci');
         self::verifyDocuments($connection);
+    }
+
+    private static function installConversationActions(PDO $connection): void
+    {
+        $columns = static function (string $table, array $names): array {
+            $placeholders = implode(', ', array_fill(0, count($names), '?'));
+            return Database::query("SELECT COLUMN_NAME, DATA_TYPE, IS_NULLABLE, COLLATION_NAME,
+                    CASE WHEN COLUMN_TYPE LIKE '% unsigned' THEN 'unsigned' ELSE '' END,
+                    CASE WHEN COLUMN_DEFAULT IS NULL OR COLUMN_DEFAULT = 'NULL' THEN NULL ELSE COLUMN_DEFAULT END,
+                    CHARACTER_MAXIMUM_LENGTH
+                FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ?
+                    AND COLUMN_NAME IN ($placeholders) ORDER BY COLUMN_NAME", [$table, ...$names])->fetchAll(PDO::FETCH_NUM);
+        };
+        $replyColumns = ['deleted_at', 'edited_at', 'original_content_digest'];
+        if ($columns('thread_replies', $replyColumns) === []) {
+            $connection->exec('ALTER TABLE thread_replies ADD COLUMN edited_at DATETIME NULL DEFAULT NULL,
+                ADD COLUMN deleted_at DATETIME NULL DEFAULT NULL,
+                ADD COLUMN original_content_digest CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL DEFAULT NULL');
+        }
+        if ($columns('chat_members', ['manually_unread']) === []) {
+            $connection->exec('ALTER TABLE chat_members ADD COLUMN manually_unread TINYINT(1) NOT NULL DEFAULT 0');
+        }
+        if ($columns('attachments', ['thread_reply_id']) === []) {
+            $connection->exec('ALTER TABLE attachments ADD COLUMN thread_reply_id INT NULL DEFAULT NULL,
+                ADD CONSTRAINT fk_attachment_thread_reply FOREIGN KEY (thread_reply_id) REFERENCES thread_replies(id) ON DELETE CASCADE');
+        }
+        if ($columns('documents', ['display_name']) === []) {
+            $connection->exec('ALTER TABLE documents ADD COLUMN display_name VARCHAR(255) NULL DEFAULT NULL');
+        }
+        [$tables] = InstallDatabase::schema();
+        $connection->exec($tables['thread_reply_reactions']);
+        if ($columns('thread_replies', $replyColumns) != [
+            ['deleted_at', 'datetime', 'YES', null, '', null, null],
+            ['edited_at', 'datetime', 'YES', null, '', null, null],
+            ['original_content_digest', 'char', 'YES', 'ascii_bin', '', null, 64],
+        ] || $columns('chat_members', ['manually_unread']) != [['manually_unread', 'tinyint', 'NO', null, '', '0', null]]
+            || $columns('attachments', ['thread_reply_id']) !== [['thread_reply_id', 'int', 'YES', null, '', null, null]]
+            || $columns('documents', ['display_name']) != [['display_name', 'varchar', 'YES', 'utf8mb4_unicode_ci', '', null, 255]]
+            || self::documentReference('attachments', 'fk_attachment_thread_reply') !== [['thread_reply_id', 'thread_replies', 'id', 'CASCADE']]
+            || $columns('thread_reply_reactions', ['reply_id', 'user_id', 'reaction_code']) != [
+                ['reaction_code', 'varchar', 'NO', 'ascii_bin', '', null, 128],
+                ['reply_id', 'int', 'NO', null, '', null, null], ['user_id', 'int', 'NO', null, '', null, null],
+            ]
+            || self::documentIndex('thread_reply_reactions', 'PRIMARY', 0) !== ['reply_id', 'user_id']
+            || self::documentReference('thread_reply_reactions', 'fk_thread_reaction_reply') !== [['reply_id', 'thread_replies', 'id', 'CASCADE']]
+            || self::documentReference('thread_reply_reactions', 'fk_thread_reaction_account') !== [['user_id', 'users', 'id', 'CASCADE']]
+        ) {
+            throw new RuntimeException('The conversation actions migration is incomplete.');
+        }
     }
 
     private static function installDocumentFolders(PDO $connection): void
@@ -190,7 +245,7 @@ final class ReactionSchemaUpgrade
         $columns = $connection->query("SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_KEY
             FROM information_schema.COLUMNS
             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'documents'
-                AND COLUMN_NAME NOT IN ('folder_id', 'content_verified') ORDER BY ORDINAL_POSITION")->fetchAll(PDO::FETCH_NUM);
+                AND COLUMN_NAME NOT IN ('folder_id', 'content_verified', 'display_name') ORDER BY ORDINAL_POSITION")->fetchAll(PDO::FETCH_NUM);
         $reference = $connection->query("SELECT kcu.REFERENCED_TABLE_NAME, kcu.REFERENCED_COLUMN_NAME, rc.DELETE_RULE
             FROM information_schema.REFERENTIAL_CONSTRAINTS rc JOIN information_schema.KEY_COLUMN_USAGE kcu
             ON kcu.CONSTRAINT_SCHEMA = rc.CONSTRAINT_SCHEMA AND kcu.CONSTRAINT_NAME = rc.CONSTRAINT_NAME AND kcu.TABLE_NAME = rc.TABLE_NAME
@@ -255,7 +310,9 @@ final class ReactionSchemaUpgrade
         $cascades = [['messages', 'root_id', 'id', 'CASCADE'], ['users', 'user_id', 'id', 'CASCADE']];
         $columns = $connection->query("SELECT COLUMN_NAME FROM information_schema.COLUMNS
             WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'thread_replies' ORDER BY ORDINAL_POSITION")->fetchAll(PDO::FETCH_COLUMN);
-        if ($engine !== 'InnoDB' || $columns !== ['id', 'root_id', 'user_id', 'client_key', 'content', 'created_at']
+        $legacyColumns = ['id', 'root_id', 'user_id', 'client_key', 'content', 'created_at'];
+        $currentColumns = [...$legacyColumns, 'edited_at', 'deleted_at', 'original_content_digest'];
+        if ($engine !== 'InnoDB' || !in_array($columns, [$legacyColumns, $currentColumns], true)
             || array_map(static fn(array $index): array => [$index[0], $index[1], (int)$index[2]], $indexes) !== [
                 ['idx_thread_reply_page', 'root_id', 1], ['idx_thread_reply_page', 'id', 1],
                 ['uniq_thread_reply_request', 'root_id', 0], ['uniq_thread_reply_request', 'user_id', 0],

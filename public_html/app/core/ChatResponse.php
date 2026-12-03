@@ -34,7 +34,7 @@ final class ChatResponse
     private const PREVIEW_FIELDS = [
         'id', 'chat_number', 'type', 'created_at', 'custom_title', 'chat_title', 'chat_number_formatted',
         'last_message', 'last_message_at', 'last_message_user_id', 'last_message_sender_username', 'last_message_bot_name',
-        'unread_count', 'other_user_id', 'other_username', 'active_call_participant_count', 'is_favorite', 'has_custom_title',
+        'unread_count', 'manually_unread', 'other_user_id', 'other_username', 'active_call_participant_count', 'is_favorite', 'has_custom_title',
         'effective_status', 'effective_status_label', 'effective_status_text_class', 'effective_status_dot_class',
     ];
 

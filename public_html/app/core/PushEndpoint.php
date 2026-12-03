@@ -10,6 +10,10 @@ final class PushEndpoint
 {
     public const PROVIDERS = ['chromium', 'firefox', 'apple', 'edge'];
     public const MAX_LENGTH = 500;
+    private const CHROMIUM_HOST = 'fcm.googleapis.com';
+    private const FIREFOX_HOST = 'updates.push.services.mozilla.com';
+    private const APPLE_HOST = 'web.push.apple.com';
+    private const EDGE_HOST_PATTERN = '[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.notify\.windows\.com';
 
     private function __construct(
         public readonly string $url,
@@ -30,16 +34,16 @@ final class PushEndpoint
         $path = $parts[2];
         $query = $parts[3] ?? null;
         $provider = match (true) {
-            $host === 'fcm.googleapis.com' && $query === null
+            $host === self::CHROMIUM_HOST && $query === null
                 && preg_match('@\A/(?:fcm/send|wp)/[a-zA-Z0-9_~.=:+-]+\z@D', $path) === 1
                 && !in_array(basename($path), ['.', '..'], true) => 'chromium',
-            $host === 'updates.push.services.mozilla.com' && $query === null
+            $host === self::FIREFOX_HOST && $query === null
                 && preg_match('~\A/(?:wpush|push)/v[12]/[a-zA-Z0-9_.=-]+\z~D', $path) === 1
                 && !in_array(basename($path), ['.', '..'], true) => 'firefox',
-            $host === 'web.push.apple.com' && $query === null
+            $host === self::APPLE_HOST && $query === null
                 && preg_match('~\A/[a-zA-Z0-9_.=-]+\z~D', $path) === 1
                 && !in_array($path, ['/.', '/..'], true) => 'apple',
-            preg_match('/\A[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.notify\.windows\.com\z/D', $host) === 1
+            preg_match('/\A' . self::EDGE_HOST_PATTERN . '\z/D', $host) === 1
                 && $path === '/' && $query !== null && preg_match('/\Atoken=[a-zA-Z0-9%_+\/.=-]+\z/D', $query) === 1 => 'edge',
             default => null,
         };
@@ -48,6 +52,20 @@ final class PushEndpoint
         }
 
         return new self($url, $host, $provider);
+    }
+
+    public static function providerHostFilter(array $providers): string
+    {
+        $allowed = array_intersect_key([
+            'chromium' => preg_quote(self::CHROMIUM_HOST),
+            'firefox' => preg_quote(self::FIREFOX_HOST),
+            'apple' => preg_quote(self::APPLE_HOST),
+            'edge' => self::EDGE_HOST_PATTERN,
+        ], array_fill_keys($providers, true));
+
+        // The database uses this coarse filter before applying its delivery limit.
+        // parse() still validates every selected endpoint before any network call.
+        return '^https://(?:' . implode('|', $allowed) . ')(?::443)?/';
     }
 
     public function audience(): string

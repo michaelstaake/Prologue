@@ -1415,6 +1415,12 @@ function bindChatHeaderMenu() {
         const action = String(actionButton.getAttribute('data-chat-action') || '');
         closeMenu();
 
+        if (action === 'mark-unread') {
+            toggle.focus();
+            await markConversationUnread(document.getElementById('chat-view')?.dataset.chatId);
+            return;
+        }
+
         if (action === 'add-user') {
             if (typeof window.openAddUserModal === 'function') {
                 window.openAddUserModal();

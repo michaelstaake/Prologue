@@ -332,6 +332,7 @@ $router->post('/documents/upload', 'DocumentController@upload');
 $router->post('/documents/folder/create', 'DocumentController@createFolder');
 $router->post('/documents/folder/delete', 'DocumentController@deleteFolder');
 $router->post('/documents/move', 'DocumentController@move');
+$router->post('/documents/rename', 'DocumentController@rename');
 $router->post('/documents/{id}/delete', 'DocumentController@delete');
 $router->get('/documents/{id}/download', 'DocumentController@download');
 $router->get('/documents/group-attachment/{id}/download', 'DocumentController@downloadGroupAttachment');
@@ -348,6 +349,7 @@ $router->get('/emojis/{filename}', 'EmojiController@serve');
 $router->get('/c/{chat_number}/delete', 'ChatController@deletePersonalByNumber');
 $router->post('/c/{chat_number}/delete', 'ChatController@deletePersonalByNumberConfirm');
 $router->get('/c/{chat_number}', 'ChatController@show');
+$router->get('/followed-threads', 'HomeController@followedThreads');
 $router->post('/api/bot/send', 'ApiKeyController@botSendMessage');
 $router->post('/api/messages', 'ChatController@sendMessage'); // also used by web
 $router->post('/api/messages/react', 'ChatController@reactMessage');
@@ -464,6 +466,7 @@ $router->group('/api', function($r) {
     $r->get('/chats/sidebar-custom-label', 'ApiController@getSidebarCustomLabel');
     $r->post('/chats/sidebar-custom-label', 'ApiController@saveSidebarCustomLabel');
     $r->post('/chats/notifications', 'ChatController@setConversationNotifications');
+    $r->post('/chats/unread', 'ChatController@markConversationUnread');
     $r->get('/chat/{chat_id}/draft', 'ChatController@getDraft');
     $r->post('/chat/{chat_id}/draft', 'ChatController@saveDraft');
     $r->get('/chat/{chat_id}/documents', 'ChatController@getChannelDocuments');
@@ -473,6 +476,9 @@ $router->group('/api', function($r) {
     $r->get('/threads/{message_id}', 'ChatController@getThread');
     $r->post('/threads/{message_id}', 'ChatController@replyToThread');
     $r->post('/threads/{message_id}/follow', 'ChatController@setThreadFollow');
+    $r->post('/threads/{message_id}/replies/{reply_id}/edit', 'ChatController@editThreadReply');
+    $r->post('/threads/{message_id}/replies/{reply_id}/delete', 'ChatController@deleteThreadReply');
+    $r->post('/threads/{message_id}/replies/{reply_id}/reaction', 'ChatController@setThreadReplyReaction');
     $r->get('/posts/search', 'ApiController@searchPosts');
     $r->get('/notifications', 'ApiController@getNotifications');
     $r->get('/invites', 'ApiController@getInvites');

@@ -86,9 +86,9 @@ $db->exec('DROP TABLE document_folders');
 $db->exec($tables['document_folders']);
 expectDocuments(ReactionSchemaUpgrade::apply('1.0.10', $version), 'The protected updater must provision folders for existing Documents libraries.');
 expectDocuments(Setting::get('database_version') === $version, 'The schema marker must advance.');
-$retained = Database::query('SELECT original_name, file_size, folder_id, content_verified FROM documents WHERE id = ?', [$legacyId])->fetch();
+    $retained = Database::query('SELECT original_name, display_name, file_size, folder_id, content_verified FROM documents WHERE id = ?', [$legacyId])->fetch();
 expectDocuments($retained->original_name === 'Retained file.pdf' && (int)$retained->file_size === 11 && $retained->folder_id === null
-    && (int)$retained->content_verified === 1, 'Existing files must keep their metadata and validation status and stay at the root.');
+    && $retained->display_name === null && (int)$retained->content_verified === 1, 'Existing files must keep their metadata and validation status and stay unnamed at the root.');
 $db->exec("INSERT INTO document_folders (name) VALUES ('Fixture folder')");
 $folderId = (int)$db->lastInsertId();
 Database::query('UPDATE documents SET folder_id = ? WHERE id = ?', [$folderId, $legacyId]);
@@ -153,6 +153,23 @@ try {
         'Shared PDFs expose an opt-in preview on their protected download route.');
     $theirs = array_column(Documents::sharedFiles(2, '', '', 1), 'can_delete', 'id');
     expectDocuments($theirs === [$shared => true, $protected => false], 'The peer permission must be computed per file.');
+    expectDocuments(Documents::rename(2, $shared, 'Peer tries to rename') === 'documents_rename_forbidden',
+        'Other members may delete this document but cannot rename it.');
+    expectDocuments(Documents::rename(4, $protected, 'Banned account') === 'documents_not_found', 'A banned account cannot rename.');
+    expectDocuments(Documents::rename(1, $expired, 'Expired document') === 'documents_not_found', 'An expired document cannot be renamed.');
+    expectDocuments(Documents::rename(1, $protected, "Bad\0label") === 'documents_invalid_display_name'
+        && Documents::rename(1, $protected, str_repeat('é', 256)) === 'documents_invalid_display_name', 'Invalid text is refused.');
+    expectDocuments(Documents::rename(1, $protected, '  Review 50%_complete  ') === null, 'The owner can apply a display name.');
+    $renamed = Documents::sharedFiles(2, '%_complete', 'pdf', 1);
+    expectDocuments(count($renamed) === 1 && $renamed[0]['id'] === $protected && $renamed[0]['display_name'] === 'Review 50%_complete',
+        'A display name is trimmed, searchable, and shown to other members.');
+    expectDocuments(Documents::sharedFiles(2, 'fixture0.pdf', 'pdf', 1)[0]['id'] === $protected,
+        'The original filename remains searchable.');
+    $download = Documents::download(2, $protected);
+    expectDocuments($download !== null && $download['name'] === 'fixture0.pdf', 'Download retains the original filename.');
+    fclose($download['stream']);
+    expectDocuments(Documents::rename(3, $protected, '') === null && Documents::sharedFiles(2, 'Review', '', 1) === [],
+        'An administrator can clear the custom name.');
     expectDocuments(Documents::download(4, $protected) === null, 'A banned account cannot download a shared file.');
     expectDocuments(Documents::delete(2, $protected) === 'documents_delete_forbidden', 'A peer cannot delete a protected file.');
     expectDocuments(Documents::delete(2, $shared) === null && !is_file($storage . '/documents/' . $shared), 'A peer can delete an opted-in file.');

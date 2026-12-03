@@ -17,6 +17,7 @@ final class Documents
 {
     public const PAGE_SIZE = 40;
     public const FOLDER_NAME_LIMIT = 100;
+    public const DISPLAY_NAME_LIMIT = 255;
     public const EXPIRATION_SECONDS = ['day' => 86400, 'week' => 604800, 'month' => 2592000, 'year' => 31536000];
     private const CLEANUP_BATCH = 100;
     private const FOLDER_LIMIT = 200;
@@ -33,8 +34,10 @@ final class Documents
         JOIN chats c ON c.id = cm.chat_id AND c.type = 'group' AND c.deleted_at IS NULL
         JOIN attachments a ON a.chat_id = c.id AND a.status = 'submitted' AND a.deleted_at IS NULL
         JOIN messages m ON m.id = a.message_id AND m.chat_id = c.id
+        LEFT JOIN thread_replies r ON r.id = a.thread_reply_id AND r.root_id = m.id AND r.deleted_at IS NULL
         JOIN users u ON u.id = a.user_id
-        WHERE cm.user_id = ? AND (a.expires_at IS NULL OR a.expires_at > UTC_TIMESTAMP())";
+        WHERE cm.user_id = ? AND (a.expires_at IS NULL OR a.expires_at > UTC_TIMESTAMP())
+          AND (a.thread_reply_id IS NULL OR r.id IS NOT NULL)";
 
     public static function enabled(): bool
     {
@@ -152,7 +155,7 @@ final class Documents
             return [];
         }
 
-        [$filter, $parameters] = self::filters('d', $query, $type);
+        [$filter, $parameters] = self::filters('d', $query, $type, includeDisplayName: true);
         $folderFilter = $folderId === null ? ' AND d.folder_id IS NULL' : ' AND d.folder_id = ?';
         if ($folderId !== null) {
             $parameters[] = $folderId;
@@ -166,6 +169,7 @@ final class Documents
         return array_map(static fn(object $row): array => [
             'id' => $row->id,
             'name' => $row->original_name,
+            'display_name' => $row->display_name,
             'mime' => self::storedContentType($row),
             'size' => (int)$row->file_size,
             'created_at' => self::iso($row->created_at),
@@ -177,6 +181,46 @@ final class Documents
             'preview_url' => (int)$row->content_verified === 1
                 ? self::previewUrl('/documents/' . $row->id . '/download', $row->file_extension) : null,
         ], $rows);
+    }
+
+    public static function rename(int $viewerId, string $id, string $name): ?string
+    {
+        if (strlen($name) > self::DISPLAY_NAME_LIMIT * 4 || !mb_check_encoding($name, 'UTF-8')
+            || preg_match('/\p{Cc}/u', $name)) {
+            return 'documents_invalid_display_name';
+        }
+        $name = preg_replace('/\A\s+|\s+\z/u', '', $name);
+        if (mb_strlen($name, 'UTF-8') > self::DISPLAY_NAME_LIMIT) {
+            return 'documents_invalid_display_name';
+        }
+
+        return AttachmentBudget::locked(static function () use ($viewerId, $id, $name): ?string {
+            $viewer = self::viewer($viewerId);
+            $row = self::validId($id) && $viewer !== null ? self::liveRecord($id) : null;
+            if ($row === null) {
+                return 'documents_not_found';
+            }
+            if (!self::mayOrganize($row, $viewer)) {
+                return 'documents_rename_forbidden';
+            }
+
+            $displayName = $name === '' || $name === $row->original_name ? null : $name;
+            $updated = Database::query(
+                'UPDATE documents d SET d.display_name = ? WHERE d.id = ? AND ' . self::LIVE
+                    . " AND EXISTS (SELECT 1 FROM users u WHERE u.id = ? AND u.is_banned = 0
+                        AND (u.role = 'admin' OR u.id = d.owner_id))",
+                [$displayName, $id, $viewerId],
+            )->rowCount();
+            if ($updated !== 0) {
+                return null;
+            }
+            $currentViewer = self::viewer($viewerId);
+            $current = $currentViewer !== null ? self::liveRecord($id) : null;
+            if ($current === null) {
+                return 'documents_not_found';
+            }
+            return self::mayOrganize($current, $currentViewer) ? null : 'documents_rename_forbidden';
+        }, 'documents_busy');
     }
 
     public static function groups(int $viewerId, string $query, string $type, int $page, ?int $groupId = null): array
@@ -211,7 +255,7 @@ final class Documents
         }
         [$filter, $parameters] = self::filters('a', $query, $type);
         $rows = Database::query(
-            'SELECT a.id, a.original_name, a.file_extension, a.file_size, a.created_at, a.message_id, u.username, c.chat_number '
+            'SELECT a.id, a.original_name, a.file_extension, a.file_size, a.created_at, a.message_id, a.thread_reply_id, u.username, c.chat_number '
                 . self::GROUP_FILES . ' AND c.id = ?' . $filter . ' ORDER BY a.id DESC' . self::page($page),
             [$viewerId, $groupId, ...$parameters],
         )->fetchAll();
@@ -224,7 +268,9 @@ final class Documents
             'created_at' => self::iso($row->created_at),
             'owner_name' => $row->username,
             'message_id' => (int)$row->message_id,
-            'message_url' => \base_path('/c/' . User::formatUserNumber($row->chat_number) . '?msg=' . (int)$row->message_id),
+            'message_url' => \base_path('/c/' . User::formatUserNumber($row->chat_number)
+                . ($row->thread_reply_id === null ? '?msg=' . (int)$row->message_id
+                    : '?thread=' . (int)$row->message_id . '&reply=' . (int)$row->thread_reply_id)),
             'download_url' => \base_path('/documents/group-attachment/' . (int)$row->id . '/download?download=1'),
             'preview_url' => self::previewUrl('/documents/group-attachment/' . (int)$row->id . '/download', $row->file_extension),
         ], $rows);
@@ -523,13 +569,19 @@ final class Documents
         return ' LIMIT ' . (self::PAGE_SIZE + 1) . ' OFFSET ' . $offset;
     }
 
-    private static function filters(string $columnPrefix, string $query, string $type): array
+    private static function filters(string $columnPrefix, string $query, string $type, bool $includeDisplayName = false): array
     {
         $sql = '';
         $parameters = [];
         if ($query !== '') {
-            $sql .= " AND $columnPrefix.original_name LIKE ? ESCAPE '!'";
-            $parameters[] = '%' . strtr($query, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
+            $filenameMatch = "$columnPrefix.original_name LIKE ? ESCAPE '!'";
+            $needle = '%' . strtr($query, ['!' => '!!', '%' => '!%', '_' => '!_']) . '%';
+            $parameters[] = $needle;
+            if ($includeDisplayName) {
+                $filenameMatch .= " OR $columnPrefix.display_name LIKE ? ESCAPE '!'";
+                $parameters[] = $needle;
+            }
+            $sql .= " AND ($filenameMatch)";
         }
         if (self::type($type) !== '') {
             $extensions = $type === 'other' ? array_merge(...array_values(self::TYPES)) : self::TYPES[$type];

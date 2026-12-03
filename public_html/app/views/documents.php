@@ -32,6 +32,7 @@ $scopeQuery = $showGroups ? ['group' => $documentGroup] : ($selectedFolder === n
 $filterQuery = array_filter(['q' => $documentQuery, 'type' => $documentType], static fn(string $value): bool => $value !== '');
 $pageQuery = $scopeQuery + $filterQuery;
 $files = $showGroupFiles ? ($selected['files'] ?? []) : $documents;
+$canRename = !$showGroups && in_array(true, array_column($files, 'can_move'), true);
 $types = [
     'images' => 'documents.type_images',
     'video' => 'documents.type_video',
@@ -47,6 +48,7 @@ $successes = [
     'documents_folder_created' => 'documents.folder_created',
     'documents_folder_deleted' => 'documents.folder_deleted',
     'documents_moved' => 'documents.moved',
+    'documents_renamed' => 'documents.renamed',
 ];
 $errors = [
     'documents_invalid_options' => 'documents.invalid_options',
@@ -59,6 +61,8 @@ $errors = [
     'documents_folder_not_found' => 'documents.folder_missing',
     'documents_folder_delete_forbidden' => 'documents.folder_delete_forbidden',
     'documents_move_forbidden' => 'documents.move_forbidden',
+    'documents_rename_forbidden' => 'documents.rename_forbidden',
+    'documents_invalid_display_name' => 'documents.invalid_display_name',
     'documents_folder_limit' => 'documents.folder_limit',
 ];
 $success = flash_get('success');
@@ -67,6 +71,7 @@ $failure = flash_get('error');
 <section class="documents-page" data-documents-page
          data-drop-many="<?= $tr('documents.drop_many') ?>"
          data-drop-unsupported="<?= $tr('documents.drop_unsupported') ?>"
+         data-invalid-type="<?= $tr('browser.attachment_invalid_type') ?>"
          data-uploading="<?= $tr('documents.uploading') ?>"
          aria-labelledby="documents-title">
     <header class="documents-header">
@@ -217,14 +222,18 @@ $failure = flash_get('error');
     <?php else: ?>
         <ul class="documents-list" role="list">
             <?php foreach ($files as $file): ?>
+                <?php $displayName = $file['display_name'] ?? null; $label = $displayName ?? $file['name']; ?>
                 <li class="documents-row">
                     <span class="documents-kind" aria-hidden="true"><?= $escape(strtoupper($extension($file))) ?></span>
                     <div class="documents-file-info">
                         <?php if (!empty($file['preview_url'])): ?>
                             <a class="documents-file-name" href="<?= $escape($file['preview_url']) ?>" target="_blank" rel="noopener"
-                               aria-label="<?= $tr('documents.preview_file', ['name' => $file['name']]) ?>"><?= $escape($file['name']) ?></a>
+                               aria-label="<?= $tr('documents.preview_file', ['name' => $label]) ?>"><?= $escape($label) ?></a>
                         <?php else: ?>
-                            <span class="documents-file-name"><?= $escape($file['name']) ?></span>
+                            <span class="documents-file-name"><?= $escape($label) ?></span>
+                        <?php endif; ?>
+                        <?php if ($displayName !== null): ?>
+                            <div class="documents-original-name">(<?= $escape($file['name']) ?>)</div>
                         <?php endif; ?>
                         <div class="documents-meta documents-file-meta">
                             <span><?= $escape($file['owner_name'] ?: $locale->text('documents.unknown_author')) ?></span>
@@ -236,11 +245,20 @@ $failure = flash_get('error');
                         </div>
                     </div>
                     <div class="documents-file-actions">
+                        <?php if (!$showGroups && !empty($file['can_move'])): ?>
+                            <button type="button" class="documents-button documents-rename" data-document-rename="<?= $escape($file['id']) ?>"
+                                    data-original-name="<?= $escape($file['name']) ?>" data-display-name="<?= $escape($displayName ?? '') ?>"
+                                    aria-haspopup="dialog" aria-controls="documents-rename-dialog"
+                                    aria-label="<?= $tr('documents.rename_file', ['name' => $label]) ?>"
+                                    title="<?= $tr('documents.rename_file', ['name' => $label]) ?>">
+                                <i class="fa-solid fa-pen" aria-hidden="true"></i>
+                            </button>
+                        <?php endif; ?>
                         <?php if (!$showGroups && $folders !== [] && !empty($file['can_move'])): ?>
                             <button type="button" class="documents-button documents-move" data-document-move="<?= $escape($file['id']) ?>"
-                                    data-document-name="<?= $escape($file['name']) ?>" aria-haspopup="dialog" aria-controls="documents-move-dialog"
-                                    aria-label="<?= $tr('documents.move_file', ['name' => $file['name']]) ?>"
-                                    title="<?= $tr('documents.move_file', ['name' => $file['name']]) ?>">
+                                    data-document-name="<?= $escape($label) ?>" aria-haspopup="dialog" aria-controls="documents-move-dialog"
+                                    aria-label="<?= $tr('documents.move_file', ['name' => $label]) ?>"
+                                    title="<?= $tr('documents.move_file', ['name' => $label]) ?>">
                                 <i class="fa-solid fa-file-export" aria-hidden="true"></i>
                             </button>
                         <?php endif; ?>
@@ -282,6 +300,25 @@ $failure = flash_get('error');
                 <a class="documents-button" rel="next" href="<?= $escape($documentsUrl($pageQuery + ['page' => $documentPage + 1])) ?>"><?= $tr('documents.next_page') ?></a>
             <?php endif; ?>
         </nav>
+    <?php endif; ?>
+    <?php if ($canRename): ?>
+        <dialog id="documents-rename-dialog" class="documents-move-dialog" aria-labelledby="documents-rename-title">
+            <h2 id="documents-rename-title"><?= $tr('documents.rename_title') ?></h2>
+            <p data-document-rename-original></p>
+            <form method="post" action="<?= $escape(base_path('/documents/rename')) ?>">
+                <input type="hidden" name="csrf_token" value="<?= $escape($csrf) ?>">
+                <input type="hidden" name="document" value="">
+                <input type="hidden" name="source_folder" value="<?= (int)$folderId ?>">
+                <label for="documents-display-name"><?= $tr('documents.display_name') ?></label>
+                <input type="text" id="documents-display-name" name="display_name"
+                       maxlength="<?= 2 * \Causette\Storage\Documents::DISPLAY_NAME_LIMIT ?>" aria-describedby="documents-display-name-hint" autofocus>
+                <p id="documents-display-name-hint"><?= $tr('documents.display_name_hint') ?></p>
+                <div class="documents-dialog-actions">
+                    <button class="documents-button" type="button" data-document-rename-cancel><?= $tr('ui.cancel') ?></button>
+                    <button class="documents-button documents-primary" type="submit"><?= $tr('ui.save') ?></button>
+                </div>
+            </form>
+        </dialog>
     <?php endif; ?>
     <?php if (!$showGroups && $folders !== []): ?>
         <dialog id="documents-move-dialog" class="documents-move-dialog" aria-labelledby="documents-move-title">

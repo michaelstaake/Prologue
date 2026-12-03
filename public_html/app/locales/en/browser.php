@@ -361,4 +361,8 @@ return [
     'notifications_disabled' => 'Notifications are disabled',
     'no_chats_yet' => 'No chats yet',
     'no_unread_chats' => 'No unread conversations',
+    'conversation_marked_unread' => 'Conversation marked as unread',
+    'thread_edit_label' => 'Edit reply',
+    'thread_delete_confirm' => 'Delete this reply?',
+    'attachment_send_after_upload' => 'Sending the message once the files are ready…',
 ];

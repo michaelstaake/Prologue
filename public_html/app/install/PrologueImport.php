@@ -98,7 +98,7 @@ final class PrologueImport
         $existing = $connection->query('SELECT TABLE_NAME, ENGINE, TABLE_COLLATION FROM information_schema.TABLES
             WHERE TABLE_SCHEMA = DATABASE()')->fetchAll(PDO::FETCH_ASSOC);
         $names = array_column($existing, 'TABLE_NAME');
-        $required = array_diff($tables[1], ['api_rate_limits', 'thread_replies', 'thread_followers', 'chat_drafts', 'documents', 'document_folders']);
+        $required = array_diff($tables[1], ['api_rate_limits', 'thread_replies', 'thread_followers', 'thread_reply_reactions', 'chat_drafts', 'documents', 'document_folders']);
         if (array_diff($required, $names) || array_diff($names, $tables[1])) {
             throw new SetupFailure('install.import_schema');
         }

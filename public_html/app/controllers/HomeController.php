@@ -4,10 +4,12 @@ require_once __DIR__ . '/../../vendor/phpqrcode/qrcode.php';
 require_once __DIR__ . '/../core/AccountMail.php';
 require_once __DIR__ . '/../core/AccountPassword.php';
 require_once __DIR__ . '/../core/MailDelivery.php';
+require_once __DIR__ . '/../core/ThreadReplies.php';
 
 use Causette\Localization\DisplayPreferences;
 use Causette\Mail\MailDelivery;
 use Causette\Mail\AccountMail;
+use Causette\Messaging\ThreadReplies;
 use Causette\Security\AccountPassword;
 use Causette\Security\AuthBudget;
 use Causette\Security\AuthChallenge;
@@ -237,6 +239,22 @@ class HomeController extends Controller {
             'mode' => $mode,
             'initialQuery' => is_string($_GET['q'] ?? null) ? mb_substr($_GET['q'], 0, 200) : '',
             'csrf' => $this->csrfToken()
+        ]);
+    }
+
+    public function followedThreads(): void
+    {
+        $viewer = Auth::requireAuth();
+        $before = isset($_GET['before'])
+            ? filter_var($_GET['before'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]])
+            : null;
+        if ($before === false) {
+            ErrorHandler::abort(400, 'Invalid thread cursor');
+        }
+
+        header('Cache-Control: no-store');
+        $this->view('followed-threads', ThreadReplies::followedPage((int)$viewer->id, $before) + [
+            'hasNewerPage' => $before !== null,
         ]);
     }
 

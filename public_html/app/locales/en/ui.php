@@ -699,4 +699,11 @@ return [
     'reaction_upgrade_permissions' => 'This update requires ALTER permission for both reaction tables. Keep the site in maintenance and retry if the update stops.',
     'group_notifications_upgrade_permissions' => 'This update requires ALTER permission for the notifications table. It adds group request notifications and preserves existing notifications.',
     'api_limit_upgrade_permissions' => 'The update creates the API rate-limit table if needed. Keep the site in maintenance and retry if the update stops.',
+    'mark_conversation_unread' => 'Mark as unread',
+    'followed_threads' => 'Followed threads',
+    'followed_threads_empty' => 'You aren\'t following any threads.',
+    'followed_thread_attachment' => 'Attachment',
+    'followed_threads_older' => 'Older threads',
+    'followed_threads_newest' => 'Newest threads',
+    'conversation_actions_upgrade' => 'Grant ALTER on chat_members, thread_replies, attachments and documents, and CREATE for thread_reply_reactions, before applying this update.',
 ];

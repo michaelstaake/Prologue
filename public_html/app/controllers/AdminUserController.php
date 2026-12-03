@@ -1,4 +1,8 @@
 <?php
+use Causette\Storage\AttachmentBudget;
+
+require_once __DIR__ . '/../core/AttachmentBudget.php';
+
 class AdminUserController extends Controller {
     private function supportsChatTitle(): bool {
         static $supports = null;
@@ -162,7 +166,7 @@ class AdminUserController extends Controller {
         }
 
         return Database::query(
-            'SELECT id, username, role, is_banned FROM users WHERE id = ? LIMIT 1' . ($lock ? ' FOR UPDATE' : ''),
+            'SELECT id, username, user_number, role, is_banned FROM users WHERE id = ? LIMIT 1' . ($lock ? ' FOR UPDATE' : ''),
             [(int)$targetUserId]
         )->fetch();
     }
@@ -254,8 +258,24 @@ class AdminUserController extends Controller {
         $retainMessages = (int)($_POST['retain_messages'] ?? 0) === 1;
         if ($targetUserId <= 0 || $targetUserId === (int)$adminUser->id) {
             $this->json(['error' => \Causette\Localization\Locale::current()->text('response.invalid_user')], 400);
+            return;
         }
 
+        $outcome = AttachmentBudget::locked(function () use ($targetUserId, $adminUser, $retainMessages): array {
+            $locale = \Causette\Localization\Locale::current();
+            if (!$this->findTargetUser($targetUserId)) {
+                return [['error' => $locale->text('response.user_not_found')], 404];
+            }
+            if (!Attachment::releaseForAccountDeletion($targetUserId, $retainMessages)) {
+                return [['error' => $locale->text('response.unable_to_delete_attachment')], 503];
+            }
+            return $this->deleteAccountRecords($targetUserId, (int)$adminUser->id, $retainMessages);
+        }, [['error' => \Causette\Localization\Locale::current()->text('browser.attachment_upload_busy')], 503]);
+        $this->json(...$outcome);
+    }
+
+    private function deleteAccountRecords(int $targetUserId, int $adminId, bool $retainMessages): array
+    {
         $pdo = Database::getInstance();
         $pdo->beginTransaction();
 
@@ -263,8 +283,7 @@ class AdminUserController extends Controller {
             $targetUser = $this->findTargetUser($targetUserId, true);
             if (!$targetUser) {
                 $pdo->rollBack();
-                $this->json(['error' => \Causette\Localization\Locale::current()->text('response.user_not_found')], 404);
-                return;
+                return [['error' => \Causette\Localization\Locale::current()->text('response.user_not_found')], 404];
             }
 
             $targetUsername = (string)($targetUser->username ?? 'deleted-user');
@@ -294,7 +313,7 @@ class AdminUserController extends Controller {
                 }
             }
 
-            $this->transferChatOwnershipForDeletedUser((int)$targetUserId, (int)$adminUser->id, $retainMessages);
+            $this->transferChatOwnershipForDeletedUser($targetUserId, $adminId, $retainMessages);
 
             User::deleteAllSessionsForUser((int)$targetUserId);
 
@@ -305,6 +324,7 @@ class AdminUserController extends Controller {
             $retainedMessagesUserId = 0;
             if ($retainMessages) {
                 $retainedMessagesUserId = $this->createRetainedMessagesUserForDeletedUser((int)$targetUserId);
+                $this->retainAccountAttachments($targetUser, $retainedMessagesUserId);
 
                 Database::query(
                     "UPDATE messages SET user_id = ? WHERE user_id = ?",
@@ -349,6 +369,19 @@ class AdminUserController extends Controller {
             throw $exception;
         }
 
-        $this->json(['success' => true, 'retain_messages' => $retainMessages]);
+        return [['success' => true, 'retain_messages' => $retainMessages], 200];
+    }
+
+    private function retainAccountAttachments(object $target, int $retainedId): void
+    {
+        $attachments = Database::query(
+            "UPDATE attachments SET user_id = ? WHERE user_id = ? AND status = 'submitted' AND message_id IS NOT NULL",
+            [$retainedId, (int)$target->id],
+        );
+        if ($attachments->rowCount() > 0) {
+            // The disabled owner keeps the physical directory and logical URLs without moving bytes.
+            Database::query('UPDATE users SET user_number = ? WHERE id = ?', [$this->generateUniqueUserNumber(), (int)$target->id]);
+            Database::query('UPDATE users SET user_number = ? WHERE id = ?', [(string)$target->user_number, $retainedId]);
+        }
     }
 }

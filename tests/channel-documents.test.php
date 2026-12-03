@@ -66,6 +66,7 @@ Database::$connection = $connection;
 Database::$connection->exec("CREATE TABLE chats (id INTEGER PRIMARY KEY, type TEXT, non_member_visibility TEXT, deleted_at TEXT);
     CREATE TABLE chat_members (chat_id INTEGER, user_id INTEGER);
     CREATE TABLE messages (id INTEGER PRIMARY KEY, chat_id INTEGER);
+    CREATE TABLE thread_replies (id INTEGER PRIMARY KEY, root_id INTEGER, deleted_at TEXT);
     CREATE TABLE attachments (id INTEGER PRIMARY KEY, chat_id INTEGER, message_id INTEGER, original_name TEXT,
         status TEXT, deleted_at TEXT, expires_at TEXT);
     INSERT INTO chats VALUES (1, 'group', 'none', NULL), (2, 'group', 'public', NULL), (3, 'personal', 'none', NULL),
@@ -83,6 +84,7 @@ Database::$connection->exec("CREATE TABLE chats (id INTEGER PRIMARY KEY, type TE
 for ($id = 10; $id <= 51; $id++) {
     Database::query("INSERT INTO attachments VALUES (?, 1, 101, ?, 'submitted', NULL, NULL)", [$id, 'File ' . $id . '.pdf']);
 }
+Database::$connection->exec("ALTER TABLE attachments ADD COLUMN thread_reply_id INTEGER");
 
 try {
     (new ChannelDocumentsResponse())->getChannelDocuments(['chat_id' => '1']);
@@ -106,6 +108,16 @@ foreach ([channelDocuments(102, 1), channelDocuments(101, 3), channelDocuments(1
 $public = channelDocuments(102, 2);
 assertChannelDocuments($public->status === 200 && $public->data['documents'] === [['message_id' => 102, 'name' => 'Public.pdf']],
     'A public reader can list attachments already visible in that channel timeline.');
+Database::$connection->exec("INSERT INTO thread_replies VALUES (10, 102, NULL), (11, 102, '2026-12-01 09:00:00');
+    INSERT INTO attachments VALUES (52, 2, 102, 'Private reply.pdf', 'submitted', NULL, NULL, 10),
+        (53, 2, 102, 'Removed reply.pdf', 'submitted', NULL, NULL, 11);
+    INSERT INTO chat_members VALUES (2, 101)");
+$memberPage = channelDocuments(101, 2)->data;
+assertChannelDocuments($memberPage['count'] === 2
+    && $memberPage['documents'][0] === ['message_id' => 102, 'name' => 'Private reply.pdf', 'thread_reply_id' => 10],
+    'Members can reach an active reply attachment, but deleted replies stay out of the list.');
+assertChannelDocuments(channelDocuments(102, 2)->data === $public->data,
+    'Reply file names and counts are private even when the channel timeline is public.');
 Database::query('DELETE FROM chat_members WHERE chat_id = 1 AND user_id = 101');
 assertChannelDocuments(channelDocuments(101, 1, '12')->status === 404, 'Removing a member revokes access even when a cursor was already issued.');
 

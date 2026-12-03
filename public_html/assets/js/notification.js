@@ -1082,6 +1082,7 @@ async function refreshNotificationHistory() {
     for (const notification of notifications) {
         const notificationId = Number(notification.id);
         if (!Number.isFinite(notificationId) || notificationId <= 0) continue;
+        const noticeText = notification.message ? notification.title + ': ' + notification.message : notification.title;
 
         if (!seenNotificationIds.has(notificationId) && Number(notification.read) === 0) {
             seenNotificationIds.add(notificationId);
@@ -1090,7 +1091,7 @@ async function refreshNotificationHistory() {
             if (shouldSuppressNotificationToast(notification)) {
                 continue;
             }
-            showToast(notification.title + ': ' + notification.message, 'info', {
+            showToast(noticeText, 'info', {
                 notificationId,
                 type: String(notification.type || ''),
                 title: String(notification.title || ''),
@@ -1111,7 +1112,7 @@ async function refreshNotificationHistory() {
             const toastId = toastHistoryNextId++;
             toastHistory.push({
                 id: toastId,
-                message: notification.title + ': ' + notification.message,
+                message: noticeText,
                 kind: 'info',
                 createdAt: notification.created_at || Date.now(),
                 isTemporary: false,

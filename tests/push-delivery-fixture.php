@@ -80,6 +80,7 @@ if (($argv[1] ?? '') === 'peer') {
     exit;
 }
 
+use Causette\Push\PushEndpoint;
 use Causette\Push\PushTransport;
 use Causette\Security\IntegrationKeyring;
 use Causette\Security\SecretSettings;
@@ -118,7 +119,19 @@ requireResult($register(2, 'accepted') === PushSubscription::CONFLICT && PushSub
     'A second account took ownership of the existing subscription');
 requireResult($register(2, 'other') === PushSubscription::SAVED, 'A separate device could not be registered');
 Setting::set('web_push_notifications_1', '1');
+Setting::set('web_push_notifications_2', '1 ');
+$hostFilter = PushEndpoint::providerHostFilter(['chromium']);
+requireResult(PushSubscription::getActiveForUsers([2], 4, $hostFilter) === [],
+    'Thread delivery must refuse subscriptions without an enabled account preference');
 Setting::set('web_push_notifications_2', '1');
+requireResult(PushSubscription::getActiveForUsers([2], 4, $hostFilter)[0]->endpoint === $endpoint('other')
+    && count(PushSubscription::getActiveForUsers([1, 2], 2, $hostFilter)) === 2,
+    'Thread delivery must use eligible subscriptions within the request cap');
+requireResult(PushSubscription::getActiveForUsers([2], 4, PushEndpoint::providerHostFilter(['firefox'])) === [],
+    'Thread delivery must exclude operator-paused providers before applying the selection cap');
+Database::query('UPDATE users SET is_banned = 1 WHERE id = 2');
+requireResult(PushSubscription::getActiveForUsers([2], 4, $hostFilter) === [], 'Thread delivery must refuse a banned subscriber');
+Database::query('UPDATE users SET is_banned = 0 WHERE id = 2');
 
 $peer = proc_open([PHP_BINARY, __FILE__, 'peer'], [1 => ['pipe', 'w'], 2 => STDERR], $pipes);
 requireResult(is_resource($peer), 'Could not launch the local TLS provider fixture');
@@ -140,7 +153,7 @@ try {
             return [$ok, (int)curl_getinfo($curl, CURLINFO_RESPONSE_CODE)];
         }
     );
-    WebPushService::sendForNotification(1, 'message', $transport);
+    WebPushService::sendForThreadRecipients([1], $transport);
     WebPushService::sendForNotification(2, 'poke', $transport);
     requireResult($attempts === 4, 'The shared request budget must apply across recipients');
     fclose($pipes[1]);

@@ -87,6 +87,24 @@ class PushSubscription extends Model
         )->fetchAll();
     }
 
+    /** @param non-empty-list<int> $userIds */
+    public static function getActiveForUsers(array $userIds, int $limit, string $providerHostFilter): array
+    {
+        $placeholders = implode(', ', array_fill(0, count($userIds), '?'));
+        return Database::query(
+            "SELECT subscription.id, subscription.endpoint
+             FROM push_subscriptions subscription
+             JOIN users recipient ON recipient.id = subscription.user_id AND recipient.is_banned = 0
+             JOIN settings preference ON preference.`key` = CONCAT('web_push_notifications_', subscription.user_id)
+                 AND CAST(preference.`value` AS BINARY) = '1'
+             WHERE subscription.user_id IN ($placeholders) AND subscription.fail_count < 3
+                 AND (subscription.failed_at IS NULL OR subscription.failed_at <= NOW() - INTERVAL 60 SECOND)
+                 AND LOWER(subscription.endpoint) REGEXP ?
+             ORDER BY subscription.last_used_at, subscription.id LIMIT $limit",
+            [...$userIds, $providerHostFilter],
+        )->fetchAll();
+    }
+
     public static function reserveDelivery(): bool
     {
         $minute = intdiv(time(), 60);

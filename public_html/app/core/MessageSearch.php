@@ -93,7 +93,7 @@ final class MessageSearch
         $hits = "SELECT m.id AS message_id, NULL AS thread_reply_id, m.created_at $messageScope";
         $bindings = [$userId, ...$parameters];
         if ($savedIds === null) {
-            $replyScope = ThreadReplies::MEMBER_ROOTS_SQL . " JOIN thread_replies m ON m.root_id = root.id $matchingSender";
+            $replyScope = ThreadReplies::MEMBER_ROOTS_SQL . " JOIN thread_replies m ON m.root_id = root.id AND m.deleted_at IS NULL $matchingSender";
             $counts .= " UNION ALL SELECT COUNT(*) AS total $replyScope";
             $hits .= " UNION ALL SELECT m.root_id, m.id, m.created_at $replyScope";
             $bindings = [...$bindings, ...$bindings];

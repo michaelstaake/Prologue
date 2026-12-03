@@ -121,6 +121,20 @@ class DocumentController extends Controller
         $this->finish($error, 'documents_moved', self::folderPath(self::folderId($_POST['source_folder'] ?? null)));
     }
 
+    public function rename(): void
+    {
+        $viewer = $this->requireViewer();
+        Auth::csrfValidate();
+        $id = $_POST['document'] ?? null;
+        $name = $_POST['display_name'] ?? null;
+        $error = match (true) {
+            !is_string($id) => 'documents_not_found',
+            !is_string($name) => 'documents_invalid_display_name',
+            default => Documents::rename((int)$viewer->id, $id, $name),
+        };
+        $this->finish($error, 'documents_renamed', self::folderPath(self::folderId($_POST['source_folder'] ?? null)));
+    }
+
     public function download(array $params): void
     {
         $viewer = $this->requireViewer();

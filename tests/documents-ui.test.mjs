@@ -10,6 +10,8 @@ function documentUpload() {
     const selected = { textContent: '' };
     const input = {
         files: [],
+        accept: '.pdf,.jpg',
+        set value(value) { if (value === '') this.files = []; },
         focus() { this.focused = true; },
         dispatchEvent(event) { listeners.get(event.type)?.({ target: this }); },
     };
@@ -21,11 +23,12 @@ function documentUpload() {
             remove: name => activeClasses.delete(name),
         },
         contains(target) { return target === this || target === input; },
-        dataset: { dropMany: 'Select one file at a time.', uploading: 'Uploading file…' },
+        dataset: { dropMany: 'Select one file at a time.', uploading: 'Uploading file…', invalidType: 'This file type is unavailable.' },
         querySelector(selector) {
             return {
                 '#documents-upload': panel, '#documents-file': input, '#documents-upload-status': status,
                 '#documents-selected-name': selected, '#documents-upload-progress': progress,
+                '#documents-rename-dialog': this.renameDialog,
             }[selector];
         },
         closest(selector) { return selector === '[data-documents-page]' ? this : null; },
@@ -44,7 +47,9 @@ function documentUpload() {
     const browser = new Map();
     const window = { addEventListener: (name, listener) => browser.set(name, listener) };
     const asset = new URL('../public_html/assets/js/documents.js', import.meta.url);
-    runInContext(existsSync(asset) ? readFileSync(asset, 'utf8') : '', createContext({ document, window, Event }));
+    const context = createContext({ document, window, Event });
+    runInContext(readFileSync(new URL('../public_html/assets/js/file-extensions.js', import.meta.url), 'utf8'), context);
+    runInContext(existsSync(asset) ? readFileSync(asset, 'utf8') : '', context);
     return { listeners, browser, status, progress, selected, input, panel, form, surface, activeClasses };
 }
 
@@ -120,4 +125,62 @@ test('a multiple-file drop reports the one-file limit without losing the previou
     assert.equal(panel.open, true);
     assert.equal(input.files, previous);
     assert.equal(status.textContent, surface.dataset.dropMany);
+});
+
+test('Documents rejects a disabled extension on drop and picker change before submission', () => {
+    const { listeners, input, selected, status, progress, surface } = documentUpload();
+    const invalid = { name: 'report.pdf.disabled', type: 'application/pdf' };
+    listeners.get('drop')({
+        target: surface, dataTransfer: { files: [invalid], types: ['Files'] }, preventDefault() {},
+    });
+    assert.equal(input.files.length, 0);
+    assert.equal(selected.textContent, '');
+    assert.equal(status.textContent, surface.dataset.invalidType);
+    assert.equal(progress.hidden, true);
+
+    input.files = [invalid];
+    listeners.get('change')({ target: input });
+    assert.equal(input.files.length, 0);
+    assert.equal(status.textContent, surface.dataset.invalidType);
+
+    input.files = [{ name: 'photo.edited.JPEG' }];
+    listeners.get('change')({ target: input });
+    assert.equal(input.files.length, 1);
+    assert.equal(selected.textContent, 'photo.edited.JPEG');
+    assert.equal(status.textContent, '');
+});
+
+test('the rename dialog loads the selected document and resets when a different document opens', () => {
+    const { listeners, surface } = documentUpload();
+    const id = { value: '' };
+    const display = { value: '' };
+    const filename = { textContent: '' };
+    const dialog = {
+        querySelector: selector => ({ 'input[name="document"]': id, 'input[name="display_name"]': display,
+            '[data-document-rename-original]': filename })[selector],
+        showModal() { this.open = true; },
+        close() { this.open = false; },
+    };
+    surface.renameDialog = dialog;
+    const select = (name, original, documentId) => {
+        const trigger = {
+            dataset: { documentRename: documentId, originalName: original, displayName: name },
+            focus() { this.focused = true; },
+            closest(selector) {
+                if (selector === '[data-document-rename]') return this;
+                return surface.closest(selector);
+            },
+        };
+        listeners.get('click')({ target: trigger });
+        assert.equal(trigger.focused, true);
+        assert.equal(dialog.open, true);
+        assert.equal(id.value, documentId);
+        assert.equal(display.value, name);
+        assert.equal(filename.textContent, original);
+    };
+    select('Review', 'report.pdf', 'one');
+    const cancel = { closest: selector => ({ '[data-document-rename-cancel]': cancel, '#documents-rename-dialog': dialog })[selector] };
+    listeners.get('click')({ target: cancel });
+    assert.equal(dialog.open, false);
+    select('', 'new.pdf', 'two');
 });

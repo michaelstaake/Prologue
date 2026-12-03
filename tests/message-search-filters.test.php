@@ -96,7 +96,7 @@ seedSearchFixture($db, <<<'SQL'
     CREATE TABLE chat_members (chat_id INTEGER, user_id INTEGER, joined_at DATETIME DEFAULT '2026-11-25 00:00:00');
     CREATE TABLE users (id INTEGER, username TEXT, email TEXT, user_number TEXT, avatar_filename TEXT);
     CREATE TABLE messages (id INTEGER, chat_id INTEGER, user_id INTEGER, content TEXT, created_at TEXT, bot_name TEXT);
-    CREATE TABLE thread_replies (id INTEGER, root_id INTEGER, user_id INTEGER, content TEXT, created_at TEXT, client_key TEXT);
+    CREATE TABLE thread_replies (id INTEGER, root_id INTEGER, user_id INTEGER, content TEXT, created_at TEXT, client_key TEXT, deleted_at DATETIME);
     INSERT INTO chats VALUES
         (1, '1000000000000001', 'group', 'Support team', NULL, 'public'),
         (2, '1000000000000002', 'group', 'Private', NULL, 'private'),
@@ -162,7 +162,7 @@ expectSearch('in:Archived', []);
 seedSearchFixture($db, <<<'SQL'
     INSERT INTO messages (id, chat_id, user_id, content, created_at) VALUES
         (51, 1, 2, 'roadmap update 100%', '2026-12-04 10:00:00');
-    INSERT INTO thread_replies VALUES
+    INSERT INTO thread_replies (id, root_id, user_id, content, created_at, client_key) VALUES
         (51, 11, 1, 'roadmap update 100%', '2026-12-04 10:00:00', 'internal-request-key'),
         (52, 11, 2, 'roadmap draft 100X', '2026-12-04 11:00:00', 'internal-request-key'),
         (53, 21, 2, 'roadmap update 100%', '2026-12-04 12:00:00', 'internal-request-key'),
@@ -170,6 +170,9 @@ seedSearchFixture($db, <<<'SQL'
         (55, 999, 2, 'roadmap update 100%', '2026-12-04 14:00:00', 'internal-request-key'),
         (56, 41, 3, 'roadmap update 100%', '2026-12-04 09:00:00', 'internal-request-key');
     SQL);
+
+$db->exec("INSERT INTO thread_replies (id, root_id, user_id, content, created_at, client_key, deleted_at)
+    VALUES (57, 11, 1, 'roadmap update 100%', '2026-12-04 10:00:00', 'deleted-request-key', '2026-12-04 10:30:00')");
 
 function expectHits(string $query, int $accountId, array $expected, bool $savedOnly = false): void
 {
@@ -198,7 +201,7 @@ expectHits('roadmap', 1, [], true);
 $db->exec("INSERT INTO messages (id, chat_id, user_id, content, created_at)
     VALUES (64, 1, 2, 'Pagination fixture', '2026-12-04 12:00:00')");
 for ($id = 64; $id <= 75; $id++) {
-    Database::query('INSERT INTO thread_replies VALUES (?, 64, 1, ?, ?, ?)',
+    Database::query('INSERT INTO thread_replies (id, root_id, user_id, content, created_at, client_key) VALUES (?, 64, 1, ?, ?, ?)',
         [$id, 'Pagination fixture', '2026-12-04 12:00:00', "fixture-$id"]);
 }
 $firstPage = search('Pagination fixture', 1);

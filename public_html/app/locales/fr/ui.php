@@ -699,4 +699,11 @@ return [
     'reaction_upgrade_permissions' => 'Cette mise à jour nécessite le droit ALTER sur les deux tables de réactions. Laissez le site en maintenance et relancez la mise à jour si elle s’interrompt.',
     'group_notifications_upgrade_permissions' => 'Cette mise à jour nécessite le droit ALTER sur la table des notifications. Elle ajoute les notifications de demandes d’adhésion et conserve les notifications existantes.',
     'api_limit_upgrade_permissions' => 'La mise à jour crée si nécessaire la table de limitation des requêtes API. Laissez le site en maintenance et relancez la mise à jour si elle s’interrompt.',
+    'mark_conversation_unread' => 'Marquer comme non lu',
+    'followed_threads' => 'Fils suivis',
+    'followed_threads_empty' => 'Vous ne suivez aucun fil.',
+    'followed_thread_attachment' => 'Pièce jointe',
+    'followed_threads_older' => 'Fils plus anciens',
+    'followed_threads_newest' => 'Fils les plus récents',
+    'conversation_actions_upgrade' => 'Avant la mise à jour, accordez le droit ALTER sur chat_members, thread_replies, attachments et documents, ainsi que le droit CREATE pour thread_reply_reactions.',
 ];

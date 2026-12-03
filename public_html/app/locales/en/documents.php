@@ -103,4 +103,11 @@ return [
     'delete_failed' => 'Could not delete the file. Try again.',
     'password_invalid' => 'The current password is incorrect.',
     'password_rate_limited' => 'Too many attempts. Try again later.',
+    'rename_title' => 'Set display name',
+    'rename_file' => 'Set display name for {name}',
+    'display_name' => 'Display name',
+    'display_name_hint' => 'Leave blank to show the file name.',
+    'renamed' => 'Display name saved.',
+    'invalid_display_name' => 'Enter a display name of up to 255 characters.',
+    'rename_forbidden' => 'You cannot rename this file.',
 ];

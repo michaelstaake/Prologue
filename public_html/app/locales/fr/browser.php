@@ -361,4 +361,8 @@ return [
     'notifications_disabled' => 'Les notifications sont désactivées',
     'no_chats_yet' => 'Aucune conversation pour le moment',
     'no_unread_chats' => 'Aucune conversation non lue',
+    'conversation_marked_unread' => 'Conversation marquée comme non lue',
+    'thread_edit_label' => 'Modifier la réponse',
+    'thread_delete_confirm' => 'Supprimer cette réponse ?',
+    'attachment_send_after_upload' => 'Envoi du message dès que les fichiers seront prêts…',
 ];

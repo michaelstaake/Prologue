@@ -74,7 +74,8 @@ try {
     $runtimeFiles = [$runtimePath, 'public_html/app/locales/fr/chat.php', 'public_html/app/locales/en/chat.php',
         'public_html/fonts/atkinson.css', 'public_html/fonts/atkinson-hyperlegible-next-OFL.txt',
         'public_html/fonts/atkinson-hyperlegible-next-latin-wght-normal.woff2',
-        'storage/emojis/openmoji.csv', 'docs/functional-coverage.md'];
+        'storage/emojis/openmoji.csv', 'README.fr.md', 'docs/functional-coverage.md',
+        'docs/v2-feature-coverage.md', 'docs/security-verification.md'];
     $excludedFiles = ['frontend/node_modules/dev-only/index.js', 'public_html/app/config/config.php',
         'public_html/app/config/example.config.php', 'public_html/private-export.sql', 'public_html/assets/js/backups/runtime.js',
         'storage/setup.json', 'storage/attachments/private.png', 'storage/logs/debug.log', 'PROJECT-STATE.md', 'tests/package-fixture.php'];

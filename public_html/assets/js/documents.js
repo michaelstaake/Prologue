@@ -19,6 +19,14 @@
         if (page) setUploadPending(page, false);
     }
 
+    function checkSelectedFileExtensions(page, input, files) {
+        if (filesMatchAcceptedExtensions(files, input.accept)) return true;
+        input.value = '';
+        page.querySelector('#documents-selected-name').textContent = '';
+        page.querySelector('#documents-upload-status').textContent = page.dataset.invalidType;
+        return false;
+    }
+
     document.addEventListener('dragover', (event) => {
         const page = fileDropPage(event);
         if (!page) return;
@@ -49,6 +57,7 @@
             status.textContent = page.dataset.dropMany;
             return;
         }
+        if (!checkSelectedFileExtensions(page, input, files)) return;
         try {
             input.files = files;
         } catch {
@@ -61,8 +70,9 @@
     document.addEventListener('change', (event) => {
         if (!event.target.matches?.('#documents-file')) return;
         const page = event.target.closest('[data-documents-page]');
-        page.querySelector('#documents-selected-name').textContent = event.target.files[0]?.name ?? '';
         setUploadPending(page, false);
+        if (!checkSelectedFileExtensions(page, event.target, event.target.files)) return;
+        page.querySelector('#documents-selected-name').textContent = event.target.files[0]?.name ?? '';
     });
 
     document.addEventListener('reset', (event) => {
@@ -73,6 +83,23 @@
     });
 
     document.addEventListener('click', (event) => {
+        const renameCancel = event.target.closest?.('[data-document-rename-cancel]');
+        if (renameCancel) {
+            renameCancel.closest('#documents-rename-dialog').close();
+            return;
+        }
+
+        const rename = event.target.closest?.('[data-document-rename]');
+        if (rename) {
+            const dialog = rename.closest('[data-documents-page]').querySelector('#documents-rename-dialog');
+            dialog.querySelector('input[name="document"]').value = rename.dataset.documentRename;
+            dialog.querySelector('input[name="display_name"]').value = rename.dataset.displayName;
+            dialog.querySelector('[data-document-rename-original]').textContent = rename.dataset.originalName;
+            rename.focus();
+            dialog.showModal();
+            return;
+        }
+
         const cancel = event.target.closest?.('[data-document-move-cancel]');
         if (cancel) {
             cancel.closest('#documents-move-dialog').close();

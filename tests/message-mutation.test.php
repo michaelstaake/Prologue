@@ -2,12 +2,15 @@
 
 declare(strict_types=1);
 
+ob_start();
+
 require_once __DIR__ . '/../public_html/app/core/Controller.php';
 require_once __DIR__ . '/../public_html/app/core/Model.php';
 require_once __DIR__ . '/../public_html/app/models/Chat.php';
 require_once __DIR__ . '/../public_html/app/models/Message.php';
 require_once __DIR__ . '/../public_html/app/models/User.php';
 require_once __DIR__ . '/../public_html/app/controllers/ChatController.php';
+require_once __DIR__ . '/../public_html/app/controllers/NotificationController.php';
 
 const DB_NAME = 'message-mutation-fixture';
 
@@ -17,6 +20,14 @@ final class MutationResponse extends RuntimeException
 }
 
 final class MutationController extends ChatController
+{
+    protected function json($data, $status = 200): never
+    {
+        throw new MutationResponse($status, $data);
+    }
+}
+
+final class MutationNotificationController extends NotificationController
 {
     protected function json($data, $status = 200): never
     {
@@ -75,6 +86,7 @@ final class Setting
 final class Database
 {
     public static PDO $connection;
+    public static bool $attachmentLockHeld = false;
 
     public static function getInstance(): PDO
     {
@@ -84,6 +96,7 @@ final class Database
     public static function query(string $sql, array $parameters = []): PDOStatement
     {
         if (str_contains($sql, 'GET_LOCK') || str_contains($sql, 'RELEASE_LOCK')) {
+            self::$attachmentLockHeld = str_contains($sql, 'GET_LOCK');
             $sql = 'SELECT 1 WHERE ? IS NOT NULL';
         } elseif (str_contains($sql, 'INFORMATION_SCHEMA.COLUMNS')) {
             $sql = "SELECT COUNT(*) FROM pragma_table_info('chats') WHERE name = 'deleted_at'";
@@ -100,6 +113,7 @@ final class Database
 final class Notification
 {
     public static array $previews = [];
+    public static array $links = [];
 
     public static function createInAppBatch(array $notifications): void
     {
@@ -109,14 +123,30 @@ final class Notification
     public static function create(int $userId, string $type, string $title, string $message, string $link): void
     {
         self::$previews[$userId] = $message;
+        self::$links[$userId] = $link;
     }
+}
+
+final class WebPushService
+{
+    public static array $recipientBatches = [];
+    public static array $storeLocksDuringPush = [];
+
+    public static function sendForThreadRecipients(array $userIds): void
+    {
+        self::$recipientBatches[] = $userIds;
+        self::$storeLocksDuringPush[] = Database::$attachmentLockHeld || Database::$connection->inTransaction();
+    }
+
+    public static function reportUnexpectedFailure(): void {}
 }
 
 final class Attachment
 {
     public static int $deletions = 0;
+    public static array $expiredReplyAttachments = [];
 
-    public static function markPendingSubmitted(int $chatId, int $owner, int $messageId, array $ids): bool
+    public static function markPendingSubmitted(int $chatId, int $owner, int $messageId, array $ids, ?int $replyId = null): bool
     {
         foreach ($ids as $id) {
             $updated = Database::query(
@@ -125,6 +155,9 @@ final class Attachment
                 [$messageId, $chatId, $owner, $id]
             );
             if ($updated->rowCount() !== 1) return false;
+            if ($replyId !== null) {
+                Database::query('UPDATE attachments SET thread_reply_id = ? WHERE id = ?', [$replyId, $id]);
+            }
         }
         return true;
     }
@@ -133,6 +166,25 @@ final class Attachment
     {
         self::$deletions++;
         return Database::query('DELETE FROM messages WHERE id = ?', [$messageId])->rowCount() === 1;
+    }
+
+    public static function expireThreadReplyAttachments(int $replyId): void
+    {
+        self::$expiredReplyAttachments[] = $replyId;
+    }
+
+    public static function cleanupDeletedThreadReply(int $replyId): void {}
+
+    public static function attachSubmittedToThreadReplies(array &$replies): void
+    {
+        foreach ($replies as $reply) {
+            $reply->attachments = [];
+        }
+    }
+
+    public static function listPendingForChatUser(int $chatId, int $userId, ?int $rootId = null): array
+    {
+        return [];
     }
 
     public static function deleteSubmittedById(int $attachmentId, string $reason): bool
@@ -316,22 +368,29 @@ if (!$legacy) {
         ALTER TABLE users ADD COLUMN is_banned INTEGER DEFAULT 0;
         ALTER TABLE messages ADD COLUMN bot_name TEXT;
         CREATE TABLE friends (user_id INTEGER, friend_id INTEGER, status TEXT);
+        CREATE TABLE notifications (id INTEGER PRIMARY KEY, user_id INTEGER, type TEXT, title TEXT,
+            message TEXT, link TEXT, read INTEGER DEFAULT 0, created_at TEXT DEFAULT CURRENT_TIMESTAMP);
         CREATE TABLE thread_replies (id INTEGER PRIMARY KEY, root_id INTEGER, user_id INTEGER, client_key TEXT,
-            content TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, UNIQUE (root_id, user_id, client_key));
+            content TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP, edited_at TEXT, deleted_at TEXT,
+            original_content_digest TEXT, UNIQUE (root_id, user_id, client_key));
         CREATE TABLE thread_followers (root_id INTEGER, user_id INTEGER, PRIMARY KEY (root_id, user_id));
+        CREATE TABLE thread_reply_reactions (reply_id INTEGER, user_id INTEGER, reaction_code TEXT);
+        ALTER TABLE attachments ADD COLUMN thread_reply_id INTEGER;
+        ALTER TABLE attachments ADD COLUMN deleted_at TEXT;
+        ALTER TABLE attachments ADD COLUMN expires_at TEXT;
         INSERT INTO messages VALUES (61, 1, 1, 'Group thread', CURRENT_TIMESTAMP, NULL, NULL, NULL, NULL, NULL);
         INSERT INTO messages VALUES (62, 2, 1, 'Direct thread', CURRENT_TIMESTAMP, NULL, NULL, NULL, NULL, NULL);
         INSERT INTO chat_members (chat_id, user_id) VALUES (2, 2);
         SQL);
 
-    function threadAction(string $action, mixed $root, int $viewer, int $status, array $input = [], bool $csrf = true): array
+    function threadAction(string $action, mixed $root, int $viewer, int $status, array $input = [], bool $csrf = true, ?int $reply = null): array
     {
         Auth::$viewer = $viewer;
         Auth::$csrfValid = $csrf;
         $_POST = $input;
         $_GET = $input;
         try {
-            (new MutationController())->$action(['message_id' => $root]);
+            (new MutationController())->$action(['message_id' => $root, 'reply_id' => $reply]);
         } catch (MutationResponse $result) {
             if ($result->status === $status) return $result->payload;
             throw new RuntimeException("$action returned {$result->status}, expected $status.");
@@ -348,17 +407,120 @@ if (!$legacy) {
         throw new RuntimeException('Following should be scoped to the current account.');
     }
     threadAction('setThreadFollow', '61', 4, 404, ['following' => '1']);
+    threadAction('setThreadFollow', '61', 2, 200, ['following' => '1']);
+    Database::query('INSERT INTO thread_followers (root_id, user_id) VALUES (61, 4)');
+    Database::query("INSERT INTO users (id, username, user_number, is_banned) VALUES
+        (5, 'muted-follower', '1000000000000005', 0), (6, 'banned-follower', '1000000000000006', 1)");
+    Database::query('INSERT INTO chat_members (chat_id, user_id) VALUES (1, 5), (1, 6)');
+    Database::query('INSERT INTO thread_followers (root_id, user_id) VALUES (61, 5), (61, 6)');
+    Setting::set('chat_notify_1_5', 'none');
     $input = ['content' => '<b>Plain text</b>', 'client_key' => sprintf('00000000-0000-4000-8000-%012d', 1)];
     Notification::$previews = [];
     $reply = threadAction('replyToThread', '61', 2, 200, $input)['reply'];
     if (array_keys(Notification::$previews) !== [1]) throw new RuntimeException('Only the following account should receive a notification.');
+    if (WebPushService::$recipientBatches !== [[1]]
+        || !str_ends_with(Notification::$links[1], '?thread=61&reply=' . $reply['id'])) {
+        throw new RuntimeException('A new reply must wake eligible followers and link directly to the reply.');
+    }
+    if (Notification::$previews[1] !== '') {
+        $failures++;
+        fwrite(STDERR, "A new thread notification must not copy private reply text.\n");
+    }
+    Database::query("INSERT INTO notifications (id, user_id, type, title, message, link) VALUES
+        (1, 1, 'message', 'Ordinary notification', 'Visible ordinary body', '/c/1234-1234-1234-1111'),
+        (2, 1, 'message', 'Thread reply', 'Historical private reply preview', '/c/1234-1234-1234-1111?thread=61'),
+        (3, 1, 'message', 'Thread reply', 'Inaccessible reply preview', '/c/1234-1234-1234-1111?thread=63')");
+    Auth::$viewer = 1;
+    try {
+        (new MutationNotificationController())->getAll();
+    } catch (MutationResponse $result) {
+        $notices = $result->payload['notifications'];
+        if (array_column($notices, 'id') !== [2, 1] || array_column($notices, 'message') !== ['', 'Visible ordinary body']) {
+            $failures++;
+            fwrite(STDERR, "The inbox must hide inaccessible threads and redact historical thread previews.\n");
+        }
+    }
+    Database::query('DELETE FROM thread_followers WHERE root_id = 61 AND user_id IN (5, 6)');
+    Database::query('DELETE FROM chat_members WHERE chat_id = 1 AND user_id IN (5, 6)');
+    Database::query('DELETE FROM users WHERE id IN (5, 6)');
     Notification::$previews = [];
     $retry = threadAction('replyToThread', '61', 2, 200, $input)['reply'];
     $loaded = threadAction('getThread', '61', 1, 200)['replies'];
-    if ($reply !== $retry || $loaded !== [$reply] || $reply['content'] !== $input['content'] || isset($reply['email']) || Notification::$previews !== []) {
+    if ($reply !== $retry || count($loaded) !== 1 || $loaded[0]['id'] !== $reply['id']
+        || $reply['content'] !== $input['content'] || isset($reply['email']) || Notification::$previews !== []
+        || WebPushService::$recipientBatches !== [[1]]) {
         throw new RuntimeException('The thread should keep exactly one reply when a request is retried.');
     }
+    Database::query("INSERT INTO attachments (id, chat_id, user_id, status) VALUES (71, 1, 2, 'pending')");
+    $fileReply = threadAction('replyToThread', '61', 2, 200, [
+        'content' => '',
+        'attachment_ids' => '71',
+        'client_key' => '00000000-0000-4000-8000-000000000071',
+    ])['reply'];
+    if (WebPushService::$storeLocksDuringPush !== [false, false] || WebPushService::$recipientBatches !== [[1], [1]]) {
+        throw new RuntimeException('An attachment reply must release its transaction and storage lock before waking its followers.');
+    }
+    Database::query("UPDATE messages SET created_at = '2000-01-01 00:00:00' WHERE id = 61");
+    Auth::$viewer = 2;
+    $_POST = ['attachment_id' => '71'];
+    try {
+        (new MutationController())->deleteAttachment();
+    } catch (MutationResponse $result) {
+        if ($result->status !== 200 || Database::query('SELECT 1 FROM attachments WHERE id = 71')->fetchColumn() !== false) {
+            $failures++;
+            fwrite(STDERR, "The attachment deletion window must start at the reply, even for an old root.\n");
+        }
+    }
+    Database::query('DELETE FROM attachments WHERE id = 71');
+    Database::query('UPDATE messages SET created_at = CURRENT_TIMESTAMP WHERE id = 61');
+    Database::query('DELETE FROM thread_replies WHERE id = ?', [$fileReply['id']]);
     $replyId = (int)$reply['id'];
+    $edited = ['content' => 'Updated reply <b>text</b>'];
+    $byAuthor = threadAction('getThread', '61', 2, 200)['replies'][0];
+    if (($byAuthor['can_edit'] ?? false) !== true || ($byAuthor['can_delete'] ?? false) !== true
+        || ($loaded[0]['can_edit'] ?? true) !== false || ($loaded[0]['can_delete'] ?? true) !== false) {
+        throw new RuntimeException('Each reply should advertise only the actions its viewer may perform.');
+    }
+    threadAction('editThreadReply', '61', 0, 401, $edited, reply: $replyId);
+    threadAction('editThreadReply', '61', 2, 403, $edited, false, $replyId);
+    threadAction('editThreadReply', '61', 4, 404, $edited, reply: $replyId);
+    threadAction('editThreadReply', '62', 2, 404, $edited, reply: $replyId);
+    threadAction('editThreadReply', '61', 1, 403, $edited, reply: $replyId);
+    threadAction('editThreadReply', '61', 2, 400, ['content' => ' '], reply: $replyId);
+    threadAction('deleteThreadReply', '61', 1, 403, reply: $replyId);
+    $edit = threadAction('editThreadReply', '61', 2, 200, $edited, reply: $replyId);
+    if ($edit['reply']['content'] !== $edited['content'] || empty($edit['reply']['edited_at'])
+        || threadAction('replyToThread', '61', 2, 200, $input)['reply']['content'] !== $edited['content']) {
+        throw new RuntimeException('Editing must preserve a reply and acknowledge the original send retry once.');
+    }
+    $refreshed = threadAction('getThread', '61', 1, 200, ['after' => (string)$replyId, 'refresh' => (string)$replyId]);
+    if (($refreshed['refreshed'][0]['content'] ?? null) !== $edited['content']) {
+        throw new RuntimeException('A mounted thread should be able to refresh the edited reply.');
+    }
+    threadAction('getThread', '61', 1, 400, ['refresh' => implode(',', range(1, 41))]);
+    threadAction('getThread', '61', 1, 400, ['refresh' => '1,invalid']);
+    Setting::$overrides['group_edit_window_1'] = 'never';
+    threadAction('editThreadReply', '61', 2, 403, $edited, reply: $replyId);
+    Auth::$role = 'admin';
+    threadAction('editThreadReply', '61', 1, 200, $edited, reply: $replyId);
+    threadAction('editThreadReply', '61', 4, 404, $edited, reply: $replyId);
+    Auth::$role = 'user';
+    unset(Setting::$overrides['group_edit_window_1']);
+    $removedInput = ['content' => 'Reply to remove', 'client_key' => '00000000-0000-4000-8000-000000000003'];
+    $removedId = threadAction('replyToThread', '61', 2, 200, $removedInput)['reply']['id'];
+    threadAction('deleteThreadReply', '61', 2, 403, csrf: false, reply: $removedId);
+    threadAction('deleteThreadReply', '61', 2, 200, reply: $removedId);
+    threadAction('deleteThreadReply', '61', 2, 200, reply: $removedId);
+    threadAction('getThread', '61', 2, 404, ['reply' => (string)$removedId]);
+    threadAction('replyToThread', '61', 2, 409, $removedInput);
+    $refreshed = threadAction('getThread', '61', 1, 200, ['after' => (string)$removedId, 'refresh' => (string)$removedId]);
+    if (($refreshed['refreshed'] ?? null) !== [] || Database::query('SELECT content FROM thread_replies WHERE id = ?', [$removedId])->fetchColumn() !== '') {
+        throw new RuntimeException('Deleting must scrub reply text and keep it out of thread refresh results.');
+    }
+    if (Attachment::$expiredReplyAttachments !== [$removedId]) {
+        throw new RuntimeException('Deletion must schedule attachment cleanup once per reply.');
+    }
+    Database::query('DELETE FROM thread_replies WHERE id = ?', [$removedId]);
     for ($id = $replyId + 1; $id <= $replyId + 42; $id++) {
         Database::query('INSERT INTO thread_replies (id, root_id, user_id, client_key, content) VALUES (?, ?, ?, ?, ?)',
             [$id, 61, 2, "fixture-$id", 'Newer reply']);
@@ -391,8 +553,18 @@ if (!$legacy) {
     Database::query('DELETE FROM chat_members WHERE chat_id = 1 AND user_id = 2');
     threadAction('getThread', '61', 2, 404);
     Database::query('UPDATE chats SET deleted_at = CURRENT_TIMESTAMP WHERE id = 1');
+    Auth::$viewer = 1;
+    try {
+        (new MutationNotificationController())->getAll();
+    } catch (MutationResponse $result) {
+        if (array_column($result->payload['notifications'], 'id') !== [1]) {
+            $failures++;
+            fwrite(STDERR, "Archiving a conversation must hide saved notifications for its threads.\n");
+        }
+    }
     threadAction('getThread', '61', 1, 404);
     threadAction('replyToThread', '61', 1, 404, $input);
+    if ($failures > 0) exit(1);
     echo "Thread reply authorization, direct-message restrictions and retry checks passed.\n";
 
     Database::query('UPDATE chats SET deleted_at = NULL WHERE id = 1');

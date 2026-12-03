@@ -55,7 +55,8 @@ class AttachmentController extends Controller {
         $record = Database::query(
             "SELECT a.original_name, a.status, a.deleted_at, a.expires_at, a.user_id,
                     c.type, c.non_member_visibility, c.deleted_at AS chat_deleted_at,
-                    cm.user_id AS viewer_member, m.id AS linked_message_id,
+                    cm.user_id AS viewer_member, m.id AS linked_message_id, a.thread_reply_id,
+                    tr.id AS linked_reply_id,
                     COALESCE(src.file_name,      a.file_name)      AS physical_file_name,
                     COALESCE(src_u.user_number,  u.user_number)    AS physical_user_number
              FROM attachments a
@@ -63,6 +64,7 @@ class AttachmentController extends Controller {
              JOIN chats c          ON c.id      = a.chat_id
              LEFT JOIN chat_members cm ON cm.chat_id = c.id AND cm.user_id = ?
              LEFT JOIN messages m  ON m.id      = a.message_id AND m.chat_id = c.id
+             LEFT JOIN thread_replies tr ON tr.id = a.thread_reply_id AND tr.root_id = m.id AND tr.deleted_at IS NULL
              LEFT JOIN attachments src   ON src.id   = a.dedup_source_id
              LEFT JOIN users       src_u ON src_u.id = src.user_id
              WHERE u.user_number = ? AND a.file_name = ? AND a.file_extension = ?
@@ -95,10 +97,13 @@ class AttachmentController extends Controller {
         if ($documentsGroup && $status !== 'submitted') {
             ErrorHandler::abort(404, 'Not found');
         }
+        $threadAttachment = ($record->thread_reply_id ?? null) !== null;
         $mayDownload = match ($status) {
             'pending' => $isMember && empty($chat->deleted_at) && (int)$record->user_id === (int)$viewer->id,
             'submitted' => $record->linked_message_id !== null
-                && (ConversationRead::allows($chat, $isMember) || ConversationRead::allowsTrash($chat, $viewer)),
+                && ($threadAttachment
+                    ? $isMember && empty($chat->deleted_at) && ($record->linked_reply_id ?? null) !== null
+                    : ConversationRead::allows($chat, $isMember) || ConversationRead::allowsTrash($chat, $viewer)),
             default => false,
         };
         if (!$mayDownload) {

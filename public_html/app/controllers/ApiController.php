@@ -545,6 +545,9 @@ class ApiController extends Controller {
         $userId = Auth::user()->id;
         $supportsLastSeen = $this->supportsLastSeenMessageId();
         $supportsChatTitle = $this->supportsChatTitle();
+        $supportsManualUnread = (bool)Database::query(
+            "SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'chat_members' AND COLUMN_NAME = 'manually_unread'"
+        )->fetchColumn();
 
         $favoriteRows = Database::query(
             "SELECT favorite_user_id FROM friend_favorites WHERE user_id = ?",
@@ -560,6 +563,7 @@ class ApiController extends Controller {
                          c.type,
                  " . ($supportsChatTitle ? "c.title AS custom_title," : "NULL AS custom_title,") . "
                          c.created_at,
+                 " . ($supportsManualUnread ? 'cm.manually_unread,' : '0 AS manually_unread,') . "
                          (SELECT m.content FROM messages m WHERE m.chat_id = c.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS last_message,
                          (SELECT m.created_at FROM messages m WHERE m.chat_id = c.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS last_message_at,
                          (SELECT m.user_id FROM messages m WHERE m.chat_id = c.id ORDER BY m.created_at DESC, m.id DESC LIMIT 1) AS last_message_user_id,
@@ -635,6 +639,7 @@ class ApiController extends Controller {
             );
             $chat->is_favorite = false;
             $chat->unread_count = max(0, (int)($chat->unread_count ?? 0));
+            $chat->manually_unread = (bool)($chat->manually_unread ?? false);
             $chat->active_call_participant_count = max(0, (int)($chat->active_call_participant_count ?? 0));
             $chat->chat_number_formatted = User::formatUserNumber($chat->chat_number);
             $chat->has_custom_title = false;

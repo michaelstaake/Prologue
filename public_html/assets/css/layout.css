@@ -344,6 +344,16 @@ body.app-font-large { font-size: 1.125rem; }
 .message-thread-history header { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: .25rem .75rem; }
 .message-thread :is(time, label) { font-size: .875rem; color: rgb(var(--color-zinc-400, 180 198 211)); }
 .message-thread-history p { margin-block-start: .25rem; white-space: pre-wrap; }
+.message-thread-reply-actions:not([hidden]), .message-thread-edit-form { display: flex; flex-wrap: wrap; gap: .25rem .5rem; }
+.message-thread-reply-actions button, .message-thread-edit-form button { padding: .25rem .5rem; }
+.message-thread-edit-form :is(textarea, p) { flex-basis: 100%; }
+.message-thread-edit-form textarea {
+    background: rgb(var(--color-zinc-900));
+    border: 1px solid rgb(var(--thread-border));
+    color: inherit;
+    padding: .5rem;
+}
+.message-thread-edit-form button[type="submit"] { background: rgb(var(--thread-accent) / .16); }
 .message-thread-status { color: rgb(var(--color-zinc-300, 210 224 234)); }
 .message-thread-status:empty { display: none; }
 .message-thread-form:not([hidden]) { display: grid; grid-template-columns: 1fr auto; gap: .375rem .5rem; }
@@ -356,7 +366,19 @@ body.app-font-large { font-size: 1.125rem; }
     color: rgb(var(--thread-text));
     background: rgb(var(--color-zinc-900, 22 32 43));
 }
-.message-thread-form button { grid-column: 2; background: rgb(var(--color-emerald-600)); color: #fff; }
+.message-thread-form > button { grid-column: 2; background: rgb(var(--color-emerald-600)); color: #fff; }
+.message-thread-files { align-self: end; min-inline-size: 0; }
+.message-thread-files input { display: block; max-inline-size: 100%; }
+.message-thread-pending { grid-column: 1 / -1; }
+.message-thread-pending li { display: flex; align-items: baseline; gap: .5rem; overflow-wrap: anywhere; }
+.message-thread-pending button { text-decoration: underline; }
+.message-thread-attachment { margin-block: .5rem; }
+.message-thread-attachment a { text-decoration: underline; }
+.message-thread-attachment :is(img, video) { display: block; max-inline-size: min(100%, 22rem); max-block-size: 16rem; }
+.message-thread-reactions { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .5rem; margin-block-start: .375rem; }
+.message-thread-reactions button { padding: .25rem .5rem; }
+.message-thread-reactions button[aria-pressed="true"] { background: rgb(var(--thread-accent) / .16); }
+.message-thread-reactions img { display: inline-block; inline-size: 1.25rem; block-size: 1.25rem; }
 .message-thread :is([data-thread-older], button[type="submit"]) { padding: .5rem .875rem; }
 .message-thread [data-thread-older] { margin-block: .5rem; border: 1px solid rgb(var(--thread-border)); }
 .message-thread :is(button, textarea, [tabindex]):focus-visible {
@@ -627,6 +649,7 @@ html[data-theme="light"] .documents-danger { color: #991b1b; }
 .documents-expiration select,
 .documents-folder-create input[type="text"],
 .documents-move-dialog select,
+.documents-move-dialog input[type="text"],
 .documents-password {
     min-block-size: 2.75rem;
     max-inline-size: 100%;
@@ -680,9 +703,11 @@ html[data-theme="light"] .documents-danger { color: #991b1b; }
 }
 .documents-kind i { font-size: 1rem; }
 .documents-row strong, .documents-file-name { overflow-wrap: anywhere; font-weight: 680; }
+.documents-original-name { color: rgb(var(--color-zinc-400)); font-size: .75rem; overflow-wrap: anywhere; }
 .documents-file-meta { display: flex; flex-wrap: wrap; gap: .125rem .875rem; overflow-wrap: anywhere; }
 .documents-file-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .documents-download,
+.documents-rename,
 .documents-move { min-inline-size: 2.75rem; }
 .documents-file-actions :focus-visible,
 a.documents-file-name:focus-visible { outline: 2px solid rgb(var(--color-emerald-500)); outline-offset: 2px; }

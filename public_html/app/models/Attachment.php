@@ -144,15 +144,17 @@ class Attachment extends Model {
         return $phpLimit;
     }
 
-    public static function listPendingForChatUser(int $chatId, int $userId): array {
+    public static function listPendingForChatUser(int $chatId, int $userId, ?int $threadRootId = null): array {
+        $rootFilter = $threadRootId === null ? 'a.message_id IS NULL' : 'a.message_id = ?';
+        $parameters = $threadRootId === null ? [$chatId, $userId] : [$chatId, $userId, $threadRootId];
         try {
             $rows = Database::query(
                 "SELECT a.id, a.original_name, a.file_name, a.file_extension, a.mime_type, a.file_size, a.width, a.height, a.created_at, a.expires_at, u.user_number
                  FROM attachments a
                  JOIN users u ON u.id = a.user_id
-                 WHERE chat_id = ? AND user_id = ? AND status = 'pending'
+                 WHERE chat_id = ? AND user_id = ? AND status = 'pending' AND $rootFilter
                  ORDER BY created_at ASC",
-                [$chatId, $userId]
+                $parameters
             )->fetchAll();
         } catch (Throwable $e) {
             return [];
@@ -263,7 +265,7 @@ class Attachment extends Model {
     }
 
     public static function createPendingFromUpload(
-        int $chatId, $user, array $file, int $expirySeconds = 0, ?callable $authorize = null
+        int $chatId, $user, array $file, int $expirySeconds = 0, ?callable $authorize = null, ?int $threadRootId = null
     ): array {
         $expirySeconds = self::normalizeExpirySeconds($expirySeconds);
         $expiresAt = self::expiryTimestampFromSeconds($expirySeconds);
@@ -301,7 +303,7 @@ class Attachment extends Model {
             $result = AttachmentBudget::locked(static function () use (
                 $chatId, $userId, $userNumber, $tmpPath, $size, $originalName, $nameExt,
                 $mime, $isImage, $width, $height, $fileHash, $expiresAt, $expirySeconds, $maxFileSize,
-                $attachmentLogging, $authorize
+                $attachmentLogging, $authorize, $threadRootId
             ): array {
                 if ($authorize !== null && ($denial = $authorize()) !== null) {
                     return $denial;
@@ -362,10 +364,10 @@ class Attachment extends Model {
 
                     // Reserve the actual size before placing bytes in attachment storage.
                     Database::query(
-                        "INSERT INTO attachments (chat_id, user_id, original_name, file_name, file_extension, mime_type,
+                        "INSERT INTO attachments (chat_id, user_id, message_id, original_name, file_name, file_extension, mime_type,
                          file_size, width, height, file_hash, dedup_source_id, status, expires_at)
-                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)",
-                        [$chatId, $userId, $originalName, $fileBase, $nameExt, $mime, $storedSize,
+                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)",
+                        [$chatId, $userId, $threadRootId, $originalName, $fileBase, $nameExt, $mime, $storedSize,
                             $width, $height, $fileHash, $dedup === null ? null : (int)$dedup->id, $expiresAt]
                     );
                     $id = (int)Database::getInstance()->lastInsertId();
@@ -523,17 +525,19 @@ class Attachment extends Model {
         return true;
     }
 
-    public static function markPendingSubmitted(int $chatId, int $userId, int $messageId, array $attachmentIds): bool {
+    public static function markPendingSubmitted(int $chatId, int $userId, int $messageId, array $attachmentIds, ?int $threadReplyId = null): bool {
         if (count($attachmentIds) === 0) {
             return true;
         }
 
         return AttachmentBudget::locked(static fn() => self::submitPendingUnderLock(
-            $chatId, $userId, $messageId, $attachmentIds
+            $chatId, $userId, $messageId, $attachmentIds, $threadReplyId
         ), false);
     }
 
-    private static function submitPendingUnderLock(int $chatId, int $userId, int $messageId, array $attachmentIds): bool {
+    private static function submitPendingUnderLock(
+        int $chatId, int $userId, int $messageId, array $attachmentIds, ?int $threadReplyId
+    ): bool {
         $safeIds = [];
         foreach ($attachmentIds as $id) {
             $number = (int)$id;
@@ -547,14 +551,17 @@ class Attachment extends Model {
         }
 
         $placeholders = implode(',', array_fill(0, count($safeIds), '?'));
-        $params = array_merge([$chatId, $userId], array_keys($safeIds));
+        $conversation = $threadReplyId === null ? 'message_id IS NULL' : 'message_id = ?';
+        $params = $threadReplyId === null ? [$chatId, $userId] : [$chatId, $userId, $messageId];
+        $params = array_merge($params, array_keys($safeIds));
         $files = Database::query(
             "SELECT COALESCE(source.file_name, pending.file_name) AS file_name,
                     COALESCE(source.file_extension, pending.file_extension) AS file_extension, owner.user_number
              FROM attachments pending
              LEFT JOIN attachments source ON source.id = pending.dedup_source_id
              JOIN users owner ON owner.id = COALESCE(source.user_id, pending.user_id)
-             WHERE pending.chat_id = ? AND pending.user_id = ? AND pending.status = 'pending' AND pending.id IN ($placeholders)",
+             WHERE pending.chat_id = ? AND pending.user_id = ? AND pending.status = 'pending'
+                AND pending.$conversation AND pending.id IN ($placeholders)",
             $params
         )->fetchAll();
         if (count($files) !== count($safeIds)) {
@@ -569,14 +576,22 @@ class Attachment extends Model {
 
         $changed = Database::query(
             "UPDATE attachments
-             SET status = 'submitted', message_id = ?, submitted_at = NOW()
-             WHERE chat_id = ? AND user_id = ? AND status = 'pending' AND id IN ($placeholders)",
-            array_merge([$messageId], $params)
+             SET status = 'submitted', message_id = ?, thread_reply_id = ?, submitted_at = NOW()
+             WHERE chat_id = ? AND user_id = ? AND status = 'pending' AND $conversation AND id IN ($placeholders)",
+            array_merge([$messageId, $threadReplyId], $params)
         );
         return $changed->rowCount() === count($safeIds);
     }
 
     public static function attachSubmittedToMessages(array &$messages): void {
+        self::attachSubmitted($messages, false);
+    }
+
+    public static function attachSubmittedToThreadReplies(array &$replies): void {
+        self::attachSubmitted($replies, true);
+    }
+
+    private static function attachSubmitted(array &$messages, bool $threadReplies): void {
         if (count($messages) === 0) {
             return;
         }
@@ -595,13 +610,20 @@ class Attachment extends Model {
         }
 
         $placeholders = implode(',', array_fill(0, count($messageIds), '?'));
+        $targetColumn = $threadReplies ? 'thread_reply_id' : 'message_id';
+        $threadJoin = $threadReplies
+            ? 'JOIN thread_replies r ON r.id = a.thread_reply_id AND r.root_id = a.message_id AND r.deleted_at IS NULL
+               JOIN messages m ON m.id = r.root_id AND m.chat_id = a.chat_id'
+            : '';
+        $rootFilter = $threadReplies ? '' : ' AND a.thread_reply_id IS NULL';
         try {
             $rows = Database::query(
-                "SELECT a.id, a.user_id, a.message_id, a.original_name, a.file_name, a.file_extension, a.mime_type, a.file_size, a.width, a.height,
+                "SELECT a.id, a.user_id, a.message_id, a.$targetColumn AS target_id, a.original_name, a.file_name, a.file_extension, a.mime_type, a.file_size, a.width, a.height,
                         a.expires_at, a.deleted_at, a.delete_reason, u.user_number
                  FROM attachments a
                  JOIN users u ON u.id = a.user_id
-                 WHERE a.status = 'submitted' AND a.message_id IN ($placeholders)
+                 $threadJoin
+                 WHERE a.status = 'submitted' AND a.$targetColumn IN ($placeholders)$rootFilter
                  ORDER BY a.id ASC",
                 array_keys($messageIds)
             )->fetchAll();
@@ -625,7 +647,8 @@ class Attachment extends Model {
                 $row->delete_reason = null;
                 $row->url = self::publicUrl((string)$row->user_number, (string)$row->file_name, (string)$row->file_extension);
             }
-            $byMessage[(int)$row->message_id][] = $row;
+            $byMessage[(int)$row->target_id][] = $row;
+            unset($row->target_id);
         }
 
         foreach ($messages as $message) {
@@ -666,6 +689,54 @@ class Attachment extends Model {
 
     public static function deleteSubmittedById(int $attachmentId, string $reason = 'manual'): bool {
         return AttachmentBudget::locked(static fn() => self::deleteSubmittedUnderLock($attachmentId, $reason), false);
+    }
+
+    public static function expireThreadReplyAttachments(int $replyId): void {
+        Database::query(
+            "UPDATE attachments SET expires_at = NOW()
+             WHERE thread_reply_id = ? AND status = 'submitted' AND deleted_at IS NULL",
+            [$replyId]
+        );
+    }
+
+    public static function cleanupDeletedThreadReply(int $replyId): void {
+        $ids = Database::query(
+            "SELECT a.id FROM attachments a JOIN thread_replies r ON r.id = a.thread_reply_id
+             WHERE r.id = ? AND r.deleted_at IS NOT NULL AND a.deleted_at IS NULL",
+            [$replyId]
+        )->fetchAll(PDO::FETCH_COLUMN);
+        foreach ($ids as $id) {
+            self::deleteSubmittedById((int)$id, 'message_deleted');
+        }
+    }
+
+    /**
+     * Release rows that the account deletion would cascade. The caller holds the
+     * attachment lock for this batch and through the subsequent database commit.
+     */
+    public static function releaseForAccountDeletion(int $accountId, bool $retainMessages): bool {
+        $target = $retainMessages
+            ? "a.user_id = ? AND (a.status = 'pending' OR a.message_id IS NULL)"
+            : "(a.user_id = ? OR m.user_id = ? OR r.user_id = ? OR (c.type = 'group' AND c.created_by = ?))";
+        $parameters = $retainMessages ? [$accountId] : array_fill(0, 4, $accountId);
+        $rows = Database::query(
+            "SELECT a.id, a.user_id, a.status FROM attachments a
+             JOIN chats c ON c.id = a.chat_id
+             LEFT JOIN messages m ON m.id = a.message_id
+             LEFT JOIN thread_replies r ON r.id = a.thread_reply_id
+             WHERE a.deleted_at IS NULL AND ($target) ORDER BY a.id LIMIT 101",
+            $parameters
+        )->fetchAll();
+        foreach (array_slice($rows, 0, 100) as $row) {
+            $id = (int)$row->id;
+            $released = $row->status === 'pending'
+                ? self::deletePendingUnderLock($id, (int)$row->user_id)
+                : self::deleteSubmittedUnderLock($id, 'message_deleted');
+            if (!$released) {
+                return false;
+            }
+        }
+        return count($rows) <= 100;
     }
 
     private static function deleteSubmittedUnderLock(int $attachmentId, string $reason): bool {
@@ -733,7 +804,7 @@ class Attachment extends Model {
                 "SELECT a.id, a.file_name, a.file_extension, a.dedup_source_id, a.deleted_at, u.user_number
                  FROM attachments a
                  JOIN users u ON u.id = a.user_id
-                 WHERE a.message_id = ? AND a.status = 'submitted'",
+                 WHERE a.message_id = ?",
                 [$messageId]
             )->fetchAll();
         } catch (Throwable $e) {

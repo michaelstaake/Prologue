@@ -1273,12 +1273,26 @@ async function checkBotLabels(browser, errors) {
 async function checkConversationAttachments(browser, errors) {
     const sender = await login(browser, 'fixtureadmin', adminPassword, errors, 'en');
     const recipient = await login(browser, 'fixturepeer', 'fixture-only-peer-password', errors, 'en');
+    assert.equal(await saveDisplaySettings(sender, '/admin/attachments', {type_png: '1', type_jpg: '1', type_webm: '1'}), 200);
+    await sender.reload();
     const chat = sender.locator('#chat-view');
     const send = sender.locator('#message-form button[type=submit]');
     const content = sender.locator('#message-input');
     const drawer = sender.locator('#attachments-drawer');
     const meter = drawer.locator('#attachment-upload-meter');
     const uploadRoute = '**/api/attachments/upload';
+    const picker = sender.locator('#attachments-file-input');
+    let unavailableUploads = 0;
+    const rejectUnexpectedUpload = async route => {
+        unavailableUploads++;
+        await route.abort();
+    };
+    await sender.route(uploadRoute, rejectUnexpectedUpload);
+    await picker.setInputFiles({ name: 'Unavailable.png.txt', mimeType: 'image/png', buffer: Buffer.from('not sent') });
+    await drawer.getByText('This file type is unavailable.', { exact: true }).waitFor();
+    assert.equal(await picker.evaluate(input => input.files.length), 0);
+    assert.equal(unavailableUploads, 0);
+    await sender.unroute(uploadRoute, rejectUnexpectedUpload);
     const continueUpload = Promise.withResolvers();
     const holdUpload = async route => {
         await continueUpload.promise;
@@ -1331,7 +1345,7 @@ async function checkConversationAttachments(browser, errors) {
     await drawer.getByText('With caption.png', { exact: true }).waitFor();
     const caption = 'The final receipt goes with this image.';
     await content.fill(caption);
-    const attachmentWithText = await post(sender, '/api/messages', () => send.click());
+    const attachmentWithText = await post(sender, '/api/messages', () => content.press('Enter'));
     const secondMessage = recipient.locator('[data-message-id="' + attachmentWithText.message_id + '"]');
     await secondMessage.getByText(caption, { exact: true }).waitFor();
     assert.equal(await secondMessage.locator('a[download="With caption.png"]').count(), 1);
@@ -1340,6 +1354,22 @@ async function checkConversationAttachments(browser, errors) {
     assert.equal(await reloaded.getByText(caption, { exact: true }).count(), 1);
     assert.equal(await reloaded.locator('a[download="With caption.png"]').count(), 1);
     console.log('Conversation drops clear the highlight, and both attachment-only and captioned sends render as single messages.');
+
+    const replyPanel = sender.locator('#message-thread');
+    await sender.locator(`[data-thread-id="${attachmentWithText.message_id}"]`).press('Enter');
+    const replyPicker = replyPanel.locator('[data-thread-attachment-picker]');
+    await replyPicker.waitFor();
+    assert.match(await replyPicker.getAttribute('accept'), /(?:^|,)\.png(?:,|$)/);
+    await sender.route(uploadRoute, rejectUnexpectedUpload);
+    try {
+        await replyPicker.setInputFiles({ name: 'Unavailable.png.txt', mimeType: 'image/png', buffer: fixturePng });
+        await replyPanel.getByText('This file type is unavailable.', { exact: true }).waitFor();
+        assert.equal(await replyPicker.evaluate(input => input.files.length), 0);
+        assert.equal(unavailableUploads, 0);
+    } finally {
+        await sender.unroute(uploadRoute, rejectUnexpectedUpload);
+    }
+    await replyPanel.locator('[data-thread-close]').click();
 
     const membersTrigger = recipient.locator('[aria-controls="channel-members-dialog"]');
     const members = recipient.locator('#channel-members-dialog');
@@ -1359,6 +1389,88 @@ async function checkConversationAttachments(browser, errors) {
     await recipient.waitForURL(url => url.searchParams.get('msg') === String(attachmentWithText.message_id));
     await reloaded.getByText(caption, { exact: true }).waitFor();
     console.log('The channel member and document dialogs show the fixture counts and jump to the posted document.');
+
+    // Two 16x16 VP9 frames in a WebM container, generated from a solid black video.
+    const video = Buffer.from('GkXfo59ChoEBQveBAULygQRC84EIQoKEd2VibUKHgQJChYECGFOAZwEAAAAAAAIQEU2bdLpNu4tTq4QVSalmU6yBoU27i1OrhBZUrmtTrIHYTbuMU6uEElTDZ1OsggE0TbuMU6uEHFO7a1OsggH67AEAAAAAAABZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVSalmsirXsYMPQkBNgI1MYXZmNjMuMTYuMTAwV0GNTGF2ZjYzLjE2LjEwMESJiEBpAAAAAAAAFlSua9euAQAAAAAAAE7XgQFzxYjkqASgJfFbf5yBACK1nIN1bmSIgQCGhVZfVlA5g4EBI+ODhAX14QDgkLCBELqBEJqBAlWwhFW5gQFV7oEA7AEAAAAAAAACAAASVMNnQIBzc6BjwIBnyJpFo4dFTkNPREVSRIeNTGF2ZjYzLjE2LjEwMHNz2mPAi2PFiOSoBKAl8Vt/Z8ilRaOHRU5DT0RFUkSHmExhdmM2My4yNC4xMDAgbGlidnB4LXZwOWfIoUWjiERVUkFUSU9ORIeTMDA6MDA6MDAuMjAwMDAwMDAwAB9DtnW754EAo6GBAACAgkmDQgAA8AD2ADgkHBhCAAAwYAAAEL///YsqAACjk4EAZACGAECSnABJQAADIAAAQkAcU7trkbuPs4EAt4r3gQHxggG68IED', 'base64');
+    const releaseResponse = Promise.withResolvers();
+    await sender.route(uploadRoute, async route => {
+        await releaseResponse.promise;
+        await route.continue();
+    }, {times: 1});
+    const videoCaption = 'A caption sent with the video in one keystroke.';
+    await sender.locator('#attachments-file-input').setInputFiles({name: 'With caption.webm', mimeType: 'video/webm', buffer: video});
+    try {
+        await meter.waitFor({state: 'visible'});
+        await content.fill(videoCaption);
+        const sentVideo = await post(sender, '/api/messages', async () => {
+            await content.press('Enter');
+            await drawer.locator('#attachment-upload-status').getByText('Sending the message once the files are ready…').waitFor({state: 'attached'});
+            releaseResponse.resolve();
+        });
+        await sender.locator('[data-message-id="' + sentVideo.message_id + '"] a[download="With caption.webm"]').waitFor();
+    } finally {
+        releaseResponse.resolve();
+    }
+    console.log('Enter sends a caption after upload and queues exactly one video message during server confirmation.');
+
+    const readMarker = page => page.evaluate(async () => (await (await fetch('/api/chats')).json()).chats.find(chat => Number(chat.id) === 8).manually_unread);
+    await sender.locator('#chat-header-menu-toggle').click();
+    const [mark] = await Promise.all([
+        sender.waitForResponse(response => response.url() === origin + '/api/chats/unread'
+            && response.request().method() === 'POST'),
+        sender.locator('#chat-header-menu').getByRole('button', {name: 'Mark as unread', exact: true}).click(),
+    ]);
+    assert.equal(mark.status(), 200);
+    assert.equal((await mark.json()).manually_unread, true);
+    assert.equal(await readMarker(sender), true);
+    assert.equal(await readMarker(recipient), false);
+    await sender.reload();
+    assert.equal(await readMarker(sender), false);
+    console.log('Mark as unread persists on the account until it reopens the conversation.');
+
+    const rootId = attachmentWithText.message_id;
+    await sender.locator(`[data-thread-id="${rootId}"]`).press('Enter');
+    await replyPicker.waitFor();
+    const filename = 'Thread receipt.png';
+    const [upload] = await Promise.all([
+        sender.waitForResponse(response => response.url() === origin + '/api/attachments/upload'
+            && response.request().method() === 'POST'),
+        replyPicker.setInputFiles({ name: filename, mimeType: 'image/png', buffer: fixturePng }),
+    ]);
+    assert.equal(upload.status(), 200);
+    const { attachment } = await upload.json();
+    await replyPanel.locator('[data-thread-pending-attachments]').getByText(filename).waitFor();
+    const [replyResponse] = await Promise.all([
+        sender.waitForResponse(response => response.url() === origin + `/api/threads/${rootId}`
+            && response.request().method() === 'POST'),
+        replyPanel.locator('[data-thread-form] button[type=submit]').click(),
+    ]);
+    assert.equal(replyResponse.status(), 200);
+    const { reply } = await replyResponse.json();
+    assert.equal(reply.content, '');
+    assert.equal(reply.attachments[0].id, attachment.id);
+    await replyPanel.locator(`[data-thread-reply="${reply.id}"]`).getByRole('link', { name: filename }).waitFor();
+    await replyPanel.locator('[data-thread-close]').click();
+
+    const memberPanel = recipient.locator('#message-thread');
+    await recipient.locator(`[data-thread-id="${rootId}"]`).press('Enter');
+    const memberReply = memberPanel.locator(`[data-thread-reply="${reply.id}"]`);
+    const download = memberReply.getByRole('link', { name: filename });
+    await download.waitFor();
+    assert.equal(await recipient.evaluate(async url => (await fetch(url)).status, await download.getAttribute('href')), 200);
+    await memberReply.locator('[data-reply-action=react]').click();
+    await memberReply.locator('input[type=search]').fill('2615');
+    const reaction = memberReply.locator('button[data-reaction-code="2615"]');
+    const reactionPath = origin + `/api/threads/${rootId}/replies/${reply.id}/reaction`;
+    const [reactionResponse] = await Promise.all([
+        recipient.waitForResponse(response => response.url() === reactionPath && response.request().method() === 'POST'),
+        reaction.click(),
+    ]);
+    assert.equal(reactionResponse.status(), 200);
+    const { reactions } = await reactionResponse.json();
+    assert.deepEqual(reactions.map(item => [item.reaction_code, item.count, item.reacted_by_current_user]), [['2615', 1, true]]);
+    await memberReply.locator('.message-thread-reactions button[aria-pressed=true]').waitFor();
+    console.log('Thread replies disable unavailable extensions before upload, send attachment-only replies and display reactions for a second member.');
 }
 
 async function checkInvitationQuota(browser, errors) {

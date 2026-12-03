@@ -1,4 +1,9 @@
 <?php
+
+use Causette\Messaging\ThreadReplies;
+
+require_once __DIR__ . '/../core/ThreadReplies.php';
+
 class NotificationController extends Controller {
     private const MAX_SEEN_NOTIFICATIONS = 300;
 
@@ -56,8 +61,9 @@ class NotificationController extends Controller {
 
     public function getAll() {
         Auth::requireAuth();
+        header('Cache-Control: private, no-store');
         $userId = Auth::user()->id;
-        $notifs = Database::query("SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC LIMIT 20", [$userId])->fetchAll();
+        $notifs = Database::query("SELECT * FROM notifications WHERE user_id = ? ORDER BY created_at DESC, id DESC LIMIT 20", [$userId])->fetchAll();
         $seenIds = $this->getSeenNotificationIds($userId);
         $incomingFriendRequestCount = (int)Database::query(
             "SELECT COUNT(*) FROM friends WHERE friend_id = ? AND status = 'pending'",
@@ -65,11 +71,39 @@ class NotificationController extends Controller {
         )->fetchColumn();
 
         $this->json([
-            'notifications' => $notifs,
+            'notifications' => $this->filterThreadNotices($notifs, (int)$userId),
             'seen_ids' => $seenIds,
             'incoming_friend_request_count' => $incomingFriendRequestCount,
             'csrf_token' => $this->csrfToken()
         ]);
+    }
+
+    private function filterThreadNotices(array $notifications, int $userId): array
+    {
+        $rootsByNotice = [];
+        foreach ($notifications as $index => $notice) {
+            if ($notice->type === 'message' && preg_match(
+                '~\A/c/(?:[0-9]{4}-){3}[0-9]{4}\?thread=([1-9][0-9]*)(?:&reply=[1-9][0-9]*)?\z~D',
+                (string)$notice->link,
+                $matches,
+            )) {
+                $rootsByNotice[$index] = (int)$matches[1];
+            }
+        }
+        if ($rootsByNotice === []) {
+            return $notifications;
+        }
+
+        $readable = array_flip(ThreadReplies::readableRootIds($userId, array_values(array_unique($rootsByNotice))));
+        foreach ($rootsByNotice as $index => $rootId) {
+            if (!isset($readable[$rootId])) {
+                unset($notifications[$index]);
+            } else {
+                // Older versions copied the reply text into the inbox. The thread owns that content.
+                $notifications[$index]->message = '';
+            }
+        }
+        return array_values($notifications);
     }
 
     public function updateSidebarState() {

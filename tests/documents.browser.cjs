@@ -233,6 +233,38 @@ async function exerciseFolders(member, guest, filename) {
     assert.equal(await guest.getByRole('button', { name: 'Move ' + filename }).count(), 0, 'A different member cannot move the file');
     assert.equal(await guest.getByText('Delete folder', { exact: true }).count(), 0, 'A different member cannot delete the folder');
 
+    const row = sharedRow(member, filename);
+    const rename = row.getByRole('button', { name: 'Choisir un nom d’affichage pour ' + filename });
+    assert.equal(await rename.evaluate(button => button.nextElementSibling.classList.contains('documents-move')), true);
+    await rename.click();
+    const renameDialog = member.getByRole('dialog', { name: 'Choisir un nom d’affichage' });
+    const nameField = renameDialog.getByRole('textbox', { name: 'Nom d’affichage' });
+    const prettyName = 'Plan & validation';
+    assert.equal(await nameField.inputValue(), '');
+    const id = await renameDialog.locator('input[name=document]').inputValue();
+    const invalidCsrf = await member.request.post('/documents/rename', { form: { document: id, display_name: prettyName } });
+    assert.equal(invalidCsrf.status(), 403, 'A rename without CSRF proof is refused');
+    await nameField.fill(prettyName);
+    await submit(member, '/documents/rename', renameDialog.getByRole('button', { name: 'Enregistrer', exact: true }));
+    await member.getByText('Nom d’affichage enregistré.', { exact: true }).waitFor();
+    assert.equal(new URL(member.url()).search, new URL(secondAddress).search, 'Renaming retains the active folder');
+    const namedRow = sharedRow(member, prettyName);
+    assert.equal(await namedRow.locator('.documents-original-name').textContent(), `(${filename})`);
+    assert.equal(await namedRow.locator('a.documents-download').getAttribute('download'), filename);
+    const fontSizes = await namedRow.evaluate(element => ['.documents-file-name', '.documents-original-name']
+        .map(selector => parseFloat(getComputedStyle(element.querySelector(selector)).fontSize)));
+    assert.ok(fontSizes[1] < fontSizes[0], 'The original filename uses a smaller font');
+    await guest.reload();
+    const guestNamedRow = sharedRow(guest, prettyName);
+    await guestNamedRow.waitFor();
+    assert.equal(await guestNamedRow.locator('[data-document-rename]').count(), 0, 'Other members see the name without a rename button');
+    await namedRow.locator('[data-document-rename]').click();
+    assert.equal(await nameField.inputValue(), prettyName);
+    await nameField.fill('');
+    await submit(member, '/documents/rename', renameDialog.getByRole('button', { name: 'Enregistrer', exact: true }));
+    await member.getByText('Nom d’affichage enregistré.', { exact: true }).waitFor();
+    assert.equal(await sharedRow(member, filename).locator('.documents-original-name').count(), 0, 'Clearing the name removes the duplicate filename');
+
     await member.getByText('Supprimer le dossier', { exact: true }).click();
     await submit(member, '/documents/folder/delete', member.getByRole('button', { name: 'Supprimer', exact: true }));
     await member.getByText('Dossier supprimé.', { exact: true }).waitFor();
@@ -269,7 +301,43 @@ async function exerciseDocumentTypeVerification(admin, member) {
     assert.match(previewResponse.headers()['content-disposition'], /^attachment\b/i);
     assert.equal(previewResponse.headers()['x-content-type-options'], 'nosniff');
     assert.deepEqual(await previewResponse.body(), bytes);
-    await upload(member, 'Unlisted type.txt', { buffer: bytes, mime: 'text/plain', expectSuccess: false });
+    const form = member.locator('#documents-upload-form');
+    const picker = form.locator('#documents-file');
+    const unsupported = { name: 'Unlisted type.txt', mimeType: 'text/plain', buffer: bytes };
+    if (await member.locator('#documents-upload').getAttribute('open') === null) {
+        await member.getByText('Ajouter un fichier', { exact: true }).click();
+    }
+    let uploadRequests = 0;
+    const recordUpload = request => {
+        if (request.method() === 'POST' && new URL(request.url()).pathname === '/documents/upload') uploadRequests++;
+    };
+    member.on('request', recordUpload);
+    try {
+        await picker.setInputFiles(unsupported);
+        await member.getByText('Ce type de fichier est indisponible.', { exact: true }).waitFor();
+        assert.equal(await picker.evaluate(input => input.files.length), 0);
+        const transfer = await member.evaluateHandle(name => {
+            const data = new DataTransfer();
+            data.items.add(new File(['Disabled extension'], name, { type: 'text/plain' }));
+            return data;
+        }, unsupported.name);
+        try {
+            await member.locator('[data-documents-page]').dispatchEvent('drop', { dataTransfer: transfer });
+        } finally {
+            await transfer.dispose();
+        }
+        assert.equal(await picker.evaluate(input => input.files.length), 0);
+        assert.equal(await member.locator('#documents-upload-status').textContent(), 'Ce type de fichier est indisponible.');
+        assert.equal(uploadRequests, 0);
+    } finally {
+        member.off('request', recordUpload);
+    }
+    const refused = await member.request.post('/documents/upload', { multipart: {
+        csrf_token: await form.locator('[name=csrf_token]').inputValue(), file: unsupported,
+    } });
+    assert.ok(/This file type is unavailable\.|Ce type de fichier est indisponible\./.test(await refused.text()),
+        'The server independently refuses the extension');
+    assert.equal(await sharedRow(member, unsupported.name).count(), 0);
     await upload(member, 'Verified with check off.png');
     assert.equal(await sharedRow(member, 'Verified with check off.png').locator('a.documents-file-name').count(), 1,
         'Matching files retain their preview while the check is off');

@@ -8,7 +8,7 @@ require_once __DIR__ . '/../../core/AssetUrl.php';
 require_once __DIR__ . '/../../core/ReactionCatalog.php';
 require_once __DIR__ . '/../../core/CallIceServers.php';
 require_once __DIR__ . '/../../core/CallVideoPreferences.php';
-$scripts = ['notification.js', 'chat.js', 'call.js', 'user.js', 'threads.js', 'composer-drafts.js', 'app.js', 'documents.js', 'settings-autosave.js'];
+$scripts = ['file-extensions.js', 'notification.js', 'chat.js', 'call.js', 'user.js', 'threads.js', 'composer-drafts.js', 'app.js', 'documents.js', 'settings-autosave.js'];
 $brandTitle = htmlspecialchars('Causette ' . APP_VERSION, ENT_QUOTES, 'UTF-8');
 $initialTheme = $displayFormats['theme'] === 'system' ? 'dark' : $displayFormats['theme'];
 $modernInterface = !($renderMainOnly ?? false) && Setting::get('interface_style') === 'modern';
@@ -257,6 +257,10 @@ $modernInterface = !($renderMainOnly ?? false) && Setting::get('interface_style'
                     <i class="fa-regular fa-bookmark" aria-hidden="true"></i>
                     <span><?= $tr('ui.saved_messages') ?></span>
                 </a>
+                <a href="<?= htmlspecialchars(base_url('/followed-threads'), ENT_QUOTES, 'UTF-8') ?>" class="conversation-switcher-button">
+                    <i class="fa-regular fa-comments" aria-hidden="true"></i>
+                    <span><?= $tr('ui.followed_threads') ?></span>
+                </a>
                 <div class="inline-flex flex-wrap self-start max-w-full items-center rounded-md border border-zinc-700 p-1 text-xs" id="chat-sidebar-mode-toggle">
                     <button type="button" data-chat-sidebar-mode="all" aria-pressed="true" class="px-2.5 py-1 rounded transition bg-zinc-700 text-zinc-100"><?= $tr('ui.all') ?></button>
                     <button type="button" data-chat-sidebar-mode="unread" aria-pressed="false" class="px-2.5 py-1 rounded transition text-zinc-400 hover:text-zinc-200"><?= $tr('ui.unread') ?></button>
@@ -287,6 +291,7 @@ $modernInterface = !($renderMainOnly ?? false) && Setting::get('interface_style'
                 </div>
                 <div id="chat-sidebar-custom-menu" class="hidden fixed z-50 min-w-[14rem] bg-zinc-900 border border-zinc-700 rounded-md p-1.5 shadow-lg">
                     <button type="button" data-custom-menu-action="open" class="w-full text-left px-3 py-2 rounded hover:bg-zinc-800 text-sm whitespace-nowrap"><?= $tr('ui.open_in_new_tab') ?></button>
+                    <button type="button" data-custom-menu-action="mark-unread" class="w-full text-left px-3 py-2 rounded hover:bg-zinc-800 text-sm whitespace-nowrap"><?= $tr('ui.mark_conversation_unread') ?></button>
                     <button type="button" data-custom-menu-action="add" class="w-full text-left px-3 py-2 rounded hover:bg-zinc-800 text-sm whitespace-nowrap"><?= $tr('ui.add_to_favorites') ?></button>
                     <button type="button" data-custom-menu-action="copy-link" class="w-full text-left px-3 py-2 rounded hover:bg-zinc-800 text-sm whitespace-nowrap"><?= $tr('ui.copy_link_to_group') ?></button>
                     <button type="button" data-custom-menu-action="copy-number" class="w-full text-left px-3 py-2 rounded hover:bg-zinc-800 text-sm whitespace-nowrap"><?= $tr('ui.copy_group_number') ?></button>

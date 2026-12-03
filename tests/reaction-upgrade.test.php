@@ -38,6 +38,7 @@ $dropCheck = stripos($server, 'MariaDB') === false ? 'DROP CHECK' : 'DROP CONSTR
 requireReactionUpgrade($db->query('SHOW TABLES')->fetchAll() === [], 'The upgrade fixture needs an empty database.');
 $storage = sys_get_temp_dir() . '/reaction-upgrade-' . bin2hex(random_bytes(8));
 requireReactionUpgrade(mkdir($storage, 0700), 'Could not create fixture storage.');
+define('STORAGE_FILESYSTEM_ROOT', $storage);
 (new InstallDatabase($storage))->install([
     'url' => 'https://reactions.example.test',
     'database' => ['host' => DB_HOST, 'name' => DB_NAME, 'user' => DB_USER, 'password' => DB_PASS],
@@ -182,6 +183,8 @@ foreach (['message' => '1F44D', 'post' => '2665'] as $kind => $oldCode) {
 }
 echo "Expanded reaction catalog and interrupted upgrade passed.\n";
 
+$db->exec('DROP TABLE thread_reply_reactions');
+$db->exec('ALTER TABLE attachments DROP FOREIGN KEY fk_attachment_thread_reply, DROP COLUMN thread_reply_id');
 $db->exec('DROP TABLE IF EXISTS thread_followers');
 $db->exec('DROP TABLE IF EXISTS thread_replies');
 $db->exec('CREATE TABLE thread_replies (id INT PRIMARY KEY) ENGINE=InnoDB');
@@ -294,7 +297,27 @@ requireReactionUpgrade(ReactionSchemaUpgrade::apply('1.0.7', '1.0.9')
     'Direct upgrades must provision the skipped thread schema as well as drafts.');
 echo "Composer drafts migrate, resume, preserve revisions, and cascade with membership removal.\n";
 
-foreach (['core/Controller.php', 'models/ApiKey.php', 'controllers/AdminUserController.php'] as $file) {
+Setting::set('database_version', '1.0.11');
+$db->exec('ALTER TABLE chat_members DROP COLUMN manually_unread');
+$db->exec('ALTER TABLE thread_replies DROP COLUMN edited_at, DROP COLUMN deleted_at, DROP COLUMN original_content_digest');
+$db->exec('ALTER TABLE documents MODIFY display_name VARCHAR(10) NULL DEFAULT NULL');
+try {
+    ReactionSchemaUpgrade::apply('1.0.11', '1.0.12');
+    throw new LogicException('An incompatible Documents column must prevent an update.');
+} catch (RuntimeException $error) {
+    requireReactionUpgrade(str_contains($error->getMessage(), 'conversation actions migration'),
+        'The incompatible column must fail schema verification.');
+}
+requireReactionUpgrade(Setting::get('database_version') === '1.0.11'
+    && $db->query("SHOW COLUMNS FROM attachments LIKE 'thread_reply_id'")->fetchColumn() === 'thread_reply_id',
+    'After committed intermediate DDL, the installed marker must remain at 1.0.11.');
+$db->exec('ALTER TABLE documents DROP COLUMN display_name');
+requireReactionUpgrade(ReactionSchemaUpgrade::apply('1.0.11', '1.0.12')
+    && Setting::get('database_version') === '1.0.12',
+    'The migration must resume and verify the full schema after the operator repairs the conflict.');
+echo "Conversation actions migration rejects an incompatible column and resumes after committed DDL.\n";
+
+foreach (['core/Controller.php', 'models/ApiKey.php', 'models/Attachment.php', 'controllers/AdminUserController.php'] as $file) {
     require_once $app . $file;
 }
 
@@ -321,8 +344,30 @@ $db->exec("INSERT INTO messages (chat_id, user_id, content) VALUES (1, 2, 'Peer 
 $peerRoot = (int)$db->lastInsertId();
 $reply = $db->prepare('INSERT INTO thread_replies (root_id, user_id, client_key, content) VALUES (?, ?, ?, ?)');
 $reply->execute([$root, 2, 'e82e2881-0800-4bc5-a6a1-338ef4dcf770', 'Reply on another root']);
+$retainedReply = (int)$db->lastInsertId();
 $reply->execute([$peerRoot, 2, 'e82e2881-0800-4bc5-a6a1-338ef4dcf770', 'Reply on own root']);
 $reply->execute([$root, 3, 'e82e2881-0800-4bc5-a6a1-338ef4dcf770', 'Reply to purge']);
+$purgedReply = (int)$db->lastInsertId();
+$fixtureAttachment = $db->prepare("INSERT INTO attachments
+    (chat_id, user_id, message_id, thread_reply_id, original_name, file_name, file_extension, mime_type, file_size, status)
+    VALUES (1, ?, ?, ?, 'fixture.pdf', ?, 'pdf', 'application/pdf', 7, 'submitted')");
+$createThreadFile = static function (int $owner, string $ownerNumber, int $replyId, string $fileName)
+    use ($storage, $fixtureAttachment, $root): string {
+    $directory = $storage . '/attachments/' . $ownerNumber;
+    requireReactionUpgrade(mkdir($directory, 0700, true), 'Unable to create the fixture attachment directory.');
+    $path = $directory . '/' . $fileName . '.pdf';
+    requireReactionUpgrade(file_put_contents($path, 'fixture') === 7, 'Unable to create the fixture attachment bytes.');
+    $fixtureAttachment->execute([$owner, $root, $replyId, $fileName]);
+    return $path;
+};
+$retainedPath = $createThreadFile(2, '1234123412341234', $retainedReply, '1111222233334444');
+$purgedPath = $createThreadFile(3, '1234123412341235', $purgedReply, '9999888877776666');
+$purgedAttachment = (int)$db->lastInsertId();
+Database::query("INSERT INTO attachments
+    (chat_id, user_id, message_id, original_name, file_name, file_extension, mime_type, file_size, status, dedup_source_id)
+    VALUES (1, 1, ?, 'copy.pdf', '1234567890123456', 'pdf', 'application/pdf', 7, 'submitted', ?)",
+    [$root, $purgedAttachment]);
+$survivingCopy = (int)$db->lastInsertId();
 
 $_POST = ['user_id' => 2, 'retain_messages' => 1, 'csrf_token' => 'fixture-csrf'];
 $adminAction->delete();
@@ -335,11 +380,22 @@ requireReactionUpgrade((int)$retainedRoot > 4 && $retainedIdentity->username ===
 $retainedReplies = Database::query('SELECT content FROM thread_replies WHERE user_id = ? ORDER BY id', [$retainedRoot])->fetchAll(PDO::FETCH_COLUMN);
 requireReactionUpgrade($retainedReplies === ['Reply on another root', 'Reply on own root'],
     'Retention must preserve authored replies under the same identity as the retained root.');
+$retainedFile = Database::query('SELECT a.user_id, u.user_number FROM attachments a JOIN users u ON u.id = a.user_id
+    WHERE a.thread_reply_id = ?', [$retainedReply])->fetch();
+requireReactionUpgrade($retainedFile && (int)$retainedFile->user_id === (int)$retainedRoot
+    && $retainedFile->user_number === '1234123412341234' && file_get_contents($retainedPath) === 'fixture',
+    'Retention must preserve the reply attachment and its original private bytes.');
 $_POST = ['user_id' => 3, 'retain_messages' => 0, 'csrf_token' => 'fixture-csrf'];
 $adminAction->delete();
 requireReactionUpgrade($adminAction->response === [200, ['success' => true, 'retain_messages' => false]]
     && (int)$db->query('SELECT COUNT(*) FROM thread_replies WHERE user_id = 3')->fetchColumn() === 0,
     'Full account deletion must still purge that account’s replies.');
+requireReactionUpgrade(!is_file($purgedPath), 'Purging an account must remove its reply attachment bytes.');
+$copyOwner = Database::query('SELECT a.dedup_source_id, u.user_number FROM attachments a JOIN users u ON u.id = a.user_id
+    WHERE a.id = ?', [$survivingCopy])->fetch();
+requireReactionUpgrade($copyOwner && $copyOwner->dedup_source_id === null
+    && file_get_contents($storage . '/attachments/' . $copyOwner->user_number . '/1234567890123456.pdf') === 'fixture',
+    'Purging the owner of shared bytes must leave a surviving deduplicated attachment intact.');
 echo "Account deletion preserves or purges thread replies as requested.\n";
 
 require_once $app . 'core/Router.php';

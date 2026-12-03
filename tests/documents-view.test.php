@@ -50,6 +50,7 @@ function renderDocuments(string $language, array $query): string
             'preview_url' => '/subfolder/documents/19abcdef19abcdef19abcdef19abcdef/download?preview=1',
             'can_delete' => true,
             'can_move' => true,
+            'display_name' => '<Review & approval>',
         ],
     ];
     if ($documentType === '') {
@@ -114,6 +115,15 @@ check(preg_match('~<button[^>]+data-document-move="19abcdef19abcdef19abcdef19abc
     'Move precedes Download for a movable file.');
 check(!str_contains($allShared, 'data-document-move="20abcdef20abcdef20abcdef20abcdef"'), 'A document without move permission has no move button.');
 check(str_contains($allShared, 'action="/subfolder/documents/move"'), 'The shared move dialog submits to the mounted POST path.');
+check(preg_match('~class="documents-file-name"[^>]+>&lt;Review &amp; approval&gt;</a>\s*<div class="documents-original-name">\(&lt;draft&gt;\.pdf\)</div>~', $allShared) === 1,
+    'The optional name is the escaped preview label and the original filename appears in parentheses directly below.');
+check(!str_contains($allShared, '<Review & approval>') && str_contains($allShared, 'download="&lt;draft&gt;.pdf"'),
+    'A display name neither injects markup nor overrides the downloaded filename.');
+check(preg_match('~<button[^>]+data-document-rename="19abcdef19abcdef19abcdef19abcdef"[^>]*>.*?</button>\s*<button[^>]+data-document-move=~s', $allShared) === 1,
+    'Rename appears immediately before Move for a document its owner can organize.');
+check(!str_contains($allShared, 'data-document-rename="20abcdef20abcdef20abcdef20abcdef"')
+    && !str_contains($allShared, '(team.zip)'), 'An unowned, unnamed document has neither a rename control nor a duplicate filename.');
+check(str_contains($allShared, 'action="/subfolder/documents/rename"'), 'The rename dialog submits to the mounted POST path.');
 check(!str_contains(preg_replace('~.*?id="documents-upload-form"(.*?)</form>.*~s', '$1', $allShared), 'name="folder"'), 'The upload form sends no destination.');
 
 $customFolder = renderDocuments('en', ['folder' => 7, 'q' => 'DRAFT', 'more' => true]);
@@ -139,6 +149,7 @@ check(preg_match('~class="[^"]*documents-download[^>]+download\?download=1"[^>]*
 check(!str_contains($group, '/delete"'), 'Group attachments have no document deletion control.');
 check(!str_contains($group, 'data-document-move=') && !str_contains($group, '/documents/folder/create'),
     'Group attachments cannot be moved or placed in shared folders.');
+check(!str_contains($group, 'data-document-rename='), 'Group attachments keep their existing document actions.');
 check(str_contains($group, 'group=42&amp;q=MINUTES&amp;type=pdf&amp;page=2'), 'The previous page preserves the folder and both filters.');
 check(str_contains($group, 'group=42&amp;q=MINUTES&amp;type=pdf&amp;page=4'), 'The next page preserves the folder and both filters.');
 check(str_contains($group, 'group=all&amp;q=MINUTES&amp;type=pdf'), 'Returning to folders preserves both filters.');

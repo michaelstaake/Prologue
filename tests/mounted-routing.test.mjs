@@ -144,6 +144,22 @@ test('background fallback follows the browser language when there is no active a
     assert.equal(result.notifications[0].options.body, 'Vous avez une nouvelle notification dans Causette.');
 });
 
+test('a thread wake-up links to the exact reply under the worker mount', async () => {
+    const link = '/c/1000-0000-0000-0001?thread=61&reply=42';
+    const result = workerFixture({ response: { notifications: [
+        { title: 'Thread reply', message: 'A new reply', read: 0, link, type: 'message' },
+    ] } });
+    await result.dispatch('push');
+    assert.equal(result.notifications[0].options.data.link, link);
+    await result.dispatch('notificationclick', { notification: {
+        close() {},
+        data: result.notifications[0].options.data,
+        title: result.notifications[0].title,
+    } });
+    assert.deepEqual(result.requests, [`${origin}/community/notifications`]);
+    assert.deepEqual(result.opened, [`${origin}/community${link}`]);
+});
+
 test('background delivery recovers when the push contains a JSON null payload', async () => {
     const result = workerFixture();
     await result.dispatch('push', { data: { json: () => null } });

@@ -7240,3 +7240,75 @@ msgstr ""
 msgctxt "ui.api_limit_upgrade_permissions"
 msgid "The update creates the API rate-limit table if needed. Keep the site in maintenance and retry if the update stops."
 msgstr ""
+
+msgctxt "ui.mark_conversation_unread"
+msgid "Mark as unread"
+msgstr ""
+
+msgctxt "browser.conversation_marked_unread"
+msgid "Conversation marked as unread"
+msgstr ""
+
+msgctxt "ui.followed_threads"
+msgid "Followed threads"
+msgstr ""
+
+msgctxt "ui.followed_threads_empty"
+msgid "You aren't following any threads."
+msgstr ""
+
+msgctxt "ui.followed_thread_attachment"
+msgid "Attachment"
+msgstr ""
+
+msgctxt "ui.followed_threads_older"
+msgid "Older threads"
+msgstr ""
+
+msgctxt "ui.followed_threads_newest"
+msgid "Newest threads"
+msgstr ""
+
+msgctxt "browser.thread_edit_label"
+msgid "Edit reply"
+msgstr ""
+
+msgctxt "browser.thread_delete_confirm"
+msgid "Delete this reply?"
+msgstr ""
+
+msgctxt "ui.conversation_actions_upgrade"
+msgid "Grant ALTER on chat_members, thread_replies, attachments and documents, and CREATE for thread_reply_reactions, before applying this update."
+msgstr ""
+
+msgctxt "documents.rename_title"
+msgid "Set display name"
+msgstr ""
+
+msgctxt "documents.rename_file"
+msgid "Set display name for {name}"
+msgstr ""
+
+msgctxt "documents.display_name"
+msgid "Display name"
+msgstr ""
+
+msgctxt "documents.display_name_hint"
+msgid "Leave blank to show the file name."
+msgstr ""
+
+msgctxt "documents.renamed"
+msgid "Display name saved."
+msgstr ""
+
+msgctxt "documents.invalid_display_name"
+msgid "Enter a display name of up to 255 characters."
+msgstr ""
+
+msgctxt "documents.rename_forbidden"
+msgid "You cannot rename this file."
+msgstr ""
+
+msgctxt "browser.attachment_send_after_upload"
+msgid "Sending the message once the files are ready…"
+msgstr ""

@@ -7,6 +7,7 @@ use Causette\Localization\Locale;
 use Causette\Messaging\ComposerDrafts;
 use Causette\Messaging\ConversationNotifications;
 use Causette\Messaging\RandomDraw;
+use Causette\Messaging\ThreadReplyMedia;
 use Causette\Messaging\ThreadReplies;
 use Causette\Security\ConversationRead;
 use Causette\Storage\AttachmentBudget;
@@ -19,6 +20,7 @@ require_once __DIR__ . '/../core/ConversationRead.php';
 require_once __DIR__ . '/../core/ComposerDrafts.php';
 require_once __DIR__ . '/../core/PollDraft.php';
 require_once __DIR__ . '/../core/ThreadReplies.php';
+require_once __DIR__ . '/../core/ThreadReplyMedia.php';
 require_once __DIR__ . '/../core/ConversationNotifications.php';
 require_once __DIR__ . '/../core/RandomDraw.php';
 
@@ -514,19 +516,20 @@ class ChatController extends Controller {
         return Chat::isSoftDeleted($chat);
     }
 
-    private function markChatSeenUpToMessageId(int $chatId, int $userId, int $messageId): void {
-        if ($messageId <= 0) {
+    private function markChatSeenUpToMessageId(int $chatId, int $userId, int $messageId, bool $clearManualUnread = false): void {
+        if ($messageId <= 0 && !$clearManualUnread) {
             return;
         }
 
+        $clearMarker = $clearManualUnread ? ', manually_unread = 0' : '';
         Database::query(
             "UPDATE chat_members
              SET last_seen_message_id = CASE
-                 WHEN last_seen_message_id IS NULL OR last_seen_message_id < ? THEN ?
+                 WHEN ? > 0 AND (last_seen_message_id IS NULL OR last_seen_message_id < ?) THEN ?
                  ELSE last_seen_message_id
-             END
+             END$clearMarker
              WHERE chat_id = ? AND user_id = ?",
-            [$messageId, $messageId, $chatId, $userId]
+            [$messageId, $messageId, $messageId, $chatId, $userId]
         );
     }
 
@@ -745,7 +748,7 @@ class ChatController extends Controller {
 
         if ($historyAnchor === null && $supportsLastSeen && $isMember) {
             $latestMessageId = $this->getLatestMessageId((int)$chat->id);
-            $this->markChatSeenUpToMessageId((int)$chat->id, (int)$currentUserId, $latestMessageId);
+            $this->markChatSeenUpToMessageId((int)$chat->id, (int)$currentUserId, $latestMessageId, property_exists($member, 'manually_unread'));
         }
 
         $pendingAttachments = $isMember && $historyAnchor === null
@@ -813,7 +816,7 @@ class ChatController extends Controller {
             'groupMemberCount' => (int)($groupStats['member_count'] ?? 0),
             'groupMessageCount' => (int)($groupStats['message_count'] ?? 0),
             'channelDocumentCount' => $isGroupChat && ($isMember || $isReadOnlyPublicViewer)
-                ? ChannelDocuments::count((int)$chat->id) : 0,
+                ? ChannelDocuments::count((int)$chat->id, $isMember) : 0,
             'firstUnseenMessageId' => $firstUnseenMessageId,
             'canSendMessages' => $canSendMessages,
             'messageRestrictionReason' => $messageRestrictionReason,
@@ -850,7 +853,7 @@ class ChatController extends Controller {
             return;
         }
 
-        $this->json(ChannelDocuments::page($chatId, $before));
+        $this->json(ChannelDocuments::page($chatId, $before, $chat->viewer_member !== null));
     }
 
     private function showGroupPreview(string $chatNumber, int $userId): void
@@ -1195,6 +1198,30 @@ class ChatController extends Controller {
         ]);
     }
 
+    public function markConversationUnread(): void
+    {
+        $accountId = (int)Auth::requireAuth()->id;
+        Auth::csrfValidate();
+        $chatId = filter_var($_POST['chat_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
+        if ($chatId === false) {
+            $this->json(['error' => Locale::current()->text('response.invalid_payload')], 400);
+            return;
+        }
+
+        $activeMembership = 'chat_id = ? AND user_id = ? AND EXISTS (
+            SELECT 1 FROM chats WHERE chats.id = chat_members.chat_id AND chats.deleted_at IS NULL
+        )';
+        $scope = [$chatId, $accountId];
+        $changed = Database::query("UPDATE chat_members SET manually_unread = 1 WHERE $activeMembership", $scope);
+        if ($changed->rowCount() === 0 && !Database::query(
+            "SELECT 1 FROM chat_members WHERE $activeMembership AND manually_unread = 1", $scope
+        )->fetchColumn()) {
+            $this->json(['error' => Locale::current()->text('response.chat_not_found')], 404);
+            return;
+        }
+        $this->json(['manually_unread' => true]);
+    }
+
     public function setConversationNotifications(): void
     {
         Auth::requireAuth();
@@ -1219,13 +1246,16 @@ class ChatController extends Controller {
     public function getThread(array $params): void
     {
         Auth::requireAuth();
-        $userId = (int)Auth::user()->id;
+        header('Cache-Control: private, no-store');
+        $viewer = Auth::user();
+        $userId = (int)$viewer->id;
         $id = filter_var($params['message_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         $before = isset($_GET['before']) ? filter_var($_GET['before'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) : null;
         $after = isset($_GET['after']) ? filter_var($_GET['after'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 0]]) : null;
         $reply = isset($_GET['reply']) ? filter_var($_GET['reply'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) : null;
+        $refresh = $this->threadRefreshIds($_GET['refresh'] ?? '');
         $cursorCount = (int)($before !== null) + (int)($after !== null) + (int)($reply !== null);
-        if ($id === false || $before === false || $after === false || $reply === false || $cursorCount > 1) {
+        if ($id === false || $before === false || $after === false || $reply === false || $refresh === null || $cursorCount > 1) {
             $this->json(['error' => Locale::current()->text('response.invalid_payload')], 400);
             return;
         }
@@ -1234,15 +1264,152 @@ class ChatController extends Controller {
             $this->json(['error' => Locale::current()->text('ui.thread_unavailable')], 404);
             return;
         }
-        $page = ThreadReplies::page($id, $before, $after, $reply);
+        $windows = $this->threadMutationWindows($root);
+        $project = fn(object $row): array => $this->projectThreadReply($row, $root, $viewer, $windows);
+        $page = ThreadReplies::page($id, $before, $after, $reply, $project);
         if ($page === null) {
             $this->json(['error' => Locale::current()->text('ui.thread_unavailable')], 404);
             return;
         }
+        $page['replies'] = ThreadReplyMedia::enrich($page['replies'], $userId);
+        $page['refreshed'] = ThreadReplyMedia::enrich(ThreadReplies::refresh($id, $refresh, $project), $userId);
+        $canReply = $this->canReplyToThread($root, $userId);
+        if ($canReply && $after === null && $before === null) {
+            $page['pending_attachments'] = array_map(
+                ThreadReplyMedia::projectAttachment(...),
+                Attachment::listPendingForChatUser((int)$root->chat_id, $userId, $id),
+            );
+        }
         $this->json([
             'root' => ThreadReplies::project($root), 'chat_id' => (int)$root->chat_id,
-            'can_reply' => $this->canReplyToThread($root, $userId), 'following' => ThreadReplies::following($id, $userId),
+            'can_reply' => $canReply, 'following' => ThreadReplies::following($id, $userId),
         ] + $page);
+    }
+
+    /** @return list<int>|null */
+    private function threadRefreshIds(mixed $raw): ?array
+    {
+        if ($raw === '') {
+            return [];
+        }
+        if (!is_string($raw) || strlen($raw) > ThreadReplies::PAGE_SIZE * 20) {
+            return null;
+        }
+        $ids = explode(',', $raw);
+        if (count($ids) > ThreadReplies::PAGE_SIZE) {
+            return null;
+        }
+        $validated = filter_var($ids, FILTER_VALIDATE_INT, [
+            'flags' => FILTER_REQUIRE_ARRAY,
+            'options' => ['min_range' => 1],
+        ]);
+        return in_array(false, $validated, true) ? null : array_values(array_unique($validated));
+    }
+
+    public function editThreadReply(array $params): void
+    {
+        $this->mutateThreadReply($params, 'edit');
+    }
+
+    public function deleteThreadReply(array $params): void
+    {
+        $this->mutateThreadReply($params, 'delete');
+    }
+
+    private function mutateThreadReply(array $params, string $operation): void
+    {
+        Auth::requireAuth();
+        Auth::csrfValidate();
+        $locale = Locale::current();
+        $minimumId = ['options' => ['min_range' => 1]];
+        $rootId = filter_var($params['message_id'] ?? null, FILTER_VALIDATE_INT, $minimumId);
+        $replyId = filter_var($params['reply_id'] ?? null, FILTER_VALIDATE_INT, $minimumId);
+        $raw = $operation === 'edit' ? ($_POST['content'] ?? null) : '';
+        if ($rootId === false || $replyId === false || !is_string($raw) || strlen($raw) > ThreadReplies::MAX_LENGTH * 4
+            || !mb_check_encoding($raw, 'UTF-8') || mb_strlen(trim($raw), 'UTF-8') > ThreadReplies::MAX_LENGTH) {
+            $this->json(['error' => $locale->text('response.invalid_payload')], 400);
+        }
+
+        [$payload, $status] = $this->storeThreadReplyMutation($rootId, $replyId, Auth::user(), $operation, trim($raw));
+        if ($operation === 'delete' && $status === 200) {
+            try {
+                Attachment::cleanupDeletedThreadReply($replyId);
+            } catch (Throwable) {
+                error_log('[Causette] Deleted thread reply attachment cleanup will be retried.');
+            }
+        }
+        $this->json($payload, $status);
+    }
+
+    private function storeThreadReplyMutation(int $rootId, int $replyId, object $viewer, string $operation, string $content): array
+    {
+        $locale = Locale::current();
+        $db = Database::getInstance();
+        $db->beginTransaction();
+        try {
+            $root = ThreadReplies::root($rootId, (int)$viewer->id, true);
+            $reply = $root ? ThreadReplies::find($rootId, $replyId) : null;
+            if (!$reply || ($operation === 'edit' && $reply->deleted_at !== null)) {
+                return [['error' => $locale->text('ui.thread_unavailable')], 404];
+            }
+            $windows = $this->threadMutationWindows($root);
+            if (!$this->canMutateThreadReply($reply, $viewer, $windows[$operation])) {
+                return [['error' => $locale->text('response.access_denied')], 403];
+            }
+            if ($operation === 'delete') {
+                if ($reply->deleted_at === null) {
+                    ThreadReplies::delete($replyId);
+                    Attachment::expireThreadReplyAttachments($replyId);
+                    ThreadReplyMedia::deleteReactions($replyId);
+                }
+                $db->commit();
+                return [['deleted' => true], 200];
+            }
+            if ($content === '' && !ThreadReplies::hasAttachments($replyId)) {
+                return [['error' => $locale->text('response.invalid_payload')], 400];
+            }
+            ThreadReplies::edit($reply, $content);
+            $updated = ThreadReplies::find($rootId, $replyId);
+            if (!$updated) {
+                return [['error' => $locale->text('ui.thread_unavailable')], 404];
+            }
+            $payload = $this->projectThreadReply($updated, $root, $viewer, $windows);
+            $db->commit();
+            return [['reply' => ThreadReplyMedia::enrich([$payload], (int)$viewer->id)[0]], 200];
+        } finally {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+        }
+    }
+
+    private function projectThreadReply(object $row, object $root, object $viewer, ?array $windows = null): array
+    {
+        $windows ??= $this->threadMutationWindows($root);
+        return ThreadReplies::project($row) + [
+            'edited_at' => $row->edited_at,
+            'can_edit' => $this->canMutateThreadReply($row, $viewer, $windows['edit']),
+            'can_delete' => $this->canMutateThreadReply($row, $viewer, $windows['delete']),
+        ];
+    }
+
+    private function threadMutationWindows(object $root): array
+    {
+        if (!Chat::isGroupType($root->type)) {
+            return ['edit' => 'forever', 'delete' => 'forever'];
+        }
+        return [
+            'edit' => $this->getGroupMessageWindow('edit', (int)$root->chat_id),
+            'delete' => $this->getGroupMessageWindow('delete', (int)$root->chat_id),
+        ];
+    }
+
+    private function canMutateThreadReply(object $row, object $viewer, string $window): bool
+    {
+        if (strtolower((string)($viewer->role ?? '')) === 'admin') {
+            return true;
+        }
+        return (int)$row->user_id === (int)$viewer->id && $this->isWithinWindow($window, (string)$row->created_at);
     }
 
     public function setThreadFollow(array $params): void
@@ -1268,17 +1435,29 @@ class ChatController extends Controller {
     {
         Auth::requireAuth();
         Auth::csrfValidate();
-        $userId = (int)Auth::user()->id;
+        $viewer = Auth::user();
         $id = filter_var($params['message_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
         $key = $_POST['client_key'] ?? null;
         $raw = $_POST['content'] ?? null;
-        $content = is_string($raw) && strlen($raw) <= ThreadReplies::MAX_LENGTH * 4 && mb_check_encoding($raw, 'UTF-8') ? trim($raw) : '';
-        if ($id === false || $content === '' || mb_strlen($content) > ThreadReplies::MAX_LENGTH
+        $attachmentList = $_POST['attachment_ids'] ?? '';
+        $attachments = is_string($attachmentList) && strlen($attachmentList) <= AttachmentBudget::MAX_PENDING_COUNT * 24
+            && preg_match('/\A(?:[1-9][0-9]*(?:,[1-9][0-9]*)*)?\z/', $attachmentList)
+            ? $this->parseAttachmentIds($attachmentList) : null;
+        if ($id === false || !is_string($raw) || strlen($raw) > ThreadReplies::MAX_LENGTH * 4
+            || !mb_check_encoding($raw, 'UTF-8') || mb_strlen(trim($raw)) > ThreadReplies::MAX_LENGTH
+            || $attachments === null || (trim($raw) === '' && $attachments === [])
             || !is_string($key) || !preg_match('/\A[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}\z/', $key)) {
             $this->json(['error' => Locale::current()->text('response.invalid_payload')], 400);
             return;
         }
-        [$payload, $status] = $this->storeThreadReply($id, $userId, $key, $content);
+        $content = trim($raw);
+        $store = fn(): array => $this->storeThreadReply($id, $viewer, $key, $content, $attachments);
+        $result = $attachments === [] ? $store()
+            : AttachmentBudget::locked($store, [['error' => 'attachment_upload_busy'], 503]);
+        [$payload, $status] = $result;
+        if (isset($result[2])) {
+            $this->notifyThreadFollowers($result[2], (int)$viewer->id, (int)$payload['reply']['id']);
+        }
         $this->json($payload, $status);
     }
 
@@ -1289,8 +1468,9 @@ class ChatController extends Controller {
             : $this->canMessageInChat((int)$root->chat_id, $userId);
     }
 
-    private function storeThreadReply(int $id, int $userId, string $key, string $content): array
+    private function storeThreadReply(int $id, object $viewer, string $key, string $content, array $attachments): array
     {
+        $userId = (int)$viewer->id;
         $db = Database::getInstance();
         $db->beginTransaction();
         try {
@@ -1306,11 +1486,18 @@ class ChatController extends Controller {
             if ($stored === null) {
                 return [['error' => $locale->text('response.invalid_payload')], 409];
             }
-            $db->commit();
-            if ($stored['created']) {
-                $this->notifyThreadFollowers($root, $userId, $content);
+            $replyId = (int)$stored['reply']['id'];
+            $filesAvailable = $stored['created']
+                ? ($attachments === [] || Attachment::markPendingSubmitted((int)$root->chat_id, $userId, $id, $attachments, $replyId))
+                : ThreadReplyMedia::matchesAttachments($replyId, $attachments);
+            if (!$filesAvailable) {
+                return [['error' => 'attachment_unavailable'], 409];
             }
-            return [['reply' => $stored['reply']], 200];
+            $row = ThreadReplies::find($id, $replyId);
+            $reply = ThreadReplyMedia::enrich([$this->projectThreadReply($row, $root, $viewer)], $userId)[0];
+            $db->commit();
+            // Return the root for a new reply so provider delivery happens after the storage lock is released.
+            return [['reply' => $reply], 200, $stored['created'] ? $root : null];
         } finally {
             if ($db->inTransaction()) {
                 $db->rollBack();
@@ -1318,22 +1505,26 @@ class ChatController extends Controller {
         }
     }
 
-    private function notifyThreadFollowers(object $root, int $sender, string $content): void
+    private function notifyThreadFollowers(object $root, int $sender, int $replyId): void
     {
         try {
             $followers = ConversationNotifications::threadRecipients((int)$root->chat_id, ThreadReplies::followers((int)$root->id, $sender));
             DisplayPreferences::preloadRecipients($followers);
-            $path = '/c/' . User::formatUserNumber($root->chat_number) . '?thread=' . (int)$root->id;
-            $preview = mb_strimwidth($content, 0, 50, '…', 'UTF-8');
+            $path = '/c/' . User::formatUserNumber($root->chat_number) . '?thread=' . (int)$root->id . '&reply=' . $replyId;
             $notifications = [];
             foreach ($followers as $recipient) {
                 $locale = DisplayPreferences::localeForRecipient($recipient);
-                $notifications[] = [$recipient, 'message', $locale->text('ui.thread_reply_notification'), $preview, $path];
+                $notifications[] = [$recipient, 'message', $locale->text('ui.thread_reply_notification'), '', $path];
             }
-            // Keep new thread replies independent of external push delivery latency.
             Notification::createInAppBatch($notifications);
         } catch (Throwable) {
             error_log('[Causette] A thread notification could not be created.');
+            return;
+        }
+        try {
+            WebPushService::sendForThreadRecipients($followers);
+        } catch (Throwable) {
+            WebPushService::reportUnexpectedFailure();
         }
     }
 
@@ -1523,6 +1714,43 @@ class ChatController extends Controller {
         $this->json($response);
     }
 
+    public function setThreadReplyReaction(array $params): void
+    {
+        Auth::requireAuth();
+        Auth::csrfValidate();
+        $viewerId = (int)Auth::user()->id;
+        $positive = ['options' => ['min_range' => 1]];
+        $rootId = filter_var($params['message_id'] ?? null, FILTER_VALIDATE_INT, $positive);
+        $replyId = filter_var($params['reply_id'] ?? null, FILTER_VALIDATE_INT, $positive);
+        $raw = $_POST['reaction_code'] ?? null;
+        $code = Message::normalizeReactionCode($raw);
+        $locale = Locale::current();
+        if ($rootId === false || $replyId === false || !is_string($raw) || ($raw !== '' && $code === '')) {
+            $this->json(['error' => $locale->text('response.invalid_reaction')], 400);
+            return;
+        }
+
+        $db = Database::getInstance();
+        $db->beginTransaction();
+        try {
+            $root = ThreadReplies::root($rootId, $viewerId, true);
+            $reply = $root ? ThreadReplies::find($rootId, $replyId) : null;
+            if ($reply === null || $reply->deleted_at !== null) {
+                $db->rollBack();
+                $this->json(['error' => $locale->text('ui.thread_unavailable')], 404);
+                return;
+            }
+            ThreadReplyMedia::setReaction($replyId, $viewerId, $code);
+            $reactions = ThreadReplyMedia::reactions([$replyId], $viewerId);
+            $db->commit();
+        } finally {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+        }
+        $this->json(['reactions' => $reactions[$replyId] ?? []]);
+    }
+
     public function uploadAttachment() {
         Auth::requireAuth();
         Auth::csrfValidate();
@@ -1531,12 +1759,15 @@ class ChatController extends Controller {
         $expirySeconds = Attachment::normalizeExpirySeconds($_POST['expiry_seconds'] ?? 0);
         $user = Auth::user();
         $userId = (int)$user->id;
+        $threadId = isset($_POST['thread_root_id'])
+            ? filter_var($_POST['thread_root_id'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) : null;
 
-        if ($chatId <= 0) {
+        if ($chatId <= 0 || $threadId === false) {
             $this->json(['error' => \Causette\Localization\Locale::current()->text('response.invalid_payload')], 400);
         }
 
-        $authorize = fn() => $this->attachmentUploadDenial($chatId, $userId);
+        $authorize = $threadId === null ? fn() => $this->attachmentUploadDenial($chatId, $userId)
+            : fn() => $this->threadAttachmentUploadDenial($threadId, $chatId, $userId);
         if (($denial = $authorize()) !== null) {
             $this->json(['error' => $denial['error']], $denial['status']);
         }
@@ -1544,7 +1775,7 @@ class ChatController extends Controller {
             $this->json(['error' => \Causette\Localization\Locale::current()->text('response.no_file_uploaded')], 400);
         }
 
-        $result = Attachment::createPendingFromUpload($chatId, $user, $_FILES['attachment'], $expirySeconds, $authorize);
+        $result = Attachment::createPendingFromUpload($chatId, $user, $_FILES['attachment'], $expirySeconds, $authorize, $threadId);
         if (!empty($result['success'])) {
             $this->json($result);
         }
@@ -1557,6 +1788,15 @@ class ChatController extends Controller {
             default => 400,
         };
         $this->json(['error' => $error], $status);
+    }
+
+    private function threadAttachmentUploadDenial(int $threadId, int $chatId, int $userId): ?array
+    {
+        $root = ThreadReplies::root($threadId, $userId);
+        if ($root === null || (int)$root->chat_id !== $chatId) {
+            return ['error' => Locale::current()->text('ui.thread_unavailable'), 'status' => 404];
+        }
+        return $this->attachmentUploadDenial($chatId, $userId);
     }
 
     private function attachmentUploadDenial(int $chatId, int $userId): ?array {
@@ -1607,7 +1847,7 @@ class ChatController extends Controller {
             ? "AND (a.status <> 'submitted' OR c.deleted_at IS NULL)"
             : '';
         $attachment = Database::query(
-            "SELECT a.id, a.chat_id, a.user_id, a.message_id, a.status, a.submitted_at, m.created_at AS message_created_at, c.type
+            "SELECT a.*, m.created_at AS message_created_at, c.type
              FROM attachments a
              JOIN chat_members cm ON cm.chat_id = a.chat_id AND cm.user_id = ?
              JOIN chats c ON c.id = a.chat_id
@@ -1647,10 +1887,21 @@ class ChatController extends Controller {
             $this->json(['error' => \Causette\Localization\Locale::current()->text('response.access_denied')], 403);
         }
 
+        $attachmentTimestamp = (string)($attachment->message_created_at ?? $attachment->submitted_at ?? '');
+        if (($attachment->thread_reply_id ?? null) !== null) {
+            $replyTimestamp = Database::query(
+                'SELECT created_at FROM thread_replies WHERE id = ? AND root_id = ? AND deleted_at IS NULL',
+                [(int)$attachment->thread_reply_id, (int)$attachment->message_id],
+            )->fetchColumn();
+            if ($replyTimestamp === false) {
+                $this->json(['error' => $locale->text('response.attachment_not_found')], 404);
+                return;
+            }
+            $attachmentTimestamp = (string)$replyTimestamp;
+        }
         $isGroupChat = Chat::isGroupType($attachment->type ?? null);
         if ($isGroupChat && !$isAdmin) {
             $deleteWindow = $this->getGroupMessageWindow('delete', (int)$attachment->chat_id);
-            $attachmentTimestamp = (string)($attachment->message_created_at ?? $attachment->submitted_at ?? '');
             if (!$this->isWithinWindow($deleteWindow, $attachmentTimestamp)) {
                 $this->json(['error' => \Causette\Localization\Locale::current()->text('response.delete_window_has_expired')], 403);
             }

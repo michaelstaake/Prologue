@@ -103,4 +103,11 @@ return [
     'delete_failed' => 'Le fichier n’a pas pu être supprimé. Réessayez.',
     'password_invalid' => 'Le mot de passe actuel est incorrect.',
     'password_rate_limited' => 'Trop de tentatives. Réessayez plus tard.',
+    'rename_title' => 'Choisir un nom d’affichage',
+    'rename_file' => 'Choisir un nom d’affichage pour {name}',
+    'display_name' => 'Nom d’affichage',
+    'display_name_hint' => 'Laissez le champ vide pour afficher le nom du fichier.',
+    'renamed' => 'Nom d’affichage enregistré.',
+    'invalid_display_name' => 'Saisissez un nom d’affichage de 255 caractères maximum.',
+    'rename_forbidden' => 'Vous ne pouvez pas renommer ce fichier.',
 ];

@@ -7241,3 +7241,75 @@ msgstr "Cette mise à jour nécessite le droit ALTER sur la table des notificati
 msgctxt "ui.api_limit_upgrade_permissions"
 msgid "The update creates the API rate-limit table if needed. Keep the site in maintenance and retry if the update stops."
 msgstr "La mise à jour crée si nécessaire la table de limitation des requêtes API. Laissez le site en maintenance et relancez la mise à jour si elle s’interrompt."
+
+msgctxt "ui.mark_conversation_unread"
+msgid "Mark as unread"
+msgstr "Marquer comme non lu"
+
+msgctxt "browser.conversation_marked_unread"
+msgid "Conversation marked as unread"
+msgstr "Conversation marquée comme non lue"
+
+msgctxt "ui.followed_threads"
+msgid "Followed threads"
+msgstr "Fils suivis"
+
+msgctxt "ui.followed_threads_empty"
+msgid "You aren't following any threads."
+msgstr "Vous ne suivez aucun fil."
+
+msgctxt "ui.followed_thread_attachment"
+msgid "Attachment"
+msgstr "Pièce jointe"
+
+msgctxt "ui.followed_threads_older"
+msgid "Older threads"
+msgstr "Fils plus anciens"
+
+msgctxt "ui.followed_threads_newest"
+msgid "Newest threads"
+msgstr "Fils les plus récents"
+
+msgctxt "browser.thread_edit_label"
+msgid "Edit reply"
+msgstr "Modifier la réponse"
+
+msgctxt "browser.thread_delete_confirm"
+msgid "Delete this reply?"
+msgstr "Supprimer cette réponse ?"
+
+msgctxt "ui.conversation_actions_upgrade"
+msgid "Grant ALTER on chat_members, thread_replies, attachments and documents, and CREATE for thread_reply_reactions, before applying this update."
+msgstr "Avant la mise à jour, accordez le droit ALTER sur chat_members, thread_replies, attachments et documents, ainsi que le droit CREATE pour thread_reply_reactions."
+
+msgctxt "documents.rename_title"
+msgid "Set display name"
+msgstr "Choisir un nom d’affichage"
+
+msgctxt "documents.rename_file"
+msgid "Set display name for {name}"
+msgstr "Choisir un nom d’affichage pour {name}"
+
+msgctxt "documents.display_name"
+msgid "Display name"
+msgstr "Nom d’affichage"
+
+msgctxt "documents.display_name_hint"
+msgid "Leave blank to show the file name."
+msgstr "Laissez le champ vide pour afficher le nom du fichier."
+
+msgctxt "documents.renamed"
+msgid "Display name saved."
+msgstr "Nom d’affichage enregistré."
+
+msgctxt "documents.invalid_display_name"
+msgid "Enter a display name of up to 255 characters."
+msgstr "Saisissez un nom d’affichage de 255 caractères maximum."
+
+msgctxt "documents.rename_forbidden"
+msgid "You cannot rename this file."
+msgstr "Vous ne pouvez pas renommer ce fichier."
+
+msgctxt "browser.attachment_send_after_upload"
+msgid "Sending the message once the files are ready…"
+msgstr "Envoi du message dès que les fichiers seront prêts…"
