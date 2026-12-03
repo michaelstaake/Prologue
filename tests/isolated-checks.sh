@@ -70,5 +70,7 @@ exec bwrap --unshare-all --die-with-parent --new-session --clearenv \
     --ro-bind "$root/public_html" /tmp/project/public_html \
     --ro-bind "$root/tests" /tmp/project/tests --perms 0700 --tmpfs /tmp/project/storage \
     --ro-bind "$root/storage/emojis" /tmp/project/storage/emojis \
+    --ro-bind "$root/storage/.htaccess" /tmp/project/storage/.htaccess \
+    --ro-bind "$root/docs/.htaccess" /tmp/project/docs/.htaccess \
     --setenv PATH "$PATH" --setenv HOME /tmp --setenv LANG C.UTF-8 \
     --chdir /tmp/project -- sh /tmp/project/tests/isolated-checks.sh "$1-in-fixture"

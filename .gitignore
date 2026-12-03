@@ -1,6 +1,7 @@
 .claude/
 public_html/app/config/config.php
 storage/*
+!storage/.htaccess
 !storage/.gitkeep
 !storage/emojis/
 !storage/emojis/**

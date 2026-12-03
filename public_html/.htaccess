@@ -10,6 +10,7 @@ RewriteRule ^ - [F]
 
 # Storage must be outside the document root and must have no public alias.
 RewriteRule ^storage(?:/|$) - [F,NC]
+RewriteRule ^docs(?:/|$) - [F,NC]
 RewriteRule ^(?:app|vendor)(?:/|$) - [F,NC]
 RewriteRule (?:^|/)\. - [F,NC]
 

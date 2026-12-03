@@ -19,6 +19,8 @@ test('the source retains the public entry point, private storage layout and lice
         'LICENSE',
         'public_html/index.php',
         'public_html/.htaccess',
+        'docs/.htaccess',
+        'storage/.htaccess',
         'storage/attachments/.gitkeep',
         'storage/avatars/.gitkeep',
         'storage/logs/.gitkeep',

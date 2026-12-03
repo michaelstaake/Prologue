@@ -1,0 +1,3 @@
+# Keep deployment documentation private if the package root is served by mistake.
+RewriteEngine On
+RewriteRule ^ - [F]

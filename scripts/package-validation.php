@@ -14,6 +14,7 @@ const REQUIRED_PACKAGE_PATHS = [
     'storage/emojis/2615.svg', 'storage/emojis/LICENSE.txt', 'docs/dependencies.md',
     'storage/attachments/.gitkeep', 'storage/avatars/.gitkeep', 'storage/logs/.gitkeep',
 ];
+const REQUIRED_BUILD_GUARDS = ['docs/.htaccess', 'storage/.htaccess'];
 
 function packagePathAllowed(string $path): bool
 {
@@ -23,7 +24,7 @@ function packagePathAllowed(string $path): bool
         return false;
     }
 
-    return (bool)preg_match('~\A(?:LICENSE|README(?:\.fr)?\.md|docs/(?:install|import|maintenance|branding|localization|frontend-assets|dependencies|functional-coverage|v2-feature-coverage|security-verification)\.md'
+    return (bool)preg_match('~\A(?:LICENSE|README(?:\.fr)?\.md|docs/(?:\.htaccess|(?:install|import|maintenance|branding|localization|frontend-assets|dependencies|functional-coverage|v2-feature-coverage|security-verification)\.md)'
         . '|public_html/(?:\.htaccess|index\.php|version\.php|robots\.txt|service-worker\.js)'
         . '|public_html/fonts/(?:atkinson\.css|atkinson-hyperlegible-(?:next|mono)-(?:OFL\.txt|latin(?:-ext)?-wght-(?:normal|italic)\.woff2))'
         . '|public_html/app/config/private-runtime\.php|public_html/app/install/schema-v1\.sql'
@@ -33,7 +34,7 @@ function packagePathAllowed(string $path): bool
         . '|public_html/assets/img/emoji-3d/(?:LICENSE|UPSTREAM-LICENSE|THIRD-PARTY-FLAGS)\.txt'
         . '|public_html/assets/webfonts/fa-(?:brands-400|regular-400|solid-900|v4compatibility)\.(?:woff2|ttf)'
         . '|public_html/vendor/(?:phpmailer/(?:src/[A-Za-z0-9_-]+\.php|LICENSE)|phpqrcode/qrcode\.php)'
-        . '|storage/(?:\.gitkeep|(?:attachments|avatars|logs)/\.gitkeep|emojis/(?:[0-9A-F-]+\.svg|openmoji\.csv|LICENSE\.txt)))\z~', $path);
+        . '|storage/(?:\.htaccess|\.gitkeep|(?:attachments|avatars|logs)/\.gitkeep|emojis/(?:[0-9A-F-]+\.svg|openmoji\.csv|LICENSE\.txt)))\z~', $path);
 }
 
 function packageGit(string $root, string ...$arguments): string
@@ -245,7 +246,7 @@ function buildPackage(string $root, string $output, ?DateTimeImmutable $date = n
             }
             $paths[$path] = $source;
         }
-        foreach (REQUIRED_PACKAGE_PATHS as $required) {
+        foreach ([...REQUIRED_PACKAGE_PATHS, ...REQUIRED_BUILD_GUARDS] as $required) {
             if (!isset($paths[$required])) {
                 throw new RuntimeException("Required package file is missing: $required");
             }

@@ -58,7 +58,7 @@ try {
     $indexPath = 'public_html/index.php';
     $cssPath = 'public_html/assets/css/causette.css';
     $runtimePath = 'public_html/app/core/Locale.php';
-    foreach (REQUIRED_PACKAGE_PATHS as $path) {
+    foreach ([...REQUIRED_PACKAGE_PATHS, 'docs/.htaccess', 'storage/.htaccess'] as $path) {
         writePackageFixture($source, $path, "$path fixture");
     }
     writePackageFixture($source, '.gitignore', "public_html/app/config/config.php\nstorage/setup.json\n");

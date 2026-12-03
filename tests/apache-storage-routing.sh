@@ -3,10 +3,20 @@ set -eu
 
 # Run inside a disposable Apache environment with a writable /tmp and loopback.
 fixture=$(mktemp -d /tmp/causette-apache.XXXXXX)
-public="$fixture/public"
+package="$fixture/site"
+public="$package/public_html"
 mkdir -p "$public/storage/logs" "$public/storage/documents" "$public/app/install" "$public/assets" \
-    "$public/.well-known/acme-challenge" "$public/.well-known/pki-validation"
+    "$public/.well-known/acme-challenge" "$public/.well-known/pki-validation" "$public/docs" \
+    "$package/docs" "$package/storage/attachments"
 cp "$1" "$public/.htaccess"
+for path in docs storage; do
+    rule="$(dirname "$1")/../$path/.htaccess"
+    if [ -f "$rule" ]; then cp "$rule" "$package/$path/.htaccess"; fi
+done
+printf '%s\n' 'operator guide' > "$public/docs/install.md"
+printf '%s\n' 'operator guide' > "$package/docs/install.md"
+printf '%s\n' 'dummy configuration' > "$package/storage/causette.json"
+printf '%s\n' 'dummy attachment' > "$package/storage/attachments/fixture.txt"
 printf '%s\n' 'public asset' > "$public/public.txt"
 printf '%s\n' 'front controller' > "$public/index.php"
 printf '%s\n' 'private fixture' > "$public/storage/logs/fixture.txt"
@@ -23,6 +33,7 @@ cat > "$fixture/httpd.conf" <<EOF
 ServerRoot "$fixture"
 ServerName localhost
 Listen 127.0.0.1:8080
+Listen 127.0.0.1:8081
 PidFile "$fixture/httpd.pid"
 ErrorLog "$fixture/error.log"
 LoadModule mpm_event_module /usr/lib/apache2/modules/mod_mpm_event.so
@@ -30,6 +41,14 @@ LoadModule authz_core_module /usr/lib/apache2/modules/mod_authz_core.so
 LoadModule headers_module /usr/lib/apache2/modules/mod_headers.so
 LoadModule rewrite_module /usr/lib/apache2/modules/mod_rewrite.so
 DocumentRoot "$public"
+<VirtualHost 127.0.0.1:8081>
+    DocumentRoot "$package"
+    <Directory "$package">
+        Options FollowSymLinks
+        AllowOverride FileInfo Options
+        Require all granted
+    </Directory>
+</VirtualHost>
 <Directory "$public">
     Options FollowSymLinks
     AllowOverride FileInfo Options
@@ -75,4 +94,12 @@ for path in /storage /storage/ /storage/logs/fixture.txt /STORAGE/logs/fixture.t
 done
 status=$(curl_local --request PUT --output /dev/null --write-out '%{http_code}' "$origin/api/messages")
 test "$status" = 403
+for url in "$origin/docs/install.md" http://127.0.0.1:8081/docs/install.md \
+    http://127.0.0.1:8081/storage/causette.json http://127.0.0.1:8081/storage/attachments/fixture.txt; do
+    status=$(curl_local --output /dev/null --write-out '%{http_code}' "$url")
+    if [ "$status" != 403 ]; then
+        printf 'Expected HTTP 403 for %s, got %s\n' "$url" "$status" >&2
+        exit 1
+    fi
+done
 printf '%s\n' 'Apache checks passed for application routing, assets, certificate validation and restricted requests.'

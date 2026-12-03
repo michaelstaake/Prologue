@@ -1,0 +1,3 @@
+# Deny HTTP access to private storage even if it is mapped into the web root.
+RewriteEngine On
+RewriteRule ^ - [F]
