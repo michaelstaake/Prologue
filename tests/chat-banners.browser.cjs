@@ -1100,7 +1100,7 @@ async function checkMountedNavigation(browser, errors) {
     await page.locator('#chat-sidebar-list a[href="' + mountedPath + secondChat + '"]').click();
     await page.waitForURL(origin + mountedPath + secondChat);
     await page.locator('#chat-view[data-chat-id="9"]').waitFor();
-    await page.waitForFunction(() => !clientNavigationInFlight);
+    await page.locator('#app-main-content:not([aria-busy])').waitFor();
     assert.equal(await page.evaluate(() => window.fixtureClientState), 'retained', 'Conversation navigation must keep the same document');
     assert.equal(await currentLink.getAttribute('href'), mountedPath + secondChat);
     await page.goBack();
