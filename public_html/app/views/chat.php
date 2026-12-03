@@ -106,6 +106,7 @@ if ($isGroupChat && $isGroupMember) {
 }
 $canManageGroupSettings = $isGroupChat && ($isGroupOwner || $isCurrentUserAdmin);
 $canModerateMembers = $isGroupChat && $isGroupMember && ($isGroupOwner || $isGroupModerator || $isCurrentUserAdmin);
+$canManagePins = $isPersonalChat || ($isGroupMember && ($isGroupOwner || $isGroupModerator));
 $canAddUsers = $isGroupChat && $canManageGroupSettings && $isGroupMember;
 $canSetConversationNotifications = $isPersonalChat || $isGroupMember;
 $hasChatActions = $canSetConversationNotifications || ($isGroupChat && $isCurrentUserAdmin) || $canReportChat;
@@ -441,7 +442,7 @@ $renderStoredMentionsToPlain = static function (string $content, $mentionMap): s
                     <i class="fa-solid fa-highlighter" aria-hidden="true"></i>
                     <span class="hidden md:inline"><?= $chatLabel('goto_pin') ?></span>
                 </button>
-                <button type="button" id="pinned-message-unpin" class="inline-flex items-center gap-1.5 text-sm text-zinc-400 hover:text-zinc-200" title="<?= $chatLabel('unpin') ?>" aria-label="<?= $chatLabel('unpin') ?>">
+                <button type="button" id="pinned-message-unpin" class="items-center gap-1.5 text-sm text-zinc-400 hover:text-zinc-200<?= $canManagePins ? '' : ' hidden' ?>"<?= $canManagePins ? '' : ' disabled' ?> title="<?= $chatLabel('unpin') ?>" aria-label="<?= $chatLabel('unpin') ?>">
                     <i class="fa-solid fa-thumbtack-slash" aria-hidden="true"></i>
                     <span class="hidden md:inline"><?= $chatLabel('unpin') ?></span>
                 </button>

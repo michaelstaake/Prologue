@@ -14,7 +14,7 @@ body.app-font-large { font-size: 1.125rem; }
     outline-offset: 2px;
 }
 .message-actions:focus-within { opacity: 1; pointer-events: auto; }
-.message-actions > button {
+.message-actions > button:not(.hidden) {
     display: inline-grid;
     place-items: center;
     min-width: 1.5rem;
@@ -291,7 +291,7 @@ body.app-font-large { font-size: 1.125rem; }
 }
 .chat-history-banner a { color: rgb(var(--color-emerald-400)); text-decoration: underline; text-underline-offset: .2em; }
 [data-app-action="toggle-saved-message"][aria-pressed="true"] { color: rgb(var(--color-emerald-400)); }
-.message-actions > .message-thread-trigger { display: inline-flex; gap: .25rem; justify-content: center; }
+.message-actions > .message-thread-trigger:not(.hidden) { display: inline-flex; gap: .25rem; justify-content: center; }
 @media (max-width: 479px) {
     .message-body-actions { max-inline-size: 44%; flex-wrap: wrap; justify-content: end; }
 }
