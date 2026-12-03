@@ -83,7 +83,7 @@ Grant the scoped database user `ALTER` on `notifications`, and on `message_react
 
 ## Update to Causette 2
 
-Causette 2.0.1-dev.1 uses schema 1.0.12 for thread actions, manual unread markers and shared document display names. Existing replies and membership read cursors are retained. Existing documents keep using their filenames as labels until a display name is set. Causette 2.0.0 uses schema 1.0.11 for shared document folders. Upgrading from an earlier schema also adds the folders and leaves existing files at the root.
+Causette 2.1.0-dev.1 uses schema 1.0.12 for thread actions, manual unread markers and shared document display names. Existing replies and membership read cursors are retained. Existing documents keep using their filenames as labels until a display name is set. Causette 2.0.0 uses schema 1.0.11 for shared document folders. Upgrading from an earlier schema also adds the folders and leaves existing files at the root.
 
 Causette 2.0.0-dev.6 uses database schema 1.0.10. The browser updater creates the Documents table. Causette 2.0.0-dev.5 uses schema 1.0.9. Check the source marker against `compatible_database_versions` in the incoming package. Causette 1.2.7 uses schema 1.0.7. A site on 1.0.8 already has message threads and needs the draft table. Upgrades from 1.0.7 or earlier also provision the thread and follower tables.
 

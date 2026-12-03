@@ -580,7 +580,7 @@ async function checkContentSecurity(browser, errors) {
         },
         {
             name: 'google-recaptcha-v2', widget: 'g-recaptcha',
-            script: 'https://www.google.com/recaptcha/api.js',
+            script: 'https://www.google.com/recaptcha/api.js?hl=en',
             frame: 'https://www.google.com/recaptcha/api2/anchor',
             host: 'www.google.com', otherHost: 'challenges.cloudflare.com',
         },
