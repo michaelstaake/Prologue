@@ -16,7 +16,7 @@ ob_start();
         <p><?= $tr('ui.reaction_upgrade_permissions') ?></p>
     <?php elseif (empty($apiLimitsUpgrade) && empty($groupNotificationsUpgrade) && empty($openMojiUpgrade)
         && empty($threadsUpgrade) && empty($draftsUpgrade) && empty($documentsUpgrade) && empty($documentFoldersUpgrade)
-        && empty($conversationActionsUpgrade)): ?>
+        && empty($conversationActionsUpgrade) && empty($documentFolderColorsUpgrade)): ?>
         <p><?= $tr('ui.this_update_uses_the_existing_database') ?></p>
     <?php endif; ?>
     <?php if (!empty($apiLimitsUpgrade)): ?>
@@ -42,6 +42,9 @@ ob_start();
     <?php endif; ?>
     <?php if (!empty($conversationActionsUpgrade)): ?>
         <p><?= $tr('ui.conversation_actions_upgrade') ?></p>
+    <?php endif; ?>
+    <?php if (!empty($documentFolderColorsUpgrade)): ?>
+        <p><?= $tr('documents.folder_colors_upgrade') ?></p>
     <?php endif; ?>
     <form method="post" action="<?= htmlspecialchars(base_path('/update'), ENT_QUOTES, 'UTF-8') ?>">
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">

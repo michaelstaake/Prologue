@@ -17,6 +17,7 @@ final class Documents
 {
     public const PAGE_SIZE = 40;
     public const FOLDER_NAME_LIMIT = 100;
+    public const FOLDER_COLORS = ['default', 'amber', 'teal', 'sky', 'iris', 'violet', 'fuchsia', 'rose'];
     public const DISPLAY_NAME_LIMIT = 255;
     public const EXPIRATION_SECONDS = ['day' => 86400, 'week' => 604800, 'month' => 2592000, 'year' => 31536000];
     private const CLEANUP_BATCH = 100;
@@ -28,6 +29,10 @@ final class Documents
         'pdf' => ['pdf'],
         'office' => ['doc', 'docx', 'odt', 'xls', 'xlsx'],
         'archives' => ['7z', 'zip'],
+    ];
+    private const FILE_TONES = [
+        'images' => 'sky', 'video' => 'violet', 'audio' => 'fuchsia',
+        'pdf' => 'rose', 'office' => 'teal', 'archives' => 'amber',
     ];
     private const LIVE = 'd.deleted_at IS NULL AND (d.expires_at IS NULL OR d.expires_at > UTC_TIMESTAMP())';
     private const GROUP_FILES = "FROM chat_members cm
@@ -65,6 +70,16 @@ final class Documents
         return isset(self::TYPES[$input]) || $input === 'other' ? $input : '';
     }
 
+    public static function fileTone(string $extension): string
+    {
+        foreach (self::TYPES as $type => $extensions) {
+            if (in_array($extension, $extensions, true)) {
+                return self::FILE_TONES[$type];
+            }
+        }
+        return 'default';
+    }
+
     public static function folders(int $viewerId): array
     {
         $viewer = self::viewer($viewerId);
@@ -72,11 +87,12 @@ final class Documents
             return [];
         }
 
-        $rows = Database::query('SELECT id, name, owner_id FROM document_folders ORDER BY name, id')->fetchAll();
+        $rows = Database::query('SELECT id, name, owner_id, color FROM document_folders ORDER BY name, id')->fetchAll();
         return array_map(static fn(object $row): array => [
             'id' => (int)$row->id,
             'name' => $row->name,
-            'can_delete' => self::mayOrganize($row, $viewer),
+            'color' => in_array($row->color, self::FOLDER_COLORS, true) ? $row->color : 'default',
+            'can_manage' => self::mayOrganize($row, $viewer),
         ], $rows);
     }
 
@@ -120,6 +136,28 @@ final class Documents
 
             // The foreign key returns all contained documents to the root atomically.
             Database::query('DELETE FROM document_folders WHERE id = ?', [$folderId]);
+            return null;
+        }, 'documents_busy');
+    }
+
+    public static function colorFolder(int $viewerId, int $folderId, string $color): ?string
+    {
+        if (!in_array($color, self::FOLDER_COLORS, true)) {
+            return 'documents_invalid_folder_color';
+        }
+        return AttachmentBudget::locked(static function () use ($viewerId, $folderId, $color): ?string {
+            $viewer = self::viewer($viewerId);
+            $folder = $viewer === null ? false : Database::query(
+                'SELECT owner_id FROM document_folders WHERE id = ?', [$folderId],
+            )->fetch();
+            if (!$folder) {
+                return 'documents_folder_not_found';
+            }
+            if (!self::mayOrganize($folder, $viewer)) {
+                return 'documents_folder_color_forbidden';
+            }
+
+            Database::query('UPDATE document_folders SET color = ? WHERE id = ?', [$color, $folderId]);
             return null;
         }, 'documents_busy');
     }

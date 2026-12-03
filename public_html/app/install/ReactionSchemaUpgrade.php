@@ -25,9 +25,10 @@ final class ReactionSchemaUpgrade
     public const DOCUMENTS_TARGET = '1.0.10';
     public const DOCUMENT_FOLDERS_TARGET = '1.0.11';
     public const CONVERSATION_ACTIONS_TARGET = '1.0.12';
+    public const DOCUMENT_FOLDER_COLORS_TARGET = '1.0.13';
     public const TARGETS = [self::TARGET, self::API_LIMIT_TARGET, self::GROUP_NOTIFICATIONS_TARGET, self::OPENMOJI_TARGET,
         self::THREADS_TARGET, self::DRAFTS_TARGET, self::DOCUMENTS_TARGET, self::DOCUMENT_FOLDERS_TARGET,
-        self::CONVERSATION_ACTIONS_TARGET];
+        self::CONVERSATION_ACTIONS_TARGET, self::DOCUMENT_FOLDER_COLORS_TARGET];
     public const PROGRESS_KEY = 'reaction_schema_upgrade_104';
     private const ORIGINAL_NOTIFICATION_TYPES = "'message','call','friend_request','friend_request_accepted','report','poke'";
     private const GROUP_NOTIFICATION_TYPES = "'group_join_request','group_join_approved','group_join_denied'";
@@ -90,6 +91,10 @@ final class ReactionSchemaUpgrade
             if (version_compare($targetVersion, self::CONVERSATION_ACTIONS_TARGET, '>=')
                 && version_compare($expectedVersion, self::CONVERSATION_ACTIONS_TARGET, '<')) {
                 self::installConversationActions($connection);
+            }
+            if (version_compare($targetVersion, self::DOCUMENT_FOLDER_COLORS_TARGET, '>=')
+                && version_compare($expectedVersion, self::DOCUMENT_FOLDER_COLORS_TARGET, '<')) {
+                self::installDocumentFolderColors($connection);
             }
 
             return Setting::advanceDatabaseVersion($expectedVersion, $targetVersion);
@@ -175,13 +180,32 @@ final class ReactionSchemaUpgrade
         }
     }
 
+    private static function installDocumentFolderColors(PDO $connection): void
+    {
+        $readColumn = static fn() => $connection->query("SELECT COLUMN_TYPE, COLLATION_NAME, IS_NULLABLE, COLUMN_DEFAULT
+            FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE()
+                AND TABLE_NAME = 'document_folders' AND COLUMN_NAME = 'color'")->fetch(PDO::FETCH_NUM);
+        $column = $readColumn();
+        if ($column === false) {
+            $connection->exec("ALTER TABLE document_folders
+                ADD COLUMN color VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'default'");
+            $column = $readColumn();
+        }
+        // MariaDB includes SQL quotes in string defaults and MySQL returns the unquoted value.
+        if (!in_array($column, [
+            ['varchar(16)', 'ascii_bin', 'NO', 'default'], ['varchar(16)', 'ascii_bin', 'NO', "'default'"],
+        ], true)) {
+            throw new RuntimeException('The folder colors migration is incomplete.');
+        }
+    }
+
     private static function installDocumentFolders(PDO $connection): void
     {
         [$tables] = InstallDatabase::schema();
         $connection->exec($tables['document_folders']);
         $folderShape = $connection->query("SELECT COLUMN_NAME, DATA_TYPE, IS_NULLABLE, COLUMN_KEY, EXTRA,
                 CASE WHEN COLUMN_TYPE LIKE '% unsigned' THEN 'unsigned' ELSE '' END, COLLATION_NAME, CHARACTER_MAXIMUM_LENGTH
-            FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'document_folders'
+            FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'document_folders' AND COLUMN_NAME <> 'color'
             ORDER BY ORDINAL_POSITION")->fetchAll(PDO::FETCH_NUM);
         $folderShape = array_map(static function (array $column): array {
             $column[7] = $column[7] === null ? null : (int)$column[7];

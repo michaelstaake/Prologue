@@ -25,7 +25,7 @@ Serve `public_html/` over HTTPS. Keep `storage/` next to it, outside the documen
 
 Causette requires PHP 8.4 or later. CI checks PHP 8.4, 8.5 and 8.6. Use a verified validation ZIP and rehearse installation and updates on a separate site before deploying. The ZIP includes built assets, runtime dependencies, file hashes and a dependency inventory.
 
-This development build uses database schema `1.0.12`. Check the upgrade grants for your source schema before opening `/update`. [Update to Causette 2](docs/maintenance.md#update-to-causette-2)
+This development build uses database schema `1.0.13`. Check the upgrade grants for your source schema before opening `/update`. [Update to Causette 2](docs/maintenance.md#update-to-causette-2)
 
 [Installation and setup recovery](docs/install.md) · [Import an upstream backup](docs/import.md) · [Backup, update and restore](docs/maintenance.md)
 

@@ -198,6 +198,27 @@ async function exerciseFolders(member, guest, filename) {
     }
 
     const firstAddress = await createFolder(firstFolder);
+    const colorPicker = member.getByRole('button', { name: 'Changer la couleur du dossier ' + firstFolder });
+    const palette = member.getByRole('dialog', { name: 'Couleur du dossier' });
+    await colorPicker.click();
+    assert.equal(await palette.getByRole('radio').count(), 8);
+    assert.equal(await palette.getByRole('radio', { name: 'Par défaut' }).isChecked(), true);
+    const folderId = new URL(firstAddress).searchParams.get('folder');
+    assert.equal((await member.request.post('/documents/folder/color', { form: { folder: folderId, color: 'violet' } })).status(), 403);
+    await palette.getByRole('radio', { name: 'Violet' }).check();
+    await submit(member, '/documents/folder/color', palette.getByRole('button', { name: 'Enregistrer', exact: true }));
+    await member.getByText('Couleur du dossier enregistrée.', { exact: true }).waitFor();
+    assert.equal(member.url(), firstAddress);
+    assert.equal(await member.locator('.documents-current-folder [data-document-tone]').getAttribute('data-document-tone'), 'violet');
+    await colorPicker.click();
+    assert.equal(await palette.getByRole('radio', { name: 'Violet' }).isChecked(), true);
+    await member.keyboard.press('Escape');
+    await palette.waitFor({ state: 'hidden' });
+    assert.equal(await colorPicker.evaluate(button => button === document.activeElement), true);
+    await guest.goto(firstAddress);
+    assert.equal(await guest.locator('.documents-current-folder [data-document-tone="violet"]').count(), 1);
+    assert.equal(await guest.getByRole('button', { name: 'Change folder color for ' + firstFolder }).count(), 0);
+
     const fromFolder = 'Déposé depuis le dossier.png';
     await upload(member, fromFolder);
     assert.equal(new URL(member.url()).searchParams.has('folder'), false, 'Uploads from a folder land at the root');
@@ -393,6 +414,9 @@ async function run(browser, errors) {
     if (process.env.CAUSETTE_DOCUMENTS_PDF_FIXTURE === '1') {
         await openDocuments(member, 'fr');
         await upload(member, 'Preview fixture.pdf', { buffer: samplePdf(), mime: 'application/pdf' });
+        const documentBadges = ['Preview fixture.pdf', 'Bilan_2026_prévision.png'].map(name => sharedRow(member, name).locator('.documents-kind'));
+        assert.deepEqual(await Promise.all(documentBadges.map(badge => badge.textContent())), ['PDF', 'PNG']);
+        assert.notEqual(...await Promise.all(documentBadges.map(badge => badge.evaluate(element => getComputedStyle(element).backgroundColor))));
         await preview(member, sharedRow(member, 'Preview fixture.pdf').locator('.documents-file-name'), 'application/pdf');
         await exerciseDocumentTypeVerification(admin, member);
     }

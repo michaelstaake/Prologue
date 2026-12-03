@@ -373,6 +373,7 @@ CREATE TABLE IF NOT EXISTS document_folders (
     id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
     owner_id INT NULL,
     name VARCHAR(100) NOT NULL,
+    color VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'default',
     UNIQUE KEY uniq_document_folders_name (name),
     CONSTRAINT fk_document_folders_owner FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB ROW_FORMAT=DYNAMIC DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

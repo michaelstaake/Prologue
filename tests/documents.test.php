@@ -180,13 +180,22 @@ try {
 
     $folder = Documents::createFolder(1, '  Project notes  ');
     expectDocuments(is_int($folder) && Documents::folders(1) === [
-        ['id' => $folder, 'name' => 'Project notes', 'can_delete' => true],
+        ['id' => $folder, 'name' => 'Project notes', 'color' => 'default', 'can_manage' => true],
     ], 'Members can create folders at the library root.');
     $anotherFolder = Documents::createFolder(2, 'Archive');
     expectDocuments(is_int($anotherFolder) && Documents::folders(2) === [
-        ['id' => $anotherFolder, 'name' => 'Archive', 'can_delete' => true],
-        ['id' => $folder, 'name' => 'Project notes', 'can_delete' => false],
+        ['id' => $anotherFolder, 'name' => 'Archive', 'color' => 'default', 'can_manage' => true],
+        ['id' => $folder, 'name' => 'Project notes', 'color' => 'default', 'can_manage' => false],
     ], 'Folders are shared and only their creator or an administrator can delete them.');
+    expectDocuments(Documents::colorFolder(2, $folder, 'rose') === 'documents_folder_color_forbidden'
+        && Documents::colorFolder(4, $folder, 'rose') === 'documents_folder_not_found'
+        && Documents::colorFolder(1, $folder, 'url(bad)') === 'documents_invalid_folder_color',
+        'Folder colors reject other members, banned viewers and unsupported values.');
+    expectDocuments(Documents::colorFolder(1, $folder, 'violet') === null
+        && Documents::colorFolder(1, $folder, 'violet') === null
+        && Documents::folders(2)[1]['color'] === 'violet', 'The creator can save a color visible to other members.');
+    expectDocuments(Documents::colorFolder(3, $folder, 'default') === null
+        && Documents::folders(2)[1]['color'] === 'default', 'An administrator can restore the default.');
     expectDocuments(Documents::createFolder(2, 'project notes') === 'documents_folder_exists'
         && Documents::createFolder(2, '   ') === 'documents_invalid_folder_name'
         && Documents::createFolder(2, str_repeat('é', 101)) === 'documents_invalid_folder_name',

@@ -331,6 +331,7 @@ $router->get('/documents', 'DocumentController@index');
 $router->post('/documents/upload', 'DocumentController@upload');
 $router->post('/documents/folder/create', 'DocumentController@createFolder');
 $router->post('/documents/folder/delete', 'DocumentController@deleteFolder');
+$router->post('/documents/folder/color', 'DocumentController@colorFolder');
 $router->post('/documents/move', 'DocumentController@move');
 $router->post('/documents/rename', 'DocumentController@rename');
 $router->post('/documents/{id}/delete', 'DocumentController@delete');

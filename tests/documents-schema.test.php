@@ -28,4 +28,10 @@ if (!in_array('1.0.10', $metadata['compatible_database_versions'], true)
 ) {
     throw new RuntimeException('Existing Documents libraries need an authorized, versioned folder upgrade path.');
 }
-echo "Documents and folder install and upgrade targets are registered.\n";
+if (!str_contains($tables['document_folders'], "color VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'default'")
+    || !in_array('1.0.12', $metadata['compatible_database_versions'], true)
+    || version_compare($metadata['database_version'], '1.0.12', '<=')
+) {
+    throw new RuntimeException('Folder colors need a default and a versioned upgrade path for existing folders.');
+}
+echo "Documents, folder, and folder color install and upgrade targets are registered.\n";

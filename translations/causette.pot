@@ -7312,3 +7312,63 @@ msgstr ""
 msgctxt "browser.attachment_send_after_upload"
 msgid "Sending the message once the files are ready…"
 msgstr ""
+
+msgctxt "documents.change_folder_color"
+msgid "Folder color"
+msgstr ""
+
+msgctxt "documents.change_color_for_folder"
+msgid "Change folder color for {name}"
+msgstr ""
+
+msgctxt "documents.folder_palette"
+msgid "Folder colors"
+msgstr ""
+
+msgctxt "documents.folder_color_saved"
+msgid "Folder color saved."
+msgstr ""
+
+msgctxt "documents.invalid_folder_color"
+msgid "Choose a color from the palette."
+msgstr ""
+
+msgctxt "documents.folder_color_forbidden"
+msgid "You cannot change this folder’s color."
+msgstr ""
+
+msgctxt "documents.color_default"
+msgid "Default"
+msgstr ""
+
+msgctxt "documents.color_amber"
+msgid "Amber"
+msgstr ""
+
+msgctxt "documents.color_teal"
+msgid "Jade"
+msgstr ""
+
+msgctxt "documents.color_sky"
+msgid "Sky"
+msgstr ""
+
+msgctxt "documents.color_iris"
+msgid "Indigo"
+msgstr ""
+
+msgctxt "documents.color_violet"
+msgid "Violet"
+msgstr ""
+
+msgctxt "documents.color_fuchsia"
+msgid "Fuchsia"
+msgstr ""
+
+msgctxt "documents.color_rose"
+msgid "Rose"
+msgstr ""
+
+msgctxt "documents.folder_colors_upgrade"
+msgid "If you are upgrading an existing Documents library, grant ALTER on the document_folders table before updating. Existing folders keep the default color."
+msgstr ""

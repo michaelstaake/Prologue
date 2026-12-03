@@ -83,6 +83,25 @@
     });
 
     document.addEventListener('click', (event) => {
+        const colorCancel = event.target.closest?.('[data-folder-color-cancel]');
+        if (colorCancel) {
+            colorCancel.closest('#documents-folder-color-dialog').close();
+            return;
+        }
+
+        const folderColor = event.target.closest?.('[data-folder-color-edit]');
+        if (folderColor) {
+            const dialog = folderColor.closest('[data-documents-page]').querySelector('#documents-folder-color-dialog');
+            const form = dialog.querySelector('form');
+            form.elements.namedItem('folder').value = folderColor.dataset.folderColorEdit;
+            form.elements.namedItem('color').value = folderColor.dataset.folderColor;
+            dialog.querySelector('[data-folder-color-name]').textContent = folderColor.dataset.folderName;
+            folderColor.focus();
+            dialog.showModal();
+            form.querySelector('input[name="color"]:checked')?.focus();
+            return;
+        }
+
         const renameCancel = event.target.closest?.('[data-document-rename-cancel]');
         if (renameCancel) {
             renameCancel.closest('#documents-rename-dialog').close();

@@ -1,5 +1,7 @@
 <?php
 
+use Causette\Storage\Documents;
+
 require_once __DIR__ . '/../core/Documents.php';
 
 $locale = \Causette\Localization\Locale::current();
@@ -33,6 +35,17 @@ $filterQuery = array_filter(['q' => $documentQuery, 'type' => $documentType], st
 $pageQuery = $scopeQuery + $filterQuery;
 $files = $showGroupFiles ? ($selected['files'] ?? []) : $documents;
 $canRename = !$showGroups && in_array(true, array_column($files, 'can_move'), true);
+$canColorFolders = !$showGroups && ($selectedFolder !== null
+    ? $selectedFolder['can_manage'] : in_array(true, array_column($folders, 'can_manage'), true));
+$folderColorButton = static function (array $folder) use ($escape, $tr): void { ?>
+    <button type="button" class="documents-button documents-folder-color" data-folder-color-edit="<?= $folder['id'] ?>"
+            data-folder-name="<?= $escape($folder['name']) ?>" data-folder-color="<?= $escape($folder['color']) ?>"
+            aria-haspopup="dialog" aria-controls="documents-folder-color-dialog"
+            title="<?= $tr('documents.change_folder_color') ?>"
+            aria-label="<?= $tr('documents.change_color_for_folder', ['name' => $folder['name']]) ?>">
+        <i class="fa-solid fa-palette" aria-hidden="true"></i>
+    </button>
+<?php };
 $types = [
     'images' => 'documents.type_images',
     'video' => 'documents.type_video',
@@ -47,6 +60,7 @@ $successes = [
     'documents_deleted' => 'documents.deleted',
     'documents_folder_created' => 'documents.folder_created',
     'documents_folder_deleted' => 'documents.folder_deleted',
+    'documents_folder_color_saved' => 'documents.folder_color_saved',
     'documents_moved' => 'documents.moved',
     'documents_renamed' => 'documents.renamed',
 ];
@@ -60,6 +74,8 @@ $errors = [
     'documents_folder_exists' => 'documents.folder_exists',
     'documents_folder_not_found' => 'documents.folder_missing',
     'documents_folder_delete_forbidden' => 'documents.folder_delete_forbidden',
+    'documents_invalid_folder_color' => 'documents.invalid_folder_color',
+    'documents_folder_color_forbidden' => 'documents.folder_color_forbidden',
     'documents_move_forbidden' => 'documents.move_forbidden',
     'documents_rename_forbidden' => 'documents.rename_forbidden',
     'documents_invalid_display_name' => 'documents.invalid_display_name',
@@ -166,11 +182,11 @@ $failure = flash_get('error');
         <?php if ($folders !== []): ?>
             <ul class="documents-list documents-shared-folders" role="list" aria-label="<?= $tr('documents.shared_folders') ?>">
                 <?php foreach ($folders as $folder): ?>
-                    <li><a class="documents-row documents-folder"
+                    <li class="documents-folder-entry"><a class="documents-row documents-folder"
                            href="<?= $escape($documentsUrl(['folder' => $folder['id']] + $filterQuery)) ?>">
-                        <span class="documents-kind"><i class="fa-solid fa-folder" aria-hidden="true"></i></span>
+                        <span class="documents-kind" data-document-tone="<?= $escape($folder['color']) ?>"><i class="fa-solid fa-folder" aria-hidden="true"></i></span>
                         <strong><?= $escape($folder['name']) ?></strong>
-                    </a></li>
+                    </a><?php if ($folder['can_manage']) $folderColorButton($folder); ?></li>
                 <?php endforeach; ?>
             </ul>
         <?php endif; ?>
@@ -179,9 +195,14 @@ $failure = flash_get('error');
             <nav class="documents-breadcrumb" aria-label="<?= $tr('documents.shared_folders') ?>">
                 <a href="<?= $escape($documentsUrl($filterQuery)) ?>"><?= $tr('documents.root') ?></a>
                 <span aria-hidden="true">/</span>
-                <span aria-current="page"><?= $escape($selectedFolder['name']) ?></span>
+                <span class="documents-current-folder" aria-current="page">
+                    <i class="fa-solid fa-folder" data-document-tone="<?= $escape($selectedFolder['color']) ?>" aria-hidden="true"></i>
+                    <?= $escape($selectedFolder['name']) ?>
+                </span>
             </nav>
-            <?php if ($selectedFolder['can_delete']): ?>
+            <?php if ($selectedFolder['can_manage']): ?>
+                <div class="documents-folder-actions">
+                <?php $folderColorButton($selectedFolder); ?>
                 <details>
                     <summary class="documents-button documents-danger">
                         <i class="fa-solid fa-trash" aria-hidden="true"></i> <?= $tr('documents.delete_folder') ?>
@@ -193,6 +214,7 @@ $failure = flash_get('error');
                         <button class="documents-button documents-danger" type="submit"><?= $tr('ui.delete') ?></button>
                     </form>
                 </details>
+                </div>
             <?php endif; ?>
         </div>
     <?php endif; ?>
@@ -222,9 +244,9 @@ $failure = flash_get('error');
     <?php else: ?>
         <ul class="documents-list" role="list">
             <?php foreach ($files as $file): ?>
-                <?php $displayName = $file['display_name'] ?? null; $label = $displayName ?? $file['name']; ?>
+                <?php $displayName = $file['display_name'] ?? null; $label = $displayName ?? $file['name']; $fileExtension = $extension($file); ?>
                 <li class="documents-row">
-                    <span class="documents-kind" aria-hidden="true"><?= $escape(strtoupper($extension($file))) ?></span>
+                    <span class="documents-kind" aria-hidden="true" data-document-tone="<?= Documents::fileTone($fileExtension) ?>"><?= $escape(strtoupper($fileExtension)) ?></span>
                     <div class="documents-file-info">
                         <?php if (!empty($file['preview_url'])): ?>
                             <a class="documents-file-name" href="<?= $escape($file['preview_url']) ?>" target="_blank" rel="noopener"
@@ -300,6 +322,30 @@ $failure = flash_get('error');
                 <a class="documents-button" rel="next" href="<?= $escape($documentsUrl($pageQuery + ['page' => $documentPage + 1])) ?>"><?= $tr('documents.next_page') ?></a>
             <?php endif; ?>
         </nav>
+    <?php endif; ?>
+    <?php if ($canColorFolders): ?>
+        <dialog id="documents-folder-color-dialog" class="documents-move-dialog" aria-labelledby="documents-folder-color-title">
+            <h2 id="documents-folder-color-title"><?= $tr('documents.change_folder_color') ?></h2>
+            <p data-folder-color-name></p>
+            <form method="post" action="<?= $escape(base_path('/documents/folder/color')) ?>">
+                <input type="hidden" name="csrf_token" value="<?= $escape($csrf) ?>">
+                <input type="hidden" name="folder" value="">
+                <input type="hidden" name="source_folder" value="<?= (int)$folderId ?>">
+                <fieldset class="documents-palette" aria-label="<?= $tr('documents.folder_palette') ?>">
+                    <?php foreach (Documents::FOLDER_COLORS as $color): ?>
+                        <label class="documents-palette-option">
+                            <input type="radio" name="color" value="<?= $color ?>" required>
+                            <i class="fa-solid fa-folder documents-swatch" data-document-tone="<?= $color ?>" aria-hidden="true"></i>
+                            <span><?= $tr('documents.color_' . $color) ?></span>
+                        </label>
+                    <?php endforeach; ?>
+                </fieldset>
+                <div class="documents-dialog-actions">
+                    <button class="documents-button" type="button" data-folder-color-cancel><?= $tr('ui.cancel') ?></button>
+                    <button class="documents-button documents-primary" type="submit"><?= $tr('ui.save') ?></button>
+                </div>
+            </form>
+        </dialog>
     <?php endif; ?>
     <?php if ($canRename): ?>
         <dialog id="documents-rename-dialog" class="documents-move-dialog" aria-labelledby="documents-rename-title">

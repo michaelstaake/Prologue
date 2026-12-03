@@ -25,7 +25,7 @@ Servez `public_html/` en HTTPS. Placez `storage/` à côté, hors de la racine w
 
 Causette demande PHP 8.4 ou une version ultérieure. L’intégration continue vérifie PHP 8.4, 8.5 et 8.6. Répétez l’installation et la mise à jour sur un site de recette distinct à partir du ZIP vérifié. Le ZIP contient les ressources compilées, les dépendances d’exécution, les empreintes des fichiers et l’inventaire des dépendances.
 
-Cette version de développement utilise le schéma `1.0.12`. Vérifiez les droits nécessaires selon votre schéma de départ avant d’ouvrir `/update`. [Mettre à jour vers Causette 2](docs/maintenance.md#update-to-causette-2)
+Cette version de développement utilise le schéma `1.0.13`. Vérifiez les droits nécessaires selon votre schéma de départ avant d’ouvrir `/update`. [Mettre à jour vers Causette 2](docs/maintenance.md#update-to-causette-2)
 
 [Installation et reprise de l’installation](docs/install.md) · [Import d’une sauvegarde du projet amont](docs/import.md) · [Sauvegarde, mise à jour et restauration](docs/maintenance.md)
 

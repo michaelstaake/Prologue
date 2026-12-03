@@ -51,6 +51,12 @@ requireReactionUpgrade(
     in_array('chat_drafts', $db->query('SHOW TABLES')->fetchAll(PDO::FETCH_COLUMN), true),
     'Fresh installation must provision the composer draft table.',
 );
+$db->exec("INSERT INTO document_folders (id, owner_id, name) VALUES (19, 1, 'Existing folder')");
+requireReactionUpgrade(
+    $db->query("SHOW COLUMNS FROM document_folders LIKE 'color'")->fetchColumn() === 'color'
+    && $db->query('SELECT color FROM document_folders WHERE id = 19')->fetchColumn() === 'default',
+    'A fresh install must give newly created folders the default color.',
+);
 $db->exec("INSERT INTO users (id, username, email, password, user_number)
     VALUES (2, 'fixturepeer', 'peer@example.test', 'fixture-disabled-password', '1234123412341234')");
 $db->exec("INSERT INTO chats (id, chat_number, type, created_by) VALUES (1, '1234123412341111', 'group', 1)");
@@ -316,6 +322,37 @@ requireReactionUpgrade(ReactionSchemaUpgrade::apply('1.0.11', '1.0.12')
     && Setting::get('database_version') === '1.0.12',
     'The migration must resume and verify the full schema after the operator repairs the conflict.');
 echo "Conversation actions migration rejects an incompatible column and resumes after committed DDL.\n";
+
+$db->exec("INSERT INTO documents (id, owner_id, folder_id, original_name, file_extension, file_size)
+    VALUES ('11111111111111111111111111111111', 1, 19, 'Retained file.pdf', 'pdf', 11)");
+$db->exec("ALTER TABLE document_folders MODIFY color VARCHAR(16) CHARACTER SET ascii COLLATE ascii_bin NOT NULL DEFAULT 'blue'");
+try {
+    ReactionSchemaUpgrade::apply('1.0.12', '1.0.13');
+    throw new LogicException('An incompatible folder color default must prevent an update.');
+} catch (RuntimeException $error) {
+    requireReactionUpgrade(str_contains($error->getMessage(), 'folder colors migration'),
+        'The incompatible color default must fail schema verification.');
+}
+requireReactionUpgrade(Setting::get('database_version') === '1.0.12',
+    'A refused folder color update must leave the previous version marker intact.');
+$db->exec('ALTER TABLE document_folders DROP COLUMN color');
+requireReactionUpgrade(ReactionSchemaUpgrade::apply('1.0.12', '1.0.13')
+    && Setting::get('database_version') === '1.0.13', 'Upgrade from the previous schema must add the folder color.');
+requireReactionUpgrade($db->query('SELECT color FROM document_folders WHERE id = 19')->fetchColumn() === 'default'
+    && (int)$db->query("SELECT folder_id FROM documents WHERE id = '11111111111111111111111111111111'")->fetchColumn() === 19,
+    'The upgrade must preserve existing folders and file references and give them the default color.');
+$db->exec("UPDATE document_folders SET color = 'blue' WHERE id = 19");
+Setting::set('database_version', '1.0.12');
+requireReactionUpgrade(ReactionSchemaUpgrade::apply('1.0.12', '1.0.13')
+    && $db->query('SELECT color FROM document_folders WHERE id = 19')->fetchColumn() === 'blue',
+    'Retrying after the color column has already been created must preserve its contents.');
+$db->exec('ALTER TABLE document_folders DROP COLUMN color');
+Setting::set('database_version', '1.0.10');
+requireReactionUpgrade(ReactionSchemaUpgrade::apply('1.0.10', '1.0.13')
+    && Setting::get('database_version') === '1.0.13'
+    && $db->query('SELECT color FROM document_folders WHERE id = 19')->fetchColumn() === 'default',
+    'Direct upgrades from before the folder release must provision the color without losing folders.');
+echo "Folder colors install, upgrade, resume, and preserve existing folders and document references.\n";
 
 foreach (['core/Controller.php', 'models/ApiKey.php', 'models/Attachment.php', 'controllers/AdminUserController.php'] as $file) {
     require_once $app . $file;

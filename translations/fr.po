@@ -7313,3 +7313,63 @@ msgstr "Vous ne pouvez pas renommer ce fichier."
 msgctxt "browser.attachment_send_after_upload"
 msgid "Sending the message once the files are ready…"
 msgstr "Envoi du message dès que les fichiers seront prêts…"
+
+msgctxt "documents.change_folder_color"
+msgid "Folder color"
+msgstr "Couleur du dossier"
+
+msgctxt "documents.change_color_for_folder"
+msgid "Change folder color for {name}"
+msgstr "Changer la couleur du dossier {name}"
+
+msgctxt "documents.folder_palette"
+msgid "Folder colors"
+msgstr "Couleurs de dossier"
+
+msgctxt "documents.folder_color_saved"
+msgid "Folder color saved."
+msgstr "Couleur du dossier enregistrée."
+
+msgctxt "documents.invalid_folder_color"
+msgid "Choose a color from the palette."
+msgstr "Choisissez une couleur dans la palette."
+
+msgctxt "documents.folder_color_forbidden"
+msgid "You cannot change this folder’s color."
+msgstr "Vous ne pouvez pas changer la couleur de ce dossier."
+
+msgctxt "documents.color_default"
+msgid "Default"
+msgstr "Par défaut"
+
+msgctxt "documents.color_amber"
+msgid "Amber"
+msgstr "Ambre"
+
+msgctxt "documents.color_teal"
+msgid "Jade"
+msgstr "Jade"
+
+msgctxt "documents.color_sky"
+msgid "Sky"
+msgstr "Ciel"
+
+msgctxt "documents.color_iris"
+msgid "Indigo"
+msgstr "Indigo"
+
+msgctxt "documents.color_violet"
+msgid "Violet"
+msgstr "Violet"
+
+msgctxt "documents.color_fuchsia"
+msgid "Fuchsia"
+msgstr "Fuchsia"
+
+msgctxt "documents.color_rose"
+msgid "Rose"
+msgstr "Rose"
+
+msgctxt "documents.folder_colors_upgrade"
+msgid "If you are upgrading an existing Documents library, grant ALTER on the document_folders table before updating. Existing folders keep the default color."
+msgstr "Si vous mettez à jour une bibliothèque Documents existante, accordez le droit ALTER sur la table document_folders avant la mise à jour. Les dossiers existants conservent la couleur par défaut."

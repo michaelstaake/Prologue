@@ -31,8 +31,8 @@ function renderDocuments(string $language, array $query): string
     $documentHasMore = $query['more'] ?? false;
     $folderId = $query['folder'] ?? null;
     $folders = [
-        ['id' => 7, 'name' => '<Design & Planning>', 'can_delete' => true],
-        ['id' => 8, 'name' => 'Archive', 'can_delete' => false],
+        ['id' => 7, 'name' => '<Design & Planning>', 'color' => 'violet', 'can_manage' => true],
+        ['id' => 8, 'name' => 'Archive', 'color' => 'default', 'can_manage' => false],
     ];
     $csrf = 'synthetic-token';
     $allowedExtensions = ['pdf', 'png'];
@@ -106,6 +106,13 @@ check(preg_match('~class="documents-file-name"[^>]+preview=1[^>]+target="_blank"
 check(preg_match('~class="[^"]*documents-download[^>]+>.*?</a>\s*<details>\s*<summary[^>]+>\s*<i class="fa-solid fa-trash"~s', $shared) === 1,
     'The shared download icon is directly before Delete.');
 $allShared = renderDocuments('en', []);
+check(str_contains($allShared, 'data-document-tone="rose">PDF</span>')
+    && str_contains($allShared, 'data-document-tone="amber">ZIP</span>'), 'File badges distinguish PDF and archive formats.');
+check(str_contains($allShared, 'data-document-tone="violet"')
+    && str_contains($allShared, 'data-folder-color-edit="7"')
+    && !str_contains($allShared, 'data-folder-color-edit="8"'), 'Only the manageable folder has a color action.');
+check(str_contains($allShared, 'action="/subfolder/documents/folder/color"')
+    && preg_match('~name="color" value="violet"~', $allShared) === 1, 'The mounted palette submits an allowlisted color.');
 check(preg_match('~<span class="documents-file-name">team\.zip</span>~', $allShared) === 1
     && preg_match('~class="[^"]*documents-download[^>]+download="team\.zip"~', $allShared) === 1,
     'An archive has a download action without a preview target.');
@@ -127,6 +134,7 @@ check(str_contains($allShared, 'action="/subfolder/documents/rename"'), 'The ren
 check(!str_contains(preg_replace('~.*?id="documents-upload-form"(.*?)</form>.*~s', '$1', $allShared), 'name="folder"'), 'The upload form sends no destination.');
 
 $customFolder = renderDocuments('en', ['folder' => 7, 'q' => 'DRAFT', 'more' => true]);
+check(str_contains($customFolder, 'data-folder-color-edit="7"'), 'The folder header also exposes the palette.');
 check(str_contains($customFolder, 'folder=7&amp;q=DRAFT&amp;page=2'), 'The next shared file page preserves the current folder.');
 check(str_contains($customFolder, 'type="hidden" name="folder" value="7"'), 'The filter retains the shared folder.');
 check(str_contains($customFolder, 'action="/subfolder/documents/folder/delete"'), 'A deletable folder offers a mounted POST form.');

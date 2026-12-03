@@ -106,6 +106,20 @@ class DocumentController extends Controller
         $this->finish($error, 'documents_folder_deleted', '/documents');
     }
 
+    public function colorFolder(): void
+    {
+        $viewer = $this->requireViewer();
+        Auth::csrfValidate();
+        $folderId = self::folderId($_POST['folder'] ?? null);
+        $color = $_POST['color'] ?? null;
+        $error = match (true) {
+            $folderId === null => 'documents_folder_not_found',
+            !is_string($color) => 'documents_invalid_folder_color',
+            default => Documents::colorFolder((int)$viewer->id, $folderId, $color),
+        };
+        $this->finish($error, 'documents_folder_color_saved', self::folderPath(self::folderId($_POST['source_folder'] ?? null)));
+    }
+
     public function move(): void
     {
         $viewer = $this->requireViewer();
