@@ -1059,7 +1059,10 @@ $renderStoredMentionsToPlain = static function (string $content, $mentionMap): s
             <div id="attachments-empty" class="text-sm text-zinc-400 border border-dashed border-zinc-700 rounded-xl px-4 py-6 text-center"><?= $tr('ui.no_attachments_yet_click_select_files') ?></div>
             <div id="attachments-list" class="hidden grid grid-cols-2 md:grid-cols-4 gap-3"></div>
             <div id="attachment-upload-progress" class="hidden mt-2 text-sm text-zinc-300">
-                <p id="attachment-upload-status" role="status"></p>
+                <div class="flex items-center gap-2">
+                    <span id="attachment-processing-art" class="hidden" aria-hidden="true"></span>
+                    <p id="attachment-upload-status" role="status"></p>
+                </div>
                 <progress id="attachment-upload-meter" class="upload-meter" max="100" aria-label="<?= $tr('browser.attachment_uploading') ?>"></progress>
             </div>
             <p id="attachment-upload-error" role="alert" class="hidden mt-2 text-sm text-red-300"></p>

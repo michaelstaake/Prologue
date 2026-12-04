@@ -548,6 +548,8 @@ test('a chat composer sends attachments with empty text or with a caption in the
 
 test('a file drag highlights only a writable conversation and drops into its attachment drawer', async () => {
     const { context, element } = fixture();
+    const loading = element('attachment-processing-art');
+    loading.classList.add('hidden');
     const view = element('chat-view');
     const input = element('attachments-file-input');
     const drawer = element('attachments-drawer');
@@ -556,7 +558,8 @@ test('a file drag highlights only a writable conversation and drops into its att
     const listeners = new Map();
     const uploads = [];
     const send = node('button');
-    element('message-form').querySelector = () => send;
+    const form = element('message-form');
+    Object.assign(form, { isConnected: true, closest: () => view, querySelector: () => send });
     Object.assign(input, { isConnected: true, accept: '.png,.jpg', closest: () => view, dataset: { maxCount: '12' } });
     view.dataset.chatId = '1';
     view.addEventListener = (name, action) => listeners.set(name, action);
@@ -583,7 +586,7 @@ test('a file drag highlights only a writable conversation and drops into its att
         return uploadAccepted;
     };
     const submissionRequests = [];
-    element('message-form').requestSubmit = () => submissionRequests.push(composer.value);
+    form.requestSubmit = () => submissionRequests.push(composer.value);
     drawer.classList.add('hidden');
     context.bindAttachmentsDrawer();
 
@@ -622,41 +625,141 @@ test('a file drag highlights only a writable conversation and drops into its att
     assert.equal(prevented, true);
     assert.equal(view.classList.contains('file-drop-active'), false);
     assert.equal(drawer.classList.contains('hidden'), false);
-    assert.equal(send.disabled, true, 'Wait for the batch before enabling Send');
+    assert.equal(send.disabled, false, 'Send remains available while the batch uploads');
+    assert.equal(composer.required, false, 'Native validation permits queuing an attachment-only message');
     assert.deepEqual(uploads, [['First.png', 1]]);
     assert.equal(uploadStatus.textContent, 'attachment_uploading');
+    assert.equal(loading.classList.contains('hidden'), true);
     assert.equal(meter.value, 0);
     updateUploadProgress?.(0.5);
     assert.equal(meter.value, 12.5, 'The progress bar shows the sent fraction of the full batch');
-    updateUploadProgress?.(1, true);
+    updateUploadProgress?.(1);
     assert.equal(meter.value, 25);
     assert.equal(uploadStatus.textContent, 'attachment_processing');
+    assert.equal(loading.classList.contains('hidden'), false);
+    assert.equal(meter.classList.contains('hidden'), true);
     element('message-input').value = 'Caption entered while uploading';
-    await context.submitChatMessage(element('message-form'));
+    await context.submitChatMessage(form);
+    await context.submitChatMessage(form);
     assert.equal(element('messages').children.length, 0, 'An early submission cannot split the batch');
-    let enterHandled = false;
-    listeners.get('composer-keydown')?.({ key: 'Enter', preventDefault() { enterHandled = true; } });
+    assert.equal(uploadStatus.textContent, 'attachment_send_after_upload');
     resolveUpload();
     await drop;
-    assert.deepEqual(submissionRequests, ['Caption entered while uploading'], 'One Enter sends the caption once the server accepts the files');
-    assert.equal(enterHandled, true);
+    assert.deepEqual(submissionRequests, ['Caption entered while uploading'], 'Repeated submissions send only once after the server accepts the files');
     assert.deepEqual(uploads, [['First.png', 1], ['Second.png', 1]]);
     assert.equal(send.disabled, false);
     assert.equal(element('attachment-upload-progress').classList.contains('hidden'), true);
+    assert.equal(loading.classList.contains('hidden'), true);
 
     uploadAccepted = false;
     const failed = listeners.get('drop')(event);
-    listeners.get('composer-keydown')({ key: 'Enter', preventDefault() {} });
+    composer.value = '';
+    await context.submitChatMessage(form);
     resolveUpload();
     await failed;
     assert.equal(submissionRequests.length, 1, 'An upload refusal leaves the caption unsent');
+
+    uploadAccepted = true;
+    const edited = listeners.get('drop')(event);
+    await context.submitChatMessage(form);
+    composer.value = 'A new caption';
+    listeners.get('composer-input')?.();
+    assert.equal(uploadStatus.textContent, 'attachment_uploading');
+    resolveUpload();
+    await edited;
+    assert.equal(submissionRequests.length, 1, 'Editing the caption cancels the queued send');
 
     context.currentChat.can_send_messages = false;
     listeners.get('dragover')(event);
     await listeners.get('drop')(event);
     assert.equal(event.dataTransfer.dropEffect, 'none');
     assert.equal(view.classList.contains('file-drop-active'), false);
-    assert.equal(uploads.length, 4);
+    assert.equal(uploads.length, 6);
+});
+
+for (const mutation of [
+    { event: 'click', attribute: 'data-attachment-delete', method: 'deletePendingAttachment', label: 'a file removal' },
+    { event: 'change', attribute: 'data-attachment-expiry', method: 'updatePendingAttachmentExpiry', label: 'an expiry change' },
+]) {
+    test(`starting ${mutation.label} cancels a send queued during an upload`, async () => {
+        const { context, element } = fixture();
+        const view = element('chat-view');
+        view.dataset.chatId = '1';
+        const listeners = new Map();
+        for (const id of ['chat-view', 'message-input', 'attachments-toggle', 'attachments-list',
+            'attachments-file-input', 'attachments-select-button', 'attachments-drawer']) {
+            const control = element(id);
+            control.addEventListener = (name, action) => listeners.set(id + '-' + name, action);
+        }
+        const form = element('message-form');
+        const requests = [];
+        Object.assign(form, { isConnected: true, closest: () => view, requestSubmit: () => requests.push('submit') });
+        const input = element('attachments-file-input');
+        Object.assign(input, {
+            isConnected: true, closest: () => view, accept: '.png', dataset: { maxCount: '12' },
+            files: [{ name: 'New.png', size: 100 }],
+        });
+        const completeUpload = Promise.withResolvers();
+        const completeChange = Promise.withResolvers();
+        const changes = [];
+        context.document.addEventListener = () => {};
+        context.pendingAttachments = [{ id: 21, original_name: 'Existing.png' }];
+        context.renderPendingAttachmentList = () => {};
+        context.uiText = String;
+        context.AbortController = AbortController;
+        context.uploadAttachmentFile = () => completeUpload.promise;
+        context[mutation.method] = (...args) => {
+            changes.push(args.map(String));
+            return completeChange.promise;
+        };
+        context.bindAttachmentsDrawer();
+        const uploading = listeners.get('attachments-file-input-change')();
+        await context.submitChatMessage(form);
+        const status = element('attachment-upload-status');
+        assert.equal(status.textContent, 'attachment_send_after_upload');
+
+        const control = { value: '3600', getAttribute: name => name === mutation.attribute ? '21' : null };
+        listeners.get('attachments-list-' + mutation.event)({
+            target: { closest: selector => selector === `[${mutation.attribute}]` ? control : null },
+            preventDefault() {},
+        });
+        assert.deepEqual(changes, [mutation.event === 'click' ? ['21'] : ['21', '3600']]);
+        completeUpload.resolve(true);
+        await uploading;
+        completeChange.resolve();
+
+        assert.deepEqual(requests, [], 'Wait for an explicit new send after the attachment change');
+        assert.equal(status.textContent, 'attachment_uploading');
+    });
+}
+
+test('a completed attachment stays visible when the sender clicks the caption or elsewhere', () => {
+    const { context, element } = fixture();
+    const listeners = new Map();
+    for (const id of ['chat-view', 'message-input', 'attachments-toggle', 'attachments-list',
+        'attachments-file-input', 'attachments-select-button', 'attachments-drawer']) {
+        const control = element(id);
+        control.addEventListener = (name, action) => listeners.set(id + '-' + name, action);
+        control.contains = (target) => target === control;
+    }
+    context.document.addEventListener = (name, action) => listeners.set('document-' + name, action);
+    context.pendingAttachments = [{ id: 21, original_name: 'Budget.png' }];
+    context.renderPendingAttachmentList = () => {};
+    const drawer = element('attachments-drawer');
+    drawer.classList.add('hidden');
+    context.bindAttachmentsDrawer();
+    listeners.get('attachments-toggle-click')({ preventDefault() {} });
+    const caption = element('message-input');
+    listeners.get('document-click')({ target: caption });
+    caption.value = 'Final budget';
+
+    assert.equal(drawer.classList.contains('hidden'), false);
+    assert.equal(element('attachments-toggle').getAttribute('aria-expanded'), 'true');
+    listeners.get('document-click')({ target: element('messages') });
+    assert.equal(drawer.classList.contains('hidden'), false);
+    context.pendingAttachments = [];
+    listeners.get('document-click')({ target: element('messages') });
+    assert.equal(drawer.classList.contains('hidden'), true);
 });
 
 test('an attachment response from a previous conversation leaves the current draft alone', async () => {

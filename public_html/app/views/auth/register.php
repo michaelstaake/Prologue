@@ -33,9 +33,9 @@
         <input id="register-email" type="email" name="email" placeholder="<?= $tr('ui.email') ?>" class="w-full bg-zinc-800 border border-zinc-700 rounded-2xl px-5 py-4 mb-4" required>
         <label for="register-password" class="block text-sm text-zinc-300 mb-2"><?= $tr('ui.password') ?></label>
         <input id="register-password" type="password" name="password" placeholder="<?= $tr('ui.password_8_chars') ?>" class="w-full bg-zinc-800 border border-zinc-700 rounded-2xl px-5 py-4 mb-4" required>
-        <?php if (!isset($invitesEnabled) || $invitesEnabled): ?>
+        <?php if (($invitesEnabled ?? true) || !empty($inviteCode)): ?>
             <label for="register-invite-code" class="block text-sm text-zinc-300 mb-2"><?= $tr('ui.invite_code') ?></label>
-            <input id="register-invite-code" type="text" name="invite_code" placeholder="<?= $tr('ui.invite_code_1234_5678') ?>" class="w-full bg-zinc-800 border border-zinc-700 rounded-2xl px-5 py-4 mb-6" required>
+            <input id="register-invite-code" type="text" name="invite_code" value="<?= htmlspecialchars($inviteCode ?? '', ENT_QUOTES, 'UTF-8') ?>" placeholder="<?= $tr('ui.invite_code_1234_5678') ?>" maxlength="20" autocapitalize="none" spellcheck="false" class="w-full bg-zinc-800 border border-zinc-700 rounded-2xl px-5 py-4 mb-6" <?= ($invitesEnabled ?? true) ? 'required' : '' ?>>
         <?php endif; ?>
         <?php require __DIR__ . '/../partials/captcha.php'; ?>
         <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-500 py-4 rounded-2xl font-semibold"><?= $tr('ui.register') ?></button>

@@ -195,6 +195,10 @@ class Attachment extends Model {
         }
 
         $name = $file['name'] ?? '';
+        if (is_string($name) && preg_match('/\.(?:php[a-z0-9_-]*|phar|pht(?:m|ml)?)(?=[.\s;:]|$)/i', $name)) {
+            $logFailure('attachment_invalid_type', 'php_filename');
+            return ['error' => 'attachment_invalid_type'];
+        }
         $originalName = is_string($name) ? self::normalizeOriginalName($name) : null;
         if ($originalName === null) {
             $logFailure('attachment_invalid_type', 'missing_or_invalid_extension');
@@ -218,6 +222,11 @@ class Attachment extends Model {
         if ($mime === '') {
             $logFailure('attachment_upload_failed', 'finfo_unavailable');
             return ['error' => 'attachment_upload_failed'];
+        }
+        // The Documents compatibility setting cannot permit recognized PHP content.
+        if (str_contains($mime, 'php') || $mime === 'application/x-phar') {
+            $logFailure('attachment_invalid_type', 'php_content');
+            return ['error' => 'attachment_invalid_type'];
         }
 
         $allowedMimes = self::EXT_ALLOWED_MIMES[$nameExt] ?? [];

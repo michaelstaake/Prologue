@@ -40,7 +40,7 @@ class Auth
 
     public static function requireAuth(): void { Locale::bindAuthenticatedAccount(self::$accountId); }
     public static function csrfValidate(): void {}
-    public static function user(): object { return (object)['id' => self::$accountId, 'role' => 'admin']; }
+    public static function user(): object { return (object)['id' => self::$accountId, 'role' => 'admin', 'user_number' => '0000000000000000']; }
     public static function isAdmin(): bool { return false; }
 }
 
@@ -143,8 +143,17 @@ foreach ($cases as $language => [$accountId, $emptyPosts, $invalidContent, $tras
     $defaultAnnouncement = 'Welcome to Causette! Be sure to configure SMTP in Settings > Admin > Mail and then remove this announcement in Settings > Admin > Announcement. Enjoy!';
     $dashboard = renderLocalizationView('dashboard', ['announcementMessage' => $defaultAnnouncement]);
     expectIn($language === 'fr' ? 'Bienvenue sur Causette' : 'Welcome to Causette', $dashboard, "$language default announcement");
-    $dashboard = renderLocalizationView('dashboard', ['announcementMessage' => 'Custom admin & maintenance message']);
+    $dashboard = renderLocalizationView('dashboard', [
+        'announcementMessage' => 'Custom admin & maintenance message',
+        'invitesEnabled' => true,
+        'inviteReferralPrompt' => ['user_id' => 3, 'username' => 'Referrer', 'user_number' => '0000000000000003'],
+    ]);
     expectIn('Custom admin &amp; maintenance message', $dashboard, "$language custom announcement");
+    expectIn('id="invite-referral-modal"', $dashboard, "$language referred account prompt");
+    $invitesHeading = preg_quote(Locale::current()->html('ui.invites'), '~');
+    if (preg_match('~<h2\b[^>]*>\s*' . $invitesHeading . '\s*</h2>~', $dashboard) === 1) {
+        throw new RuntimeException("$language dashboard should omit the invitations section when invitations are enabled.");
+    }
 
     $twoFactor = renderLocalizationView('auth/twofa', [
         'providerLabel' => 'Authenticator App', 'mayTrustBrowser' => true, 'csrf' => 'fixture',
@@ -268,6 +277,9 @@ $settings = renderLocalizationView('settings', [
     'outgoingCallRingSoundNotif' => 0,
 ]);
 expectIn('Utilisée par Thé &amp; café', $settings, 'French invite attribution');
+expectIn('data-modal-open="cp-invites-modal"', $settings, 'Settings invitations entry');
+expectIn('action="/settings/invites/generate"', $settings, 'Settings invitation code form');
+expectIn('action="/settings/invites/send"', $settings, 'Settings email invitations form');
 expectIn('>inconnue</div>', $settings, 'French version fallback');
 expectIn('>Utilisée</span>', $settings, 'French invite status');
 

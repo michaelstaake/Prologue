@@ -260,21 +260,6 @@ $tr = $locale->html(...);
         </div>
     </section>
 
-    <?php if (($invitesEnabled ?? false) === true): ?>
-        <?php $inviteProfileUrl = base_url('/u/' . User::formatUserNumber((string)Auth::user()->user_number)); ?>
-        <section class="mt-8">
-            <h2 class="text-xl font-semibold text-zinc-300 mb-2"><?= $tr('ui.invites') ?></h2>
-            <p class="text-zinc-400 text-sm mb-4 leading-relaxed">
-                <?= $tr('ui.invite_your_friends_family_or_teammates') ?>
-            </p>
-
-            <a href="<?= htmlspecialchars(base_url('/settings'), ENT_QUOTES, 'UTF-8') ?>"
-            class="inline-flex items-center gap-2 text-sm text-emerald-400 hover:text-emerald-300 transition">
-                <?= $tr('ui.manage_invites') ?> <i class="fa fa-arrow-right text-xs"></i>
-            </a>
-        </section>
-    <?php endif; ?>
-
     </div><!-- end left column -->
     <div class="min-w-0"><!-- right column -->
 

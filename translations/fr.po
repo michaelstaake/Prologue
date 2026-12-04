@@ -2373,8 +2373,8 @@ msgid "This folder is empty."
 msgstr "Ce dossier est vide."
 
 msgctxt "documents.upload_to_root"
-msgid "The file will be uploaded to the root."
-msgstr "Le fichier sera déposé à la racine."
+msgid "The files will be uploaded to the root."
+msgstr "Les fichiers seront déposés à la racine."
 
 msgctxt "documents.move_title"
 msgid "Move file"
@@ -2475,24 +2475,25 @@ msgid "Expires {time}"
 msgstr "Expire le {time}"
 
 msgctxt "documents.add"
-msgid "Add a file"
-msgstr "Ajouter un fichier"
+msgid "Add files"
+msgstr "Ajouter des fichiers"
 
 msgctxt "documents.drop_hint"
-msgid "Choose a file or drop it anywhere on this page."
-msgstr "Choisissez un fichier ou déposez-le sur cette page."
+msgid "Choose files or drop them anywhere on this page."
+msgstr "Choisissez des fichiers ou déposez-les sur cette page."
 
+#. Keep these placeholders unchanged: {count}.
 msgctxt "documents.drop_many"
-msgid "Choose one file at a time."
-msgstr "Choisissez un seul fichier à la fois."
+msgid "Choose at most {count} files at a time."
+msgstr "Choisissez au plus {count} fichiers à la fois."
 
 msgctxt "documents.drop_unsupported"
-msgid "Could not add the dropped file. Use the file picker."
-msgstr "Le fichier déposé n’a pas pu être ajouté. Utilisez le sélecteur de fichiers."
+msgid "Could not add the dropped files. Use the file picker."
+msgstr "Utilisez le sélecteur pour ajouter les fichiers."
 
 msgctxt "documents.choose_file"
-msgid "File to upload"
-msgstr "Fichier à déposer"
+msgid "File(s) to upload"
+msgstr "Fichier(s) à déposer"
 
 #. Keep these placeholders unchanged: {size}, {types}.
 msgctxt "documents.upload_limits"
@@ -2524,16 +2525,16 @@ msgid "1 year"
 msgstr "1 an"
 
 msgctxt "documents.member_delete"
-msgid "Allow other members to delete this file"
-msgstr "Autoriser les autres membres à supprimer ce fichier"
+msgid "Allow other members to delete these files"
+msgstr "Autoriser les autres membres à supprimer ces fichiers"
 
 msgctxt "documents.upload"
 msgid "Upload"
 msgstr "Déposer"
 
 msgctxt "documents.uploading"
-msgid "Uploading the file…"
-msgstr "Dépôt du fichier…"
+msgid "Uploading files…"
+msgstr "Dépôt des fichiers…"
 
 #. Keep these placeholders unchanged: {name}.
 msgctxt "documents.delete_file"
@@ -2543,6 +2544,69 @@ msgstr "Supprimer {name}"
 msgctxt "documents.confirm_delete"
 msgid "Delete this file permanently?"
 msgstr "Supprimer définitivement ce fichier ?"
+
+#. Keep these placeholders unchanged: {count}, {size}.
+msgctxt "documents.batch_upload_limits"
+msgid "Per batch: {count} files and {size} total."
+msgstr "Par dépôt, {count} fichiers et {size} au total."
+
+msgctxt "documents.select_all"
+msgid "Select all"
+msgstr "Tout sélectionner"
+
+#. Keep these placeholders unchanged: {name}.
+msgctxt "documents.select_file"
+msgid "Select {name}"
+msgstr "Sélectionner {name}"
+
+#. Keep these placeholders unchanged: {count}.
+msgctxt "documents.selection_count"
+msgid "{count} selected"
+msgstr "{count} dans la sélection"
+
+msgctxt "documents.folder_destinations"
+msgid "Other folders"
+msgstr "Autres dossiers"
+
+msgctxt "documents.move_selected"
+msgid "Move selection"
+msgstr "Déplacer la sélection"
+
+msgctxt "documents.download_selected"
+msgid "Download selection"
+msgstr "Télécharger la sélection"
+
+msgctxt "documents.delete_selected"
+msgid "Delete selection"
+msgstr "Supprimer la sélection"
+
+msgctxt "documents.confirm_delete_selected"
+msgid "Permanently delete the selected files?"
+msgstr "Supprimer définitivement les fichiers sélectionnés ?"
+
+msgctxt "documents.uploaded_many"
+msgid "Files uploaded."
+msgstr "Fichiers déposés."
+
+msgctxt "documents.moved_many"
+msgid "Files moved."
+msgstr "Fichiers déplacés."
+
+msgctxt "documents.deleted_many"
+msgid "Files deleted."
+msgstr "Fichiers supprimés."
+
+msgctxt "documents.batch_limit"
+msgid "Too many files in this selection."
+msgstr "La sélection contient trop de fichiers."
+
+msgctxt "documents.batch_bytes"
+msgid "These files exceed the total size limit."
+msgstr "Ces fichiers dépassent la taille totale autorisée."
+
+msgctxt "documents.archive_failed"
+msgid "The download archive could not be created."
+msgstr "Impossible de créer l’archive de téléchargement."
 
 msgctxt "documents.settings_intro"
 msgid "Make shared files and group attachment folders available to members."
@@ -2860,6 +2924,30 @@ msgstr "Préférences enregistrées."
 msgctxt "feedback.invite_created"
 msgid "Invite code generated."
 msgstr "Code d’invitation généré."
+
+msgctxt "feedback.invite_email_sent"
+msgid "Invitations sent."
+msgstr "Invitations envoyées."
+
+msgctxt "feedback.invite_email_invalid"
+msgid "Check the email addresses and the number of recipients."
+msgstr "Vérifiez les adresses e-mail et le nombre de destinataires."
+
+msgctxt "feedback.invite_email_unconfigured"
+msgid "Email delivery is unavailable. You can still share invitation codes."
+msgstr "L’envoi par e-mail est indisponible. Vous pouvez partager les codes d’invitation."
+
+msgctxt "feedback.invite_email_rate_limited"
+msgid "Too many invitation emails requested. Try again in a few minutes."
+msgstr "Trop de demandes d’invitations par e-mail. Réessayez dans quelques minutes."
+
+msgctxt "feedback.invite_email_failed"
+msgid "The invitations could not be sent. Check the addresses or try again later."
+msgstr "Impossible d’envoyer les invitations. Vérifiez les adresses ou réessayez plus tard."
+
+msgctxt "feedback.invite_email_partial"
+msgid "Some invitations could not be sent. Their addresses are ready to retry."
+msgstr "Certaines invitations n’ont pas pu être envoyées. Leurs adresses sont encore dans le champ pour réessayer."
 
 msgctxt "feedback.invite_deleted"
 msgid "Invite code deleted."
@@ -3548,6 +3636,15 @@ msgstr "Parrain :"
 msgctxt "mail.registration_no_referrer"
 msgid "None"
 msgstr "Aucun"
+
+msgctxt "mail.invitation_subject"
+msgid "You're invited to join Causette"
+msgstr "Vous êtes invité à rejoindre Causette"
+
+#. Keep these placeholders unchanged: {name}, {link}.
+msgctxt "mail.invitation_body"
+msgid "{name} invited you to join Causette. Use this single-use link to create your account. {link}"
+msgstr "{name} vous invite à rejoindre Causette. Utilisez ce lien à usage unique pour créer votre compte. {link}"
 
 msgctxt "mail.password_reset_subject"
 msgid "Causette Password Reset"
@@ -4612,6 +4709,38 @@ msgstr "Création : {date}"
 msgctxt "ui.api_key_ips"
 msgid "IPs: {addresses}"
 msgstr "Adresses IP : {addresses}"
+
+msgctxt "ui.invite_email_addresses"
+msgid "Email addresses"
+msgstr "Adresses e-mail"
+
+#. Keep this placeholder unchanged: {limit}.
+msgctxt "ui.invite_email_hint"
+msgid "Separate up to {limit} email addresses with commas."
+msgstr "Saisissez jusqu’à {limit} adresses e-mail séparées par des virgules."
+
+msgctxt "ui.invite_email_invalid"
+msgid "Correct the invalid email addresses."
+msgstr "Corrigez les adresses e-mail invalides."
+
+#. Keep this placeholder unchanged: {limit}.
+msgctxt "ui.invite_email_too_many"
+msgid "Enter up to {limit} email addresses at a time."
+msgstr "Saisissez jusqu’à {limit} adresses e-mail à la fois."
+
+#. Keep this placeholder unchanged: {email}.
+msgctxt "ui.invite_email_valid_chip"
+msgid "Valid address {email}"
+msgstr "Adresse valide {email}"
+
+#. Keep this placeholder unchanged: {email}.
+msgctxt "ui.invite_email_invalid_chip"
+msgid "Invalid address {email}"
+msgstr "Adresse invalide {email}"
+
+msgctxt "ui.invite_email_send"
+msgid "Send invitations"
+msgstr "Envoyer les invitations"
 
 #. Keep these placeholders unchanged: {count}, {limit}.
 msgctxt "ui.invite_generated_count"
@@ -5872,10 +6001,6 @@ msgctxt "ui.invite_tree"
 msgid "Invite Tree"
 msgstr "Arbre des invitations"
 
-msgctxt "ui.invite_your_friends_family_or_teammates"
-msgid "Invite your friends, family, or teammates to join you on Causette. Each user will need an invite code to create an account. If they don't receive the verification email, remind them to check their spam folder."
-msgstr "Invitez vos proches ou vos collègues à rejoindre Causette. Chaque personne aura besoin d’un code d’invitation. Si le courriel de vérification n’arrive pas, invitez-la à vérifier ses courriers indésirables."
-
 msgctxt "ui.invites"
 msgid "Invites"
 msgstr "Invitations"
@@ -5983,10 +6108,6 @@ msgstr "Bienvenue sur Causette ! Configurez l’envoi de courriels dans Paramèt
 msgctxt "ui.manage_group_access_and_message_permissions"
 msgid "Manage group access and message permissions."
 msgstr "Gérez l’accès au groupe et les autorisations sur les messages."
-
-msgctxt "ui.manage_invites"
-msgid "Manage Invites"
-msgstr "Gérer les invitations"
 
 msgctxt "ui.mark_as_handled"
 msgid "Mark as Handled"

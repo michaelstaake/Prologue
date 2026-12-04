@@ -12,6 +12,7 @@ use Throwable;
 use User;
 
 require_once __DIR__ . '/AttachmentBudget.php';
+require_once __DIR__ . '/DocumentArchive.php';
 
 final class Documents
 {
@@ -20,6 +21,9 @@ final class Documents
     public const FOLDER_COLORS = ['default', 'amber', 'teal', 'sky', 'iris', 'violet', 'fuchsia', 'rose'];
     public const DISPLAY_NAME_LIMIT = 255;
     public const EXPIRATION_SECONDS = ['day' => 86400, 'week' => 604800, 'month' => 2592000, 'year' => 31536000];
+    public const MAX_UPLOAD_BYTES = 128 * 1024 * 1024;
+    public const MAX_DOWNLOAD_BYTES = 256 * 1024 * 1024;
+    private const MAX_UPLOAD_FILES = 10;
     private const CLEANUP_BATCH = 100;
     private const FOLDER_LIMIT = 200;
     private const TYPES = [
@@ -164,26 +168,12 @@ final class Documents
 
     public static function move(int $viewerId, string $id, ?int $folderId): ?string
     {
-        return AttachmentBudget::locked(static function () use ($viewerId, $id, $folderId): ?string {
-            $viewer = self::viewer($viewerId);
-            $row = self::validId($id) && $viewer !== null ? self::liveRecord($id) : null;
-            if ($row === null) {
-                return 'documents_not_found';
-            }
-            if (!self::mayOrganize($row, $viewer)) {
-                return 'documents_move_forbidden';
-            }
-            if ($folderId !== null
-                && Database::query('SELECT 1 FROM document_folders WHERE id = ?', [$folderId])->fetchColumn() === false) {
-                return 'documents_folder_not_found';
-            }
+        return self::validId($id) ? self::moveBatch($viewerId, [$id], $folderId) : 'documents_not_found';
+    }
 
-            $updated = Database::query(
-                'UPDATE documents d SET d.folder_id = ? WHERE d.id = ? AND ' . self::LIVE,
-                [$folderId, $id],
-            )->rowCount();
-            return $updated !== 0 || self::liveRecord($id) !== null ? null : 'documents_not_found';
-        }, 'documents_busy');
+    public static function moveBatch(int $viewerId, array $ids, ?int $folderId): ?string
+    {
+        return self::changeBatch($viewerId, $ids, delete: false, folderId: $folderId);
     }
 
     public static function sharedFiles(int $viewerId, string $query, string $type, int $page, ?int $folderId = null): array
@@ -339,91 +329,182 @@ final class Documents
 
     public static function upload(int $viewerId, array $file, ?int $expiresAfter, bool $allowMemberDelete): ?string
     {
+        return self::uploadFiles($viewerId, [$file], $expiresAfter, $allowMemberDelete);
+    }
+
+    public static function uploadFileLimit(): int
+    {
+        // Keep one slot above the advertised batch limit so PHP cannot silently truncate an oversized batch.
+        return max(1, min(self::MAX_UPLOAD_FILES, (int)ini_get('max_file_uploads') - 1));
+    }
+
+    public static function uploadBatchBytes(): int
+    {
+        $postLimit = ini_parse_quantity((string)ini_get('post_max_size'));
+        // Leave headroom for the form fields and multipart headers within the PHP request limit.
+        return $postLimit > 0 ? min(self::MAX_UPLOAD_BYTES, max(0, $postLimit - 65536)) : self::MAX_UPLOAD_BYTES;
+    }
+
+    public static function uploadMultipart(int $viewerId, array $file, ?int $expiresAfter, bool $allowMemberDelete): ?string
+    {
+        if (!is_array($file['error'] ?? null)) {
+            return self::upload($viewerId, $file, $expiresAfter, $allowMemberDelete);
+        }
+        $count = count($file['error']);
+        if ($count > self::uploadFileLimit() || (int)ini_get('max_file_uploads') < 2) {
+            return 'documents_batch_limit';
+        }
+        $fields = ['error', 'name', 'size', 'tmp_name'];
+        foreach ($fields as $field) {
+            $values = $file[$field] ?? null;
+            if (!is_array($values) || !array_is_list($values) || count($values) !== $count) {
+                return 'documents_invalid_options';
+            }
+        }
+        if ($count === 0) {
+            return 'attachment_upload_failed';
+        }
+
+        $files = [];
+        $remaining = self::uploadBatchBytes();
+        for ($index = 0; $index < $count; $index++) {
+            $upload = [];
+            foreach ($fields as $field) {
+                $upload[$field] = $file[$field][$index];
+            }
+            if (!is_int($upload['error']) || !is_string($upload['name']) || !is_int($upload['size'])
+                || $upload['size'] < 0 || !is_string($upload['tmp_name'])) {
+                return 'documents_invalid_options';
+            }
+            if ($count > 1 && $upload['size'] > $remaining) {
+                return 'documents_batch_bytes';
+            }
+            $remaining -= $upload['size'];
+            $files[] = $upload;
+        }
+        return self::uploadFiles($viewerId, $files, $expiresAfter, $allowMemberDelete);
+    }
+
+    private static function uploadFiles(int $viewerId, array $files, ?int $expiresAfter, bool $allowMemberDelete): ?string
+    {
         if (self::viewer($viewerId) === null) {
             return 'documents_not_found';
         }
         $limit = Attachment::maxFileSizeBytes();
-        $check = Attachment::inspectUpload($file, $limit, verifyDocumentType: self::verifyContent());
-        if (isset($check['error'])) {
-            return $check['error'];
+        $verifyContent = self::verifyContent();
+        $checks = [];
+        foreach ($files as $file) {
+            $check = Attachment::inspectUpload($file, $limit, verifyDocumentType: $verifyContent);
+            if (isset($check['error'])) {
+                return $check['error'];
+            }
+            $checks[] = $check;
         }
 
-        return AttachmentBudget::locked(static function () use ($viewerId, $check, $expiresAfter, $allowMemberDelete, $limit): ?string {
+        return AttachmentBudget::locked(static function () use ($viewerId, $checks, $expiresAfter, $allowMemberDelete, $limit): ?string {
             if (self::viewer($viewerId) === null) {
                 return 'documents_not_found';
             }
-            if (!$check['contentVerified'] && self::verifyContent()) {
-                return 'attachment_invalid_type';
-            }
             $available = AttachmentBudget::availableDocumentBytes($viewerId);
-            if ($available < AttachmentBudget::MINIMUM_CHARGE || (!$check['isImage'] && $check['size'] > $available)) {
-                return 'attachment_quota_exceeded';
-            }
-            $stream = Attachment::openValidatedUpload($check['tmpPath'], $check['mime'], $check['isImage']);
-            if ($stream === false) {
-                return 'attachment_upload_failed';
-            }
+            $limit = min($limit, Attachment::maxFileSizeBytes());
+            $remaining = count($checks) > 1 ? self::MAX_UPLOAD_BYTES : $limit;
+            $verifyContent = self::verifyContent();
+            $expiresAt = $expiresAfter === null ? null : gmdate('Y-m-d H:i:s', time() + $expiresAfter);
+            $ids = [];
+            $published = false;
             try {
-                $size = (int)(fstat($stream)['size'] ?? 0);
-                if ($size <= 0 || (!$check['isImage'] && $size !== $check['size'])) {
-                    return 'attachment_upload_failed';
+                foreach ($checks as $check) {
+                    if ($verifyContent && !$check['contentVerified']) {
+                        return 'attachment_invalid_type';
+                    }
+                    if ($available < AttachmentBudget::MINIMUM_CHARGE || (!$check['isImage'] && $check['size'] > $available)) {
+                        return 'attachment_quota_exceeded';
+                    }
+                    $stream = Attachment::openValidatedUpload($check['tmpPath'], $check['mime'], $check['isImage']);
+                    if ($stream === false) {
+                        return 'attachment_upload_failed';
+                    }
+                    try {
+                        $size = (int)(fstat($stream)['size'] ?? 0);
+                        if ($size <= 0 || (!$check['isImage'] && $size !== $check['size'])) {
+                            return 'attachment_upload_failed';
+                        }
+                        if ($size > $limit) {
+                            return 'attachment_too_large';
+                        }
+                        if ($size > $remaining) {
+                            return 'documents_batch_bytes';
+                        }
+                        $charge = max($size, AttachmentBudget::MINIMUM_CHARGE);
+                        if ($charge > $available) {
+                            return 'attachment_quota_exceeded';
+                        }
+                        $id = self::stage($stream, $size, $viewerId, $check, $expiresAt, $allowMemberDelete);
+                        if ($id === null) {
+                            return 'attachment_upload_failed';
+                        }
+                        $ids[] = $id;
+                        $available -= $charge;
+                        $remaining -= $size;
+                    } finally {
+                        fclose($stream);
+                    }
                 }
-                if ($size > $limit || $size > Attachment::maxFileSizeBytes()) {
-                    return 'attachment_too_large';
-                }
-                if ($size > $available) {
-                    return 'attachment_quota_exceeded';
-                }
-
-                return self::store($stream, $size, $viewerId, $check, $expiresAfter, $allowMemberDelete);
+                $placeholders = self::placeholders($ids);
+                $updated = Database::query(
+                    "UPDATE documents SET deleted_at = NULL WHERE id IN ($placeholders)
+                        AND EXISTS (SELECT 1 FROM users WHERE id = ? AND is_banned = 0)",
+                    [...$ids, $viewerId],
+                )->rowCount();
+                $published = $updated === count($ids);
+                return $published ? null : 'documents_not_found';
             } finally {
-                fclose($stream);
+                if (!$published) {
+                    foreach ($ids as $id) {
+                        self::remove($id);
+                    }
+                }
             }
         }, 'documents_busy');
     }
 
-    private static function store($stream, int $size, int $viewerId, array $file, ?int $expiresAfter, bool $allowMemberDelete): ?string
+    private static function stage($stream, int $size, int $viewerId, array $file, ?string $expiresAt, bool $allowMemberDelete): ?string
     {
         $id = bin2hex(random_bytes(16));
         $directory = self::directory(true);
         if ($directory === null) {
-            return 'attachment_upload_failed';
+            return null;
         }
         $path = $directory . DIRECTORY_SEPARATOR . $id;
         $staged = $path . '.upload';
+        if (file_exists($path) || is_link($path) || file_exists($staged) || is_link($staged)) {
+            return null;
+        }
 
         // Unpublished reservations are hidden, count towards quota and can be recovered after abrupt termination.
         Database::query(
             'INSERT INTO documents (id, owner_id, original_name, file_extension, file_size, content_verified, allow_member_delete, expires_at, deleted_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, UTC_TIMESTAMP())',
-            [$id, $viewerId, $file['originalName'], $file['nameExt'], $size, (int)$file['contentVerified'], (int)$allowMemberDelete,
-                $expiresAfter === null ? null : gmdate('Y-m-d H:i:s', time() + $expiresAfter)],
+            [$id, $viewerId, $file['originalName'], $file['nameExt'], $size, (int)$file['contentVerified'], (int)$allowMemberDelete, $expiresAt],
         );
 
-        $published = false;
+        $stored = false;
         try {
-            if (file_exists($path) || is_link($path)) {
-                return 'attachment_upload_failed';
-            }
             $destination = @fopen($staged, 'xb');
             if ($destination === false) {
-                return 'attachment_upload_failed';
+                return null;
             }
             try {
-                $stored = @chmod($staged, 0600) && rewind($stream)
+                $copied = @chmod($staged, 0600) && rewind($stream)
                     && @stream_copy_to_stream($stream, $destination, $size) === $size
                     && @fflush($destination) && @fsync($destination);
             } finally {
                 fclose($destination);
             }
-            if (!$stored || !@rename($staged, $path)) {
-                return 'attachment_upload_failed';
-            }
-            Database::query('UPDATE documents SET deleted_at = NULL WHERE id = ?', [$id]);
-            $published = true;
-            return null;
+            $stored = $copied && @rename($staged, $path);
+            return $stored ? $id : null;
         } finally {
-            if (!$published) {
+            if (!$stored) {
                 self::remove($id);
             }
         }
@@ -440,8 +521,46 @@ final class Documents
         if (!$row || $directory === null) {
             return null;
         }
-        $path = $directory . DIRECTORY_SEPARATOR . $id;
-        if (is_link($path) || !is_file($path)) {
+        return self::openRecord($row, $directory);
+    }
+
+    public static function downloadBatch(int $viewerId, array $ids): DocumentArchive|string
+    {
+        if (($error = self::selectionError($ids)) !== null) {
+            return $error;
+        }
+        $directory = self::directory();
+        if ($directory === null || self::viewer($viewerId) === null) {
+            return 'documents_not_found';
+        }
+        $rows = self::liveRecords($ids);
+        if (count($rows) !== count($ids)) {
+            return 'documents_not_found';
+        }
+        $remaining = self::MAX_DOWNLOAD_BYTES;
+        foreach ($rows as $row) {
+            if ((int)$row->file_size > $remaining) {
+                return 'documents_batch_bytes';
+            }
+            $remaining -= (int)$row->file_size;
+        }
+        $archive = new DocumentArchive();
+        foreach ($ids as $id) {
+            $file = self::openRecord($rows[$id], $directory);
+            if ($file === null) {
+                return 'documents_archive_failed';
+            }
+            $archive->add($file['stream'], $file['name'], $file['size']);
+        }
+        return $archive;
+    }
+
+    /** @return array{stream:resource,name:string,mime:string,size:int}|null */
+    private static function openRecord(object $row, string $directory): ?array
+    {
+        $path = $directory . DIRECTORY_SEPARATOR . $row->id;
+        $entry = @lstat($path);
+        if ($entry === false || ($entry['mode'] & 0170000) !== 0100000 || realpath($path) !== $path) {
             return null;
         }
 
@@ -449,7 +568,9 @@ final class Documents
         if ($stream === false) {
             return null;
         }
-        if ((int)(fstat($stream)['size'] ?? 0) !== (int)$row->file_size) {
+        $stat = fstat($stream);
+        if ($stat === false || ($stat['mode'] & 0170000) !== 0100000 || $stat['dev'] !== $entry['dev']
+            || $stat['ino'] !== $entry['ino'] || $stat['size'] !== (int)$row->file_size) {
             fclose($stream);
             return null;
         }
@@ -463,17 +584,68 @@ final class Documents
 
     public static function delete(int $viewerId, string $id): ?string
     {
-        return AttachmentBudget::locked(static function () use ($viewerId, $id): ?string {
-            $viewer = self::viewer($viewerId);
-            $row = self::validId($id) && $viewer !== null ? self::liveRecord($id) : null;
-            if ($row === null) {
-                return 'documents_not_found';
+        return self::validId($id) ? self::deleteBatch($viewerId, [$id]) : 'documents_not_found';
+    }
+
+    public static function deleteBatch(int $viewerId, array $ids): ?string
+    {
+        return self::changeBatch($viewerId, $ids, delete: true);
+    }
+
+    private static function changeBatch(int $viewerId, array $ids, bool $delete, ?int $folderId = null): ?string
+    {
+        if (($error = self::selectionError($ids)) !== null) {
+            return $error;
+        }
+        return AttachmentBudget::locked(static function () use ($viewerId, $ids, $delete, $folderId): ?string {
+            $connection = Database::getInstance();
+            $connection->beginTransaction();
+            try {
+                $viewer = self::viewer($viewerId, lock: true);
+                $rows = $viewer === null ? [] : self::liveRecords($ids, lock: true);
+                if (count($rows) !== count($ids)) {
+                    return 'documents_not_found';
+                }
+                foreach ($rows as $row) {
+                    if ($delete ? !self::mayDelete($row, $viewer) : !self::mayOrganize($row, $viewer)) {
+                        return $delete ? 'documents_delete_forbidden' : 'documents_move_forbidden';
+                    }
+                }
+                if (!$delete && $folderId !== null
+                    && Database::query('SELECT 1 FROM document_folders WHERE id = ?', [$folderId])->fetchColumn() === false) {
+                    return 'documents_folder_not_found';
+                }
+
+                $where = ' WHERE d.id IN (' . self::placeholders($ids) . ') AND ' . self::LIVE;
+                if ($delete) {
+                    $updated = Database::query('UPDATE documents d SET d.deleted_at = UTC_TIMESTAMP()' . $where, $ids)->rowCount();
+                    if ($updated !== count($ids)) {
+                        return 'documents_not_found';
+                    }
+                } else {
+                    Database::query('UPDATE documents d SET d.folder_id = ?' . $where, [$folderId, ...$ids]);
+                    // A no-op folder assignment is valid. Recheck liveness instead of counting changed rows.
+                    if (count(self::liveRecords($ids, lock: true)) !== count($ids)) {
+                        return 'documents_not_found';
+                    }
+                }
+                $connection->commit();
+            } finally {
+                if ($connection->inTransaction()) {
+                    $connection->rollBack();
+                }
             }
-            if (!self::mayDelete($row, $viewer)) {
-                return 'documents_delete_forbidden';
+
+            if (!$delete) {
+                return null;
             }
-            Database::query('UPDATE documents SET deleted_at = UTC_TIMESTAMP() WHERE id = ?', [$id]);
-            return self::remove($id) ? null : 'documents_delete_failed';
+            $error = null;
+            foreach ($ids as $id) {
+                if (!self::remove($id)) {
+                    $error = 'documents_delete_failed';
+                }
+            }
+            return $error;
         }, 'documents_busy');
     }
 
@@ -561,12 +733,12 @@ final class Documents
         return !is_link($directory) && realpath($directory) === $directory && is_dir($directory) ? $directory : null;
     }
 
-    private static function viewer(int $id, bool $requireEnabled = true): ?object
+    private static function viewer(int $id, bool $requireEnabled = true, bool $lock = false): ?object
     {
         if ($requireEnabled && !self::enabled()) {
             return null;
         }
-        $viewer = Database::query('SELECT id, role FROM users WHERE id = ? AND is_banned = 0', [$id])->fetch();
+        $viewer = Database::query('SELECT id, role FROM users WHERE id = ? AND is_banned = 0' . ($lock ? ' FOR UPDATE' : ''), [$id])->fetch();
         return $viewer ?: null;
     }
 
@@ -574,6 +746,37 @@ final class Documents
     {
         $row = Database::query('SELECT d.* FROM documents d WHERE d.id = ? AND ' . self::LIVE, [$id])->fetch();
         return $row ?: null;
+    }
+
+    private static function liveRecords(array $ids, bool $lock = false): array
+    {
+        $placeholders = self::placeholders($ids);
+        $records = Database::query(
+            "SELECT d.* FROM documents d WHERE d.id IN ($placeholders) AND " . self::LIVE . ($lock ? ' FOR UPDATE' : ''),
+            $ids,
+        )->fetchAll();
+        return array_column($records, null, 'id');
+    }
+
+    private static function selectionError(array $ids): ?string
+    {
+        if (count($ids) > self::PAGE_SIZE) {
+            return 'documents_batch_limit';
+        }
+        if (!array_is_list($ids) || $ids === []) {
+            return 'documents_invalid_options';
+        }
+        foreach ($ids as $id) {
+            if (!is_string($id) || !self::validId($id)) {
+                return 'documents_invalid_options';
+            }
+        }
+        return count(array_unique($ids)) === count($ids) ? null : 'documents_invalid_options';
+    }
+
+    private static function placeholders(array $ids): string
+    {
+        return implode(', ', array_fill(0, count($ids), '?'));
     }
 
     private static function storedContentType(object $row): string

@@ -16,7 +16,8 @@ const DB_PASS = 'fixture-only-database-password';
 
 $application = __DIR__ . '/../public_html/app/';
 foreach (['core/Database.php', 'core/Model.php', 'models/Setting.php', 'models/Attachment.php',
-    'core/Controller.php', 'controllers/ChatController.php', 'install/SetupConfiguration.php', 'install/InstallDatabase.php'] as $source) {
+    'core/Controller.php', 'core/Documents.php', 'controllers/ChatController.php', 'controllers/AttachmentController.php',
+    'install/SetupConfiguration.php', 'install/InstallDatabase.php'] as $source) {
     require_once $application . $source;
 }
 
@@ -37,6 +38,15 @@ final class Auth
     }
 }
 
+final class ErrorHandler
+{
+    public static function abort(int $status, string $message): never
+    {
+        http_response_code($status);
+        exit;
+    }
+}
+
 function expectUpload(bool $ok, string $message): void
 {
     if (!$ok) {
@@ -46,6 +56,9 @@ function expectUpload(bool $ok, string $message): void
 
 if (PHP_SAPI === 'cli-server') {
     define('STORAGE_FILESYSTEM_ROOT', (string)getenv('CAUSETTE_UPLOAD_FIXTURE_STORAGE'));
+    if (isset($_GET['filename'])) {
+        (new AttachmentController())->serve(['user_number' => $_GET['owner'], 'filename' => $_GET['filename']]);
+    }
     header('Content-Type: application/json');
     try {
         if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
@@ -58,6 +71,17 @@ if (PHP_SAPI === 'cli-server') {
             $response = ['status' => Database::query('SELECT status FROM attachments WHERE id = ?',
                 [(int)$_POST['attachment_id']])->fetchColumn()];
         } else {
+            if (($_POST['action'] ?? '') === 'document') {
+                echo json_encode(['error' => \Causette\Storage\Documents::upload((int)$user->id, $_FILES['attachment'], null, false)], JSON_THROW_ON_ERROR);
+                return;
+            }
+            if (($_POST['action'] ?? '') === 'documents') {
+                $error = is_callable([\Causette\Storage\Documents::class, 'uploadMultipart'])
+                    ? \Causette\Storage\Documents::uploadMultipart((int)$user->id, $_FILES['attachment'], 86400, true)
+                    : 'attachment_upload_failed';
+                echo json_encode(['error' => $error], JSON_THROW_ON_ERROR);
+                return;
+            }
             $limited = ($_POST['action'] ?? '') === 'limit-write';
             if ($limited && !posix_setrlimit(POSIX_RLIMIT_FSIZE, 4096, POSIX_RLIMIT_INFINITY)) {
                 throw new LogicException('Could not inject a short write.');
@@ -80,7 +104,7 @@ if (PHP_SAPI === 'cli-server') {
 }
 
 function uploadFixture(
-    string $address, string $bytes, string $filename, int $user = 1, int $chat = 1, string $action = '', int $id = 0,
+    string $address, string|array $bytes, string $filename, int $user = 1, int $chat = 1, string $action = '', int $id = 0,
     int $threadRoot = 0
 ): array
 {
@@ -89,9 +113,13 @@ function uploadFixture(
         . "--{$boundary}\r\nContent-Disposition: form-data; name=\"chat\"\r\n\r\n{$chat}\r\n"
         . "--{$boundary}\r\nContent-Disposition: form-data; name=\"action\"\r\n\r\n{$action}\r\n"
         . "--{$boundary}\r\nContent-Disposition: form-data; name=\"attachment_id\"\r\n\r\n{$id}\r\n"
-        . "--{$boundary}\r\nContent-Disposition: form-data; name=\"thread_root_id\"\r\n\r\n{$threadRoot}\r\n"
-        . "--{$boundary}\r\nContent-Disposition: form-data; name=\"attachment\"; filename=\"{$filename}\"\r\n"
-        . "Content-Type: application/octet-stream\r\n\r\n{$bytes}\r\n--{$boundary}--\r\n";
+        . "--{$boundary}\r\nContent-Disposition: form-data; name=\"thread_root_id\"\r\n\r\n{$threadRoot}\r\n";
+    $field = is_array($bytes) ? 'attachment[]' : 'attachment';
+    foreach (is_array($bytes) ? $bytes : [$filename => $bytes] as $name => $contents) {
+        $body .= "--{$boundary}\r\nContent-Disposition: form-data; name=\"{$field}\"; filename=\"{$name}\"\r\n"
+            . "Content-Type: application/octet-stream\r\n\r\n{$contents}\r\n";
+    }
+    $body .= "--{$boundary}--\r\n";
     $response = file_get_contents("http://{$address}/", false, stream_context_create(['http' => [
         'method' => 'POST', 'header' => "Content-Type: multipart/form-data; boundary={$boundary}",
         'content' => $body, 'timeout' => 5, 'ignore_errors' => true,
@@ -175,6 +203,107 @@ try {
         usleep(20000);
     }
     expectUpload($ready, 'Upload fixture did not start.');
+
+    $test('PHP upload refusal with all supported formats enabled', static function () use ($address, $pdf, $db, $files): void {
+        Setting::set('attachments_accepted_file_types', implode(',', Attachment::supportedExtensions()));
+        Setting::set('documents_enabled', '1');
+        Setting::set('documents_verify_content', '0');
+        $phpSource = "<?php\n/* Inert source fixture. */\n";
+        $finfo = new finfo(FILEINFO_MIME_TYPE);
+        expectUpload($finfo->buffer($phpSource) === 'text/x-php', 'The fixture must be recognized as PHP.');
+        $failures = [];
+        try {
+            foreach (['fixture.PHP', 'fixture.php81', 'fixture.PHTML', 'fixture.PHaR', 'fixture.pht.pdf', 'fixture.PHp8.pdf'] as $name) {
+                foreach (['', 'document'] as $action) {
+                    if ((uploadFixture($address, $pdf, $name, action: $action)['error'] ?? null) !== 'attachment_invalid_type') {
+                        $failures[] = $name . ' on ' . ($action ?: 'attachment');
+                    }
+                }
+            }
+            if ((uploadFixture($address, $phpSource, 'fixture.pdf', action: 'document')['error'] ?? null) !== 'attachment_invalid_type') {
+                $failures[] = 'PHP content in a PDF-named document';
+            }
+            expectUpload($failures === [], 'Uploads accepted: ' . implode(', ', $failures));
+            expectUpload($files() === [] && (int)$db->query('SELECT COUNT(*) FROM documents')->fetchColumn() === 0,
+                'Rejected uploads must leave no stored file or document.');
+            $document = uploadFixture($address, $pdf, 'fixture.pdf', action: 'document');
+            expectUpload(array_key_exists('error', $document) && $document['error'] === null
+                && (int)$db->query('SELECT COUNT(*) FROM documents')->fetchColumn() === 1,
+                'A real PDF remains accepted when the optional comparison is off.');
+            expectUpload((uploadFixture($address, $pdf, 'fixture.pdf')['success'] ?? false), 'A real attachment remains accepted.');
+        } finally {
+            Setting::set('attachments_accepted_file_types', 'pdf,png');
+            Setting::set('documents_enabled', '0');
+            Setting::set('documents_verify_content', '1');
+            $db->exec('DELETE FROM documents');
+        }
+    });
+
+    $test('native document batches share options and publish atomically', static function () use ($address, $db, $pdf, $storage): void {
+        Setting::set('documents_enabled', '1');
+        $before = glob($storage . '/documents/*') ?: [];
+        $valid = ['first.pdf' => $pdf, 'second.pdf' => $pdf . '% another PDF'];
+        try {
+            $uploaded = uploadFixture($address, $valid, '', action: 'documents');
+            expectUpload(array_key_exists('error', $uploaded) && $uploaded['error'] === null,
+                'Both native multipart entries must be accepted.');
+            $rows = $db->query('SELECT original_name, allow_member_delete, expires_at FROM documents ORDER BY original_name')->fetchAll();
+            expectUpload(array_column($rows, 'original_name') === array_keys($valid)
+                && (int)$rows[0]->allow_member_delete === 1 && (int)$rows[1]->allow_member_delete === 1
+                && $rows[0]->expires_at === $rows[1]->expires_at
+                && abs(strtotime($rows[0]->expires_at . ' UTC') - time() - 86400) < 60,
+                'Every entry shares one relative expiry and the member-delete setting.');
+            $stored = glob($storage . '/documents/*') ?: [];
+            $invalid = uploadFixture($address, ['first.pdf' => $pdf, 'invalid.pdf' => 'plain fixture text'], '', action: 'documents');
+            expectUpload($invalid['error'] === 'attachment_invalid_type'
+                && (int)$db->query('SELECT COUNT(*) FROM documents')->fetchColumn() === 2
+                && (glob($storage . '/documents/*') ?: []) === $stored,
+                'An invalid later upload leaves no newly published files or reservations.');
+            $excess = [];
+            for ($index = 0; $index <= \Causette\Storage\Documents::uploadFileLimit(); $index++) {
+                $excess["file-{$index}.pdf"] = $pdf;
+            }
+            expectUpload(uploadFixture($address, $excess, '', action: 'documents')['error'] === 'documents_batch_limit',
+                'Entries above the batch limit must be refused in the native multipart handler.');
+            Setting::set('attachments_user_quota_bytes', '12288');
+            $tooManyBytes = uploadFixture($address, $valid, '', action: 'documents');
+            expectUpload($tooManyBytes['error'] === 'attachment_quota_exceeded'
+                && (int)$db->query('SELECT COUNT(*) FROM documents')->fetchColumn() === 2
+                && (glob($storage . '/documents/*') ?: []) === $stored,
+                'A request exceeding the available quota rolls back previously staged files.');
+        } finally {
+            Setting::set('documents_enabled', '0');
+            Setting::set('attachments_user_quota_bytes', '268435456');
+            $db->exec('DELETE FROM documents');
+            foreach (array_diff(glob($storage . '/documents/*') ?: [], $before) as $path) {
+                unlink($path);
+            }
+        }
+    });
+
+    $test('attachment download stays inside its storage directory', static function () use ($address, $db, $pdf, $storage, $files): void {
+        $db->exec('INSERT INTO chat_members (chat_id, user_id) VALUES (1, 1)');
+        try {
+            $upload = uploadFixture($address, $pdf, 'fixture.pdf');
+            expectUpload($upload['success'] ?? false, 'Could not upload the regular fixture file.');
+            $file = $files()[0];
+            $owner = Database::query('SELECT user_number FROM users WHERE id = 1')->fetchColumn();
+            $url = "http://{$address}/?owner={$owner}&filename=" . basename($file);
+            expectUpload(file_get_contents($url) === $pdf, 'The authorized member can read a regular attachment.');
+            $authorizedHeaders = $http_response_header ?? [];
+            $other = $storage . '/other-fixture.txt';
+            file_put_contents($other, 'private fixture outside attachments');
+            unlink($file);
+            expectUpload(symlink($other, $file), 'Could not create the synthetic storage fixture.');
+            $body = file_get_contents($url, false, stream_context_create(['http' => ['ignore_errors' => true]]));
+            expectUpload(str_contains($http_response_header[0] ?? '', ' 404 ') && $body === '',
+                'A linked storage entry must return 404 without sending bytes.');
+            expectUpload(in_array('Cross-Origin-Resource-Policy: same-origin', $authorizedHeaders, true),
+                'Other origins may not embed an authenticated attachment response.');
+        } finally {
+            $db->exec('DELETE FROM chat_members WHERE chat_id = 1 AND user_id = 1');
+        }
+    });
 
     $test('message attachment list limit', static function (): void {
         $controller = new ChatController();

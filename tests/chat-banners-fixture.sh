@@ -121,9 +121,19 @@ if [ "$mode" = package-prefix ]; then
     RewriteRule ^ - [F]"
 fi
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=fixture.example.test' -addext 'subjectAltName=DNS:fixture.example.test' -keyout /tmp/fixture.key -out /tmp/fixture.crt >/dev/null 2>&1
-a2enmod rewrite ssl >/dev/null
+a2enmod headers rewrite ssl >/dev/null
 cat >/etc/apache2/sites-enabled/001-test.conf <<APACHE
 Listen 9443
+Listen 127.0.0.1:9080
+<VirtualHost 127.0.0.1:9080>
+    ServerName fixture.example.test
+    DocumentRoot /case/public_html
+    $mount_rules
+    <Directory /case/public_html>
+        Require all granted
+        AllowOverride All
+    </Directory>
+</VirtualHost>
 <VirtualHost *:9443>
     ServerName fixture.example.test
     DocumentRoot /case/public_html
@@ -137,3 +147,4 @@ Listen 9443
     </Directory>
 </VirtualHost>
 APACHE
+apache2ctl -t

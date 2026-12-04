@@ -3,8 +3,10 @@ require_once __DIR__ . '/../modules/2fa/TwoFAManager.php';
 require_once __DIR__ . '/../modules/captcha/CaptchaManager.php';
 require_once __DIR__ . '/../core/AccountMail.php';
 require_once __DIR__ . '/../core/AccountPassword.php';
+require_once __DIR__ . '/../core/InvitationCodes.php';
 require_once __DIR__ . '/../core/MailDelivery.php';
 
+use Causette\Accounts\InvitationCodes;
 use Causette\Localization\DisplayPreferences;
 use Causette\Mail\MailDelivery;
 use Causette\Mail\AccountMail;
@@ -202,16 +204,25 @@ class AuthController extends Controller {
             $this->redirect('/');
         }
 
+        header('Referrer-Policy: no-referrer');
         $inviteCodeRequired = (string)(Setting::get('invite_code_required') ?? '1') === '1';
+        $previousInviteCode = flash_get('register_invite_code');
+        $inviteCode = InvitationCodes::normalizeCode($_GET['invite_code'] ?? $previousInviteCode);
 
         $this->view('auth/register', array_merge([
             'csrf' => $this->csrfToken(),
-            'invitesEnabled' => $inviteCodeRequired
+            'invitesEnabled' => $inviteCodeRequired,
+            'inviteCode' => $inviteCode ?? '',
         ], $this->getCaptchaViewData()));
     }
 
     public function register() {
         Auth::csrfValidate();
+        $inviteInput = $_POST['invite_code'] ?? '';
+        $inviteCode = InvitationCodes::normalizeCode($inviteInput);
+        if ($inviteCode !== null) {
+            $this->flash('register_invite_code', $inviteCode);
+        }
         $this->verifyCaptchaOrFail('/register');
         $username = User::normalizeUsername($_POST['username'] ?? '');
         $email = trim($_POST['email'] ?? '');
@@ -219,20 +230,19 @@ class AuthController extends Controller {
         $ip = $_SERVER['REMOTE_ADDR'] ?? '0.0.0.0';
         $inviteCodeRequired = (string)(Setting::get('invite_code_required') ?? '1') === '1';
         $emailVerificationRequired = (string)(Setting::get('email_verification_required') ?? '1') === '1';
-        $inviteCode = trim($_POST['invite_code'] ?? '');
 
         if (!User::isUsernameFormatValid($username) || !filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($rawPassword) < 8) {
             $this->flash('error', 'invalid');
             $this->redirect('/register');
         }
 
-        if ($inviteCodeRequired) {
+        if ($inviteCodeRequired || $inviteInput !== '') {
             if ($this->hasTooManyAuthAttempts($ip, self::AUTH_ATTEMPT_REGISTER_INVITE_FAILED)) {
                 $this->flash('error', 'too_many_attempts');
                 $this->redirect('/register');
             }
 
-            if (!preg_match('/^\d{4}-\d{4}$/', $inviteCode)) {
+            if ($inviteCode === null) {
                 $this->recordAuthAttempt($ip, self::AUTH_ATTEMPT_REGISTER_INVITE_FAILED);
                 $this->flash('error', 'invalid_invite');
                 $this->redirect('/register');
@@ -241,7 +251,7 @@ class AuthController extends Controller {
 
         $password = password_hash($rawPassword, PASSWORD_DEFAULT);
         $registration = $this->createRegistration(
-            $username, $email, $password, $emailVerificationRequired, $inviteCodeRequired ? $inviteCode : null
+            $username, $email, $password, $emailVerificationRequired, $inviteCode
         );
         if (isset($registration['error'])) {
             if ($registration['error'] === 'invalid_invite') {
@@ -251,6 +261,7 @@ class AuthController extends Controller {
             $this->redirect('/register');
         }
 
+        unset($_SESSION['_flash']['register_invite_code']);
         $newUserId = $registration['userId'];
         $referrerId = $registration['referrerId'];
 

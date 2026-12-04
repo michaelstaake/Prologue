@@ -3,10 +3,13 @@ require_once __DIR__ . '/../modules/2fa/totp/TOTP.php';
 require_once __DIR__ . '/../../vendor/phpqrcode/qrcode.php';
 require_once __DIR__ . '/../core/AccountMail.php';
 require_once __DIR__ . '/../core/AccountPassword.php';
+require_once __DIR__ . '/../core/InvitationCodes.php';
 require_once __DIR__ . '/../core/MailDelivery.php';
 require_once __DIR__ . '/../core/ThreadReplies.php';
 
+use Causette\Accounts\InvitationCodes;
 use Causette\Localization\DisplayPreferences;
+use Causette\Localization\Locale;
 use Causette\Mail\MailDelivery;
 use Causette\Mail\AccountMail;
 use Causette\Messaging\ThreadReplies;
@@ -110,7 +113,6 @@ class HomeController extends Controller {
             $lastGroupChat->chat_title = $customTitle !== '' ? $customTitle : $lastGroupChat->chat_number_formatted;
         }
 
-        $invitesEnabled = (string)(Setting::get('invites_enabled') ?? '1') === '1';
         $announcementMessage = trim((string)(Setting::get('announcement_message') ?? ''));
         $announcementStyle = trim((string)(Setting::get('announcement_style') ?? 'orange'));
         $inviteReferralPrompt = $this->getInviteReferralPrompt((int)$userId);
@@ -126,7 +128,6 @@ class HomeController extends Controller {
             'incomingRequestCount' => $incomingRequestCount,
             'selectedTab' => $selectedTab,
             'selectedRequestsTab' => $selectedRequestsTab,
-            'invitesEnabled' => $invitesEnabled,
             'announcementMessage' => $announcementMessage,
             'announcementStyle' => $announcementStyle,
             'inviteReferralPrompt' => $inviteReferralPrompt,
@@ -304,31 +305,16 @@ class HomeController extends Controller {
     }
 
     public function generateInvite() {
-        Auth::requireAuth();
+        $user = Auth::requireAuth();
         Auth::csrfValidate();
 
-        $user = Auth::user();
         $invitesEnabled = (string)(Setting::get('invites_enabled') ?? '1') === '1';
         if (!$invitesEnabled) {
             $this->flash('error', 'invite_disabled');
             $this->redirect('/settings');
         }
 
-        $inviteLimit = Setting::inviteCodesPerUser();
-        $created = AuthChallenge::withAccount($user, function (object $account) use ($inviteLimit): bool {
-            if ($inviteLimit > 0) {
-                $inviteCount = (int)Database::query(
-                    'SELECT COUNT(*) FROM invite_codes WHERE creator_id = ?',
-                    [$account->id]
-                )->fetchColumn();
-                if ($inviteCount >= $inviteLimit) {
-                    return false;
-                }
-            }
-
-            Database::query('INSERT INTO invite_codes (code, creator_id) VALUES (?, ?)', [$this->generateInviteCode(), $account->id]);
-            return true;
-        });
+        $created = InvitationCodes::reserve($user, 1);
         if ($created === null) {
             $this->redirect('/login');
         }
@@ -341,8 +327,75 @@ class HomeController extends Controller {
         $this->redirect('/settings');
     }
 
+    public function sendInvites(): void {
+        $user = Auth::requireAuth();
+        Auth::csrfValidate();
+
+        if ((string)(Setting::get('invites_enabled') ?? '1') !== '1') {
+            $this->flash('error', 'invite_disabled');
+            $this->redirect('/settings');
+        }
+
+        $input = $_POST['invite_emails'] ?? null;
+        if (is_string($input) && strlen($input) <= InvitationCodes::MAX_EMAIL_INPUT) {
+            $this->flash('invite_emails', $input);
+        }
+        $recipients = InvitationCodes::recipients($input);
+        if ($recipients === null) {
+            $this->flash('error', 'invite_email_invalid');
+            $this->redirect('/settings');
+        }
+        if (!MailDelivery::isConfigured()) {
+            $this->flash('error', 'invite_email_unconfigured');
+            $this->redirect('/settings');
+        }
+        if (!AuthBudget::allow('invite_mail', (int)$user->id, $_SERVER['REMOTE_ADDR'] ?? '', 4)) {
+            $this->flash('error', 'invite_email_rate_limited');
+            $this->redirect('/settings');
+        }
+
+        $codes = InvitationCodes::reserve($user, count($recipients), forEmail: true);
+        if ($codes === null) {
+            $this->redirect('/login');
+        }
+        if ($codes === []) {
+            $this->flash('error', 'invite_limit');
+            $this->redirect('/settings');
+        }
+
+        $unsent = $codes;
+        $failed = [];
+        try {
+            $locale = Locale::current();
+            $subject = $locale->text('mail.invitation_subject');
+            foreach ($recipients as $index => $recipient) {
+                $code = $codes[$index];
+                $link = base_url('/register?invite_code=' . rawurlencode($code));
+                $body = AccountMail::invitationLink($locale, (string)$user->username, $link);
+                if ($this->sendEmail($recipient, $subject, $body)) {
+                    unset($unsent[$index]);
+                } else {
+                    $failed[] = $recipient;
+                }
+            }
+        } finally {
+            foreach ($unsent as $code) {
+                InvitationCodes::revoke((int)$user->id, $code);
+            }
+        }
+
+        if ($failed === []) {
+            unset($_SESSION['_flash']['invite_emails']);
+            $this->flash('success', 'invite_email_sent');
+        } else {
+            $this->flash('invite_emails', implode(', ', $failed));
+            $this->flash('error', count($failed) === count($recipients) ? 'invite_email_failed' : 'invite_email_partial');
+        }
+        $this->redirect('/settings');
+    }
+
     public function deleteInvite() {
-        Auth::requireAuth();
+        $user = Auth::requireAuth();
         Auth::csrfValidate();
 
         $invitesEnabled = (string)(Setting::get('invites_enabled') ?? '1') === '1';
@@ -351,19 +404,8 @@ class HomeController extends Controller {
             $this->redirect('/settings');
         }
 
-        $user = Auth::user();
-        $inviteCode = trim($_POST['invite_code'] ?? '');
-        if (!preg_match('/^\d{4}-\d{4}$/', $inviteCode)) {
-            $this->flash('error', 'invite_delete_unavailable');
-            $this->redirect('/settings');
-        }
-
-        $deleted = Database::query(
-            "DELETE FROM invite_codes WHERE code = ? AND creator_id = ? AND used_by IS NULL AND used_at IS NULL",
-            [$inviteCode, $user->id]
-        );
-
-        if ($deleted->rowCount() < 1) {
+        $inviteCode = InvitationCodes::normalizeCode($_POST['invite_code'] ?? null);
+        if ($inviteCode === null || !InvitationCodes::revoke((int)$user->id, $inviteCode)) {
             $this->flash('error', 'invite_delete_unavailable');
             $this->redirect('/settings');
         }
@@ -858,18 +900,6 @@ class HomeController extends Controller {
         }
 
         return $safeFilename;
-    }
-
-    private function generateInviteCode() {
-        for ($attempt = 0; $attempt < 5; $attempt++) {
-            $code = sprintf('%04d-%04d', random_int(0, 9999), random_int(0, 9999));
-            $exists = Database::query("SELECT id FROM invite_codes WHERE code = ?", [$code])->fetch();
-            if (!$exists) {
-                return $code;
-            }
-        }
-
-        throw new RuntimeException('Failed to generate a unique invite code.');
     }
 
     private function requireSettingsPassword(?object $account, string $error, string $field = 'password'): void {

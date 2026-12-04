@@ -14,6 +14,8 @@ return [
     'registration_ip' => 'IP address:',
     'registration_referrer' => 'Referred by:',
     'registration_no_referrer' => 'None',
+    'invitation_subject' => 'You\'re invited to join Causette',
+    'invitation_body' => '{name} invited you to join Causette. Use this single-use link to create your account. {link}',
     'password_reset_subject' => 'Causette Password Reset',
     'password_reset_body' => 'Reset your password: {link}',
     'account_verification_subject' => 'Verify your Causette account',

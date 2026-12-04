@@ -1,12 +1,13 @@
 Options -Indexes
 RewriteEngine On
 
-# Keep certificate validation available without rewriting missing challenges to PHP.
-RewriteRule ^\.well-known/(?:acme-challenge/[A-Za-z0-9_-]+|pki-validation/[A-Za-z0-9_-]+\.txt)$ - [L]
-
 # Browser requests use GET and POST. Keep HEAD and OPTIONS available to the web server.
 RewriteCond %{REQUEST_METHOD} !^(?:GET|HEAD|POST|OPTIONS)$
 RewriteRule ^ - [F]
+
+# Keep read-only certificate validation out of PHP, including missing challenges.
+RewriteCond %{REQUEST_METHOD} ^(?:GET|HEAD)$
+RewriteRule ^\.well-known/(?:acme-challenge/[A-Za-z0-9_-]+|pki-validation/[A-Za-z0-9_-]+\.txt)$ - [L]
 
 # Storage must be outside the document root and must have no public alias.
 RewriteRule ^storage(?:/|$) - [F,NC]
@@ -24,12 +25,15 @@ RewriteRule \.(?:zip|7z|tar|gz|tgz|bz2|xz)$ - [F,NC]
 RewriteRule ^index\.php$ - [L]
 RewriteRule (?:^|/)[^/]+\.(?:php[0-9]*|phtml|phar|cgi|pl|py|sh)(?:[./]|$) - [F,NC]
 
-# Serve existing files/directories directly
+# Only the package's public assets may bypass the front controller.
+RewriteCond %{REQUEST_FILENAME} -f
+RewriteRule ^(?:(?:assets|fonts)/.+|robots\.txt|service-worker\.js)$ - [L]
+
 RewriteCond %{REQUEST_FILENAME} -f [OR]
 RewriteCond %{REQUEST_FILENAME} -d
-RewriteRule ^ - [L]
+RewriteRule ^. - [F]
 
-# Send all other requests through MVC front controller
+# Route the site root and virtual application URLs through PHP.
 RewriteRule ^ index.php [L,QSA]
 
 <IfModule mod_headers.c>

@@ -47,6 +47,13 @@ final class MfaFixtureController extends AuthController
 {
     public array $messages = [];
     public array $outgoingMail = [];
+    public array $viewData = [];
+
+    protected function view($view, $data = [])
+    {
+        expectMfa($view === 'auth/register', 'Expected the registration view');
+        $this->viewData = $data;
+    }
 
     protected function redirect($url): never
     {
@@ -106,9 +113,44 @@ final class MfaFixtureSettings extends HomeController
     }
 }
 
+final class InvitationMailFixture extends HomeController
+{
+    public array $attempts = [];
+
+    protected function redirect($url): never
+    {
+        throw new MfaFixtureRedirect($url);
+    }
+
+    protected function sendEmail($to, $subject, $body): bool
+    {
+        expectMfa(!Database::getInstance()->inTransaction(), 'Email delivery must run outside the invitation transaction');
+        $this->attempts[$to] = [$subject, $body];
+        return $to !== 'refused@example.test';
+    }
+}
+
 function is_https_request(): bool
 {
     return true;
+}
+
+function base_url($path = ''): string
+{
+    require_once __DIR__ . '/../public_html/app/core/RequestOrigin.php';
+    return (new \Causette\Security\RequestOrigin('https://mfa.example.test/community'))->urlFor($path);
+}
+
+function base_path(string $path = ''): string
+{
+    return '/community/' . ltrim($path, '/');
+}
+
+function flash_get(string $key): ?string
+{
+    $value = $_SESSION['_flash'][$key] ?? null;
+    unset($_SESSION['_flash'][$key]);
+    return $value;
 }
 
 function mfaFixtureAction(callable $action): string
@@ -305,6 +347,105 @@ if ($mode === 'registration-mail') {
     }
     session_write_close();
     echo "Registration alerts passed in French and English with and without a referral.\n";
+    exit;
+}
+
+if ($mode === 'invitation-mail') {
+    session_start();
+    $_SERVER['REMOTE_ADDR'] = '192.0.2.12';
+    $_SERVER['HTTP_HOST'] = 'unrelated.example.test';
+    $_SERVER['HTTP_X_FORWARDED_HOST'] = 'other.example.test';
+    $_SESSION = ['csrf_token' => 'fixture-csrf'];
+    Setting::set('invite_code_required', '0');
+    $registration = new MfaFixtureController();
+    $prefill = '00112233445566778899';
+    $_GET = ['invite_code' => $prefill];
+    $registration->showRegister();
+    extract($registration->viewData);
+    ob_start();
+    require $application . 'views/auth/register.php';
+    $registrationForm = ob_get_clean();
+    expectMfa(preg_match('/name="invite_code"[^>]+value="' . $prefill . '"/', $registrationForm) === 1,
+        'An emailed invitation link must fill the rendered registration field even when invitations are optional');
+    $_GET = ['invite_code' => ['00112233445566778899']];
+    $registration->showRegister();
+    expectMfa(($registration->viewData['inviteCode'] ?? '') === '', 'Ill-formed links must not prefill a code');
+
+    $sender = new InvitationMailFixture();
+    expectMfa(method_exists($sender, 'sendInvites'), 'Settings must provide the invitation mail action');
+    Setting::set('invites_enabled', '1');
+    Setting::set('invite_codes_per_user', '3');
+    Setting::set('mail_transport', 'php');
+    $_SESSION = [
+        'csrf_token' => 'fixture-csrf',
+        'user_id' => 2,
+        'auth_session_token' => Auth::registerLoginSession(2, '192.0.2.12', 'fixture browser'),
+    ];
+    $post = ['csrf_token' => 'fixture-csrf'];
+    $send = static function (string $addresses) use ($sender, $post): void {
+        $_SESSION['_flash'] = [];
+        $_POST = $post + ['invite_emails' => $addresses];
+        expectMfa(mfaFixtureAction($sender->sendInvites(...)) === '/settings', 'Sending must redirect back to Settings');
+    };
+    $count = static fn(): int => (int)Database::query('SELECT COUNT(*) FROM invite_codes WHERE creator_id = 2')->fetchColumn();
+    $_POST = $post;
+    expectMfa(mfaFixtureAction($sender->generateInvite(...)) === '/settings' && $count() === 1,
+        'Manual invite codes must continue to consume the shared quota');
+    $send('good@example.test, invalid-without-domain');
+    expectMfa($sender->attempts === [] && $count() === 1, 'Invalid addresses must prevent any delivery or code allocation');
+    $send('alpha@example.123');
+    expectMfa($sender->attempts === [] && $count() === 1 && flash_get('error') === 'invite_email_invalid',
+        'An invalid domain suffix must be refused before delivery');
+    $send('one@example.test, two@example.test, three@example.test');
+    expectMfa($sender->attempts === [] && $count() === 1 && flash_get('error') === 'invite_limit',
+        'An over-quota batch must not partially allocate codes or send mail');
+    Setting::set('invites_enabled', '0');
+    $send('good@example.test');
+    expectMfa($sender->attempts === [] && $count() === 1 && flash_get('error') === 'invite_disabled',
+        'Disabling invitations must also disable delivery');
+    Setting::set('invites_enabled', '1');
+    Setting::set('mail_transport', 'smtp');
+    $send('good@example.test');
+    expectMfa($sender->attempts === [] && $count() === 1 && flash_get('error') === 'invite_email_unconfigured',
+        'Unavailable mail transport must not allocate a code');
+    Setting::set('mail_transport', 'php');
+    $send('first@example.test, FIRST@example.test, refused@example.test');
+    expectMfa(array_keys($sender->attempts) === ['first@example.test', 'refused@example.test'] && $count() === 2,
+        'A duplicate address must be sent only once, and a failed delivery must release its code and quota');
+    expectMfa(flash_get('invite_emails') === 'refused@example.test', 'Only failed addresses may be retained for retry');
+    $codeFromBody = static function (string $body): string {
+        expectMfa(preg_match('~href="https://mfa\.example\.test/community/register\?invite_code=([a-f0-9]{20})"~', $body, $parts) === 1,
+            'Each email must contain a high-entropy code on the configured HTTPS registration URL');
+        return $parts[1];
+    };
+    $sentCode = $codeFromBody($sender->attempts['first@example.test'][1]);
+    $failedCode = $codeFromBody($sender->attempts['refused@example.test'][1]);
+    expectMfa($sentCode !== $failedCode && str_contains($sender->attempts['first@example.test'][0], 'Causette'),
+        'Each recipient must get a distinct Causette-branded invitation');
+    expectMfa(!Database::query('SELECT id FROM invite_codes WHERE code = ?', [$failedCode])->fetch(),
+        'A failed email must leave no usable code');
+    $send('revoke@example.test');
+    expectMfa(flash_get('success') === 'invite_email_sent' && $count() === 3, 'A complete send must report success');
+    $revocableCode = $codeFromBody($sender->attempts['revoke@example.test'][1]);
+    $_POST = $post + ['invite_code' => $revocableCode];
+    expectMfa(mfaFixtureAction($sender->deleteInvite(...)) === '/settings' && $count() === 2,
+        'The inviter must be able to revoke the longer email code from Settings');
+
+    $_GET = [];
+    $_SESSION = ['csrf_token' => 'fixture-csrf'];
+    $_POST = $post + ['invite_code' => $sentCode, 'username' => 'emailedpeer',
+        'email' => 'first@example.test', 'password' => FIXTURE_PASSWORD];
+    expectMfa(mfaFixtureAction($registration->register(...)) === '/verify-email',
+        'The mailed code must register its first holder');
+    $used = Database::query('SELECT creator_id, used_by, used_at FROM invite_codes WHERE code = ?', [$sentCode])->fetch();
+    expectMfa((int)$used->creator_id === 2 && (int)$used->used_by === (int)User::findByEmail('first@example.test')->id
+        && $used->used_at !== null, 'Even optional invitations must preserve the referral and consume the code');
+    $_POST['username'] = 'anotherpeer';
+    $_POST['email'] = 'another@example.test';
+    expectMfa(mfaFixtureAction($registration->register(...)) === '/register' && flash_get('error') === 'invalid_invite'
+        && !User::findByEmail('another@example.test'), 'A consumed mail code must not register another account');
+    session_write_close();
+    echo "Invitation mail validation, quota, failure recovery, mounted URL, registration prefill and single use passed\n";
     exit;
 }
 

@@ -29,6 +29,21 @@ body.app-font-large { font-size: 1.125rem; }
     margin-block-start: .25rem;
     accent-color: rgb(var(--color-emerald-500, 34 197 94));
 }
+.upload-meter.hidden { display: none; }
+#attachment-processing-art:not(.hidden) {
+    display: block;
+    flex: none;
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
+    /* Keep the PNG in the loaded stylesheet so displaying it needs no request. */
+    background: center / contain no-repeat url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABgAAAAYCAYAAADgdz34AAACaUlEQVR42rWWXWjNcRjHT2blAn1LYZTsYpOXXXjdvEY4zZZ5TV6alyzWJi5sIpQvCnFBxAXRXJDUrCR95aXQFEXEBaGkJCVxYU0pz68e+jfnzP+c/1w8F6dzej6/vs/3+T4nBTH1PyvuDwdALIU4FuJ4iKMgDkoK6AVxNMQFEFdDXAexDmI9xEaImyGuhzgZYkGugMEQ50FcBnEFxFqIayOATRC3QNwKcRvEBoglcQHD/NWLIC6FuBziEogzIE6AOAliGuIGiE0Qt0PcCXE3xHH/AgyEWAVxvkOqIRZ3I2OZSxWa7zFZ90IckQ0QNJ8OsdIh0yD2iTHIfj6L0Hy/S1aQCTAc4myIcyHOjNn8d/WHuAPiAYiHIM7JBCj3xrMgDsnD82E+hyEegbirK6AvxKkuS0WCxSLEoxCPuVlS0eFWuKdLEgDW2FIeh3gC4pQoIEgy0WtoAkCNbfgpr6ooIGj202tfAsBCe+Bpr+ooINjshzmh03zfkgCwEeI50/+sL+YfQAiwDvPwd4uFNwkAQfvz/sjirjZ9AfEbxK8QV+XRPNj7oqXuBXfSX3vQbAH2BeJnhxXl0DzE+RlL38sQL0FcnAlQaPnzxJLxkyXmR5PtqqdqnOZhwdogtprlT1pk9M4Wdmlv/sEG/96c8MgTNVvzSpflmj+ozTe627he6c3f2aF5a59fQbxr2XTQD029J+cVc8ptW6gbFjPXHZKOe3BC6N2D+NoOzkufyTNbpMe2QA+tUbt/f8fi5aY7pzzXk1noL75lMj23A/Q0AnhgiXnfB1ob1Tzfoz/GnVHnSxkiYWRP/qvIu34BmWNMDsPxIgUAAAAASUVORK5CYII=");
+}
+@media (prefers-reduced-motion: no-preference) {
+    #attachment-processing-art:not(.hidden) { animation: attachment-processing-spin .85s linear infinite; }
+    @keyframes attachment-processing-spin {
+        to { transform: rotate(1turn); }
+    }
+}
 .message-video-attachment {
     inline-size: 18rem;
     max-inline-size: 100%;
@@ -690,6 +705,47 @@ html[data-theme="light"] .documents-danger { color: #991b1b; }
     gap: .625rem;
     padding: .75rem .25rem;
 }
+.documents-selection-control { display: none; }
+.documents-enhanced .documents-selection-control:not(.documents-batch-actions) { display: revert; }
+.documents-enhanced .documents-file-list:has(.documents-batch-actions) { margin-block-start: 1.25rem; }
+.documents-enhanced .documents-batch-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: .25rem;
+    padding: .125rem .375rem;
+    border-block-start: 1px solid rgb(var(--color-zinc-700));
+    background: rgb(var(--color-zinc-900));
+}
+.documents-batch-actions label {
+    display: inline-flex;
+    align-items: center;
+    gap: .625rem;
+    padding: .375rem .5rem .375rem .0625rem;
+    font-size: .875rem;
+    color: rgb(var(--color-zinc-400));
+}
+.documents-batch-actions .documents-button {
+    min-inline-size: 2.25rem;
+    min-block-size: 2.25rem;
+    padding: .25rem;
+    border-color: transparent;
+}
+.documents-batch-actions button:disabled { opacity: .6; cursor: default; }
+.documents-batch-actions input, [data-document-select] { accent-color: rgb(var(--color-emerald-500)); }
+.documents-enhanced .documents-selectable-row { grid-template-columns: 1.5rem 3.5rem minmax(0, 1fr) auto; }
+.documents-selectable-row:has([data-document-select]:checked) { background: rgb(var(--color-emerald-400) / .1); }
+[data-document-select] { justify-self: center; inline-size: 1.125rem; block-size: 1.125rem; }
+.documents-batch-actions :focus-visible,
+[data-document-select]:focus-visible { outline: 2px solid rgb(var(--color-emerald-500)); outline-offset: 2px; }
+.documents-enhanced [data-document-drag] > .documents-kind { cursor: grab; }
+.documents-drop-target {
+    outline: 2px solid rgb(var(--color-emerald-500));
+    outline-offset: -2px;
+    background: rgb(var(--color-emerald-400) / .14);
+}
+.documents-move-dialog > label { display: block; margin-block: .75rem .25rem; }
 .documents-folder { color: inherit; }
 .documents-folder:hover { background: rgb(var(--color-zinc-900)); }
 .documents-kind {
@@ -765,5 +821,7 @@ a.documents-file-name:focus-visible { outline: 2px solid rgb(var(--color-emerald
 @media (max-width: 36rem) {
     .documents-row:not(.documents-folder) { grid-template-columns: 2.75rem minmax(0, 1fr); align-items: start; }
     .documents-file-actions { grid-column: 2; }
+    .documents-enhanced .documents-selectable-row { grid-template-columns: 1.5rem 2.75rem minmax(0, 1fr); }
+    .documents-enhanced .documents-selectable-row .documents-file-actions { grid-column: 3; }
     .documents-filters label:first-of-type { flex: 1 1 100%; }
 }

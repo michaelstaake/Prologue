@@ -149,7 +149,7 @@ async function run() {
         await hasVideo(member, '#remote-camera-video', true);
 
         await owner.locator('#screenshare-btn').click();
-        await owner.locator('[data-app-action=start-screen-share][data-quality="720p-10fps"]').click();
+        await owner.locator('[data-app-action=start-screen-share][data-quality="eco"]').click();
         await hasVideo(owner, '#screen-share-video', true);
         await hasVideo(member, '#remote-screen-video', true);
         await owner.locator('#screenshare-btn').click();

@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const { createHmac } = require('node:crypto');
+const http = require('node:http');
 const { chromium } = require('playwright');
 
 const origin = 'https://fixture.example.test:9443';
@@ -57,12 +58,15 @@ async function submitForm(page, path, button) {
 }
 
 async function installPackage(browser, errors, prefix = '') {
+    await checkCleartextRequests(prefix);
     const english = await newPage(browser, errors);
     const setupPath = prefix + '/install';
     const installerForm = (page, stage) => page.locator(`form:has(input[name="stage"][value="${stage}"])`);
     const submitSetup = (page, stage) => submitForm(page, setupPath, installerForm(page, stage).locator('button[type=submit]'));
 
-    assert.equal((await english.goto(origin + setupPath + '?lang=en')).status(), 200);
+    const setupResponse = await english.goto(origin + setupPath + '?lang=en');
+    assert.equal(setupResponse.status(), 200);
+    assertSecurityHeaders(await setupResponse.headersArray(), 'strict', setupPath);
     assert.equal(await english.locator('html').getAttribute('lang'), 'en');
     assert.equal(await english.getByRole('heading', { name: 'Causette setup' }).count(), 1);
     assert.equal(await installerForm(english, 'install').count(), 0);
@@ -119,12 +123,60 @@ async function installPackage(browser, errors, prefix = '') {
     console.log('The completed installer, private storage canary and packaged schema were denied over HTTPS.');
 }
 
+async function checkCleartextRequests(prefix) {
+    const request = (method, host) => new Promise((resolve, reject) => {
+        const client = http.request({
+            hostname: '127.0.0.1', port: 9080, method,
+            path: prefix + '/install?fixture=discard',
+            headers: { Host: host, 'X-Forwarded-Proto': 'https' },
+            timeout: 3000,
+        }, response => {
+            response.resume();
+            response.on('end', () => resolve(response));
+            response.on('error', reject);
+        });
+        client.on('timeout', () => client.destroy(new Error('Cleartext fixture timed out')));
+        client.on('error', reject);
+        client.end();
+    });
+
+    const redirect = await request('GET', new URL(origin).hostname);
+    assert.equal(redirect.statusCode, 302);
+    assert.equal(redirect.headers.location, origin + prefix + '/install');
+    const inaccessible = await request('POST', new URL(origin).hostname);
+    assert.equal(inaccessible.statusCode, 403);
+    const unexpected = await request('GET', 'other.example.test');
+    assert.equal(unexpected.statusCode, 421);
+    for (const response of [redirect, inaccessible, unexpected]) {
+        assert.equal(response.headers['strict-transport-security'], undefined);
+        assert.equal(response.headers['set-cookie'], undefined);
+    }
+}
+
 async function submitSignIn(page, username, password, language, prefix = '') {
     const loginPath = prefix + '/login';
-    await page.goto(origin + loginPath + '?lang=' + language);
+    const loginResponse = await page.goto(origin + loginPath + '?lang=' + language);
+    assertSecurityHeaders(await loginResponse.headersArray(), 'lax', prefix + '/');
     await page.locator('input[name=identifier]').fill(username);
     await page.locator('input[name=password]').fill(password);
     assert.equal(await submitForm(page, loginPath, page.locator('form:has(input[name="identifier"]) button[type=submit]')), 302);
+}
+
+function assertSecurityHeaders(headers, sameSite, path) {
+    const values = (name) => headers.filter(header => header.name.toLowerCase() === name).map(header => header.value);
+    assert.deepEqual(values('strict-transport-security'), ['max-age=31536000']);
+    assert.deepEqual(values('x-content-type-options'), ['nosniff']);
+    assert.equal(values('content-security-policy').length, 1);
+    assert.equal(values('access-control-allow-origin').length, 0);
+    assert.ok(values('cache-control').some(value => /\bno-store\b/.test(value)));
+    const cookie = values('set-cookie').find(value => value.toLowerCase().includes(`samesite=${sameSite}`));
+    if (cookie || sameSite === 'strict') {
+        const attributes = cookie?.toLowerCase().split('; ').slice(1) ?? [];
+        assert.ok(attributes.includes('secure'));
+        assert.ok(attributes.includes('httponly'));
+        assert.ok(cookie?.split('; ').slice(1).some(attribute => attribute === `path=${path}`));
+        assert.ok(!attributes.some(attribute => attribute.startsWith('domain=')));
+    }
 }
 
 async function signIn(page, username, password, language) {
@@ -1311,6 +1363,7 @@ async function checkConversationAttachments(browser, errors) {
         }
         return data;
     }, { bytes: [...fixturePng], files });
+    let attachmentOnly;
     try {
         await chat.dispatchEvent('dragover', { dataTransfer: transfer });
         assert.match(await chat.getAttribute('class'), /\bfile-drop-active\b/);
@@ -1322,16 +1375,19 @@ async function checkConversationAttachments(browser, errors) {
         assert.doesNotMatch(await chat.getAttribute('class'), /\bfile-drop-active\b/);
         await meter.waitFor({ state: 'visible' });
         assert.match(await drawer.locator('#attachment-upload-status').textContent(), /Uploading|Processing/);
-        assert.equal(await send.isDisabled(), true);
+        assert.equal(await send.isEnabled(), true);
+        assert.equal(await content.inputValue(), '');
+        attachmentOnly = await post(sender, '/api/messages', async () => {
+            await send.click();
+            await drawer.locator('#attachment-upload-status').getByText('Sending the message once the files are ready…').waitFor();
+            continueUpload.resolve();
+        });
     } finally {
         continueUpload.resolve();
         await transfer.dispose();
     }
 
-    await drawer.getByText(files[1], { exact: true }).waitFor();
     await meter.waitFor({ state: 'hidden' });
-    assert.equal(await content.inputValue(), '');
-    const attachmentOnly = await post(sender, '/api/messages', () => send.click());
     const firstMessage = recipient.locator('[data-message-id="' + attachmentOnly.message_id + '"]');
     for (const file of files) {
         await firstMessage.locator('a[download="' + file + '"]').waitFor({ state: 'attached' });
@@ -1339,12 +1395,43 @@ async function checkConversationAttachments(browser, errors) {
     assert.equal(await firstMessage.locator('a[download]').count(), files.length);
 
     await sender.locator('#attachments-toggle').click();
-    await sender.locator('#attachments-file-input').setInputFiles({
-        name: 'With caption.png', mimeType: 'image/png', buffer: fixturePng,
+    const releaseConfirmation = Promise.withResolvers();
+    await sender.exposeFunction('holdAttachmentConfirmation', () => releaseConfirmation.promise);
+    await sender.evaluate(() => {
+        const upload = window.uploadMultipart;
+        window.uploadMultipart = async (...args) => {
+            window.uploadMultipart = upload;
+            const [url, data, onProgress, signal] = args;
+            const result = await upload(url, data, fraction => onProgress(fraction), signal);
+            await window.holdAttachmentConfirmation();
+            return result;
+        };
     });
+    try {
+        await picker.setInputFiles({ name: 'With caption.png', mimeType: 'image/png', buffer: fixturePng });
+        const processingArt = drawer.locator('#attachment-processing-art');
+        await processingArt.waitFor({ state: 'visible' });
+        const art = await processingArt.evaluate(async element => {
+            const source = getComputedStyle(element).backgroundImage.match(/url\("(.*)"\)/)?.[1];
+            const image = new Image();
+            image.src = source;
+            await image.decode();
+            return { source, width: image.naturalWidth };
+        });
+        assert.match(art.source, /^data:image\/png;base64,/);
+        assert.ok(art.width > 0);
+        assert.equal(await meter.isHidden(), true);
+    } finally {
+        releaseConfirmation.resolve();
+    }
     await drawer.getByText('With caption.png', { exact: true }).waitFor();
+    assert.equal(await drawer.locator('#attachment-processing-art').isHidden(), true);
+    await chat.locator('#messages').dispatchEvent('click');
+    assert.ok(await drawer.getByText('With caption.png', { exact: true }).isVisible());
     const caption = 'The final receipt goes with this image.';
+    await content.click();
     await content.fill(caption);
+    assert.ok(await drawer.getByText('With caption.png', { exact: true }).isVisible());
     const attachmentWithText = await post(sender, '/api/messages', () => content.press('Enter'));
     const secondMessage = recipient.locator('[data-message-id="' + attachmentWithText.message_id + '"]');
     await secondMessage.getByText(caption, { exact: true }).waitFor();
@@ -1726,7 +1813,7 @@ async function run() {
         assert.equal(await owner.locator('#pinned-message-content a').first().getAttribute('href'), 'https://example.test/tea');
         assert.equal(await owner.locator('#pinned-message-content a').first().getAttribute('rel'), 'noopener noreferrer');
         assert.match(await owner.locator('#pinned-message-content a').last().getAttribute('href'), /\/u\/0111-2222-3333-4444$/);
-        assert.equal(await owner.locator('#pinned-message-content img[alt="☕"]').getAttribute('src'), '/emojis/2615.svg');
+        assert.equal(await owner.locator('#pinned-message-content img[alt="☕"]').getAttribute('src'), '/assets/img/emoji-3d/2615.webp');
         const emoji = await owner.evaluate(async () => {
             const response = await fetch('/emojis/2615.svg');
             return { status: response.status, svg: (await response.text()).includes('<svg') };

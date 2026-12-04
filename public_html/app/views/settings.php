@@ -2,6 +2,7 @@
 $locale = \Causette\Localization\Locale::current();
 $tr = $locale->html(...);
 require_once __DIR__ . '/../core/HtmlJson.php';
+require_once __DIR__ . '/../core/InvitationCodes.php';
 require_once __DIR__ . '/../core/CallVideoPreferences.php';
 $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
 ?>
@@ -79,6 +80,10 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
             $toastMessage = $locale->text('feedback.invite_created');
             $toastKind = 'success';
             $autoOpenModalId = 'cp-invites-modal';
+        } elseif ($flashSuccess === 'invite_email_sent') {
+            $toastMessage = $locale->text('feedback.invite_email_sent');
+            $toastKind = 'success';
+            $autoOpenModalId = 'cp-invites-modal';
         } elseif ($flashSuccess === 'invite_deleted') {
             $toastMessage = $locale->text('feedback.invite_deleted');
             $toastKind = 'success';
@@ -118,6 +123,11 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
         // Error flash messages
         } elseif ($flashError === 'invite_limit') {
             $toastMessage = $locale->text('feedback.invite_limit');
+            $toastKind = 'error';
+            $autoOpenModalId = 'cp-invites-modal';
+        } elseif (in_array($flashError, ['invite_email_invalid', 'invite_email_unconfigured', 'invite_email_rate_limited',
+            'invite_email_failed', 'invite_email_partial'], true)) {
+            $toastMessage = $locale->text('feedback.' . $flashError);
             $toastKind = 'error';
             $autoOpenModalId = 'cp-invites-modal';
         } elseif ($flashError === 'invite_disabled') {
@@ -1022,6 +1032,28 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
                     </button>
                 </form>
             </div>
+            <form method="POST" action="<?= htmlspecialchars(base_path('/settings/invites/send'), ENT_QUOTES, 'UTF-8') ?>"
+                  class="space-y-2 mb-4" data-invite-email-form
+                  data-email-pattern="<?= htmlspecialchars(\Causette\Accounts\InvitationCodes::EMAIL_PATTERN, ENT_QUOTES, 'UTF-8') ?>"
+                  data-email-max-length="<?= \Causette\Accounts\InvitationCodes::MAX_EMAIL_LENGTH ?>"
+                  data-email-max-recipients="<?= \Causette\Accounts\InvitationCodes::MAX_RECIPIENTS ?>"
+                  data-email-invalid="<?= $tr('ui.invite_email_invalid') ?>"
+                  data-email-too-many="<?= $tr('ui.invite_email_too_many', ['limit' => \Causette\Accounts\InvitationCodes::MAX_RECIPIENTS]) ?>"
+                  data-email-valid-chip="<?= $tr('ui.invite_email_valid_chip') ?>"
+                  data-email-invalid-chip="<?= $tr('ui.invite_email_invalid_chip') ?>">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($csrf, ENT_QUOTES, 'UTF-8') ?>">
+                <label for="cp-invite-email-input" class="block text-sm text-zinc-300"><?= $tr('ui.invite_email_addresses') ?></label>
+                <input id="cp-invite-email-input" name="invite_emails" type="text" inputmode="email" autocomplete="off"
+                       autocapitalize="none" spellcheck="false" aria-describedby="cp-invite-email-hint" required
+                       maxlength="<?= \Causette\Accounts\InvitationCodes::MAX_EMAIL_INPUT ?>"
+                       value="<?= htmlspecialchars(flash_get('invite_emails') ?? '', ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8') ?>"
+                       class="w-full bg-zinc-800 border border-zinc-700 rounded-lg px-3 py-2 text-sm">
+                <p id="cp-invite-email-hint" class="text-xs text-zinc-400"><?= $tr('ui.invite_email_hint', ['limit' => \Causette\Accounts\InvitationCodes::MAX_RECIPIENTS]) ?></p>
+                <ul class="flex flex-wrap gap-2" data-invite-email-chips aria-label="<?= $tr('ui.invite_email_addresses') ?>"></ul>
+                <button type="submit" class="bg-emerald-600 hover:bg-emerald-500 px-4 py-2 rounded-lg disabled:bg-zinc-700 disabled:text-zinc-400 disabled:cursor-not-allowed" <?= $inviteLimit > 0 && $inviteCount >= $inviteLimit ? 'disabled' : '' ?>>
+                    <?= $tr('ui.invite_email_send') ?>
+                </button>
+            </form>
             <div class="space-y-2 text-sm">
                 <?php if (empty($invites)): ?>
                     <p class="text-zinc-400"><?= $tr('ui.no_invite_codes_available') ?></p>
@@ -1973,6 +2005,54 @@ $callVideoDefaults = \Causette\Calls\CallVideoPreferences::read((int)$user->id);
                 avatarDeleteConfirmBtn.textContent = settingsLabels.delete;
             });
         });
+    }
+
+    // ---- Invitation email chips ----
+    const invitationEmailForm = document.querySelector('[data-invite-email-form]');
+    if (invitationEmailForm) {
+        const input = invitationEmailForm.querySelector('[name="invite_emails"]');
+        const list = invitationEmailForm.querySelector('[data-invite-email-chips]');
+        const labels = invitationEmailForm.dataset;
+        const pattern = new RegExp(labels.emailPattern, 'i');
+        const maxLength = Number(labels.emailMaxLength);
+        const maxRecipients = Number(labels.emailMaxRecipients);
+
+        function renderInviteEmails() {
+            const recipients = new Map();
+            for (const entry of input.value.split(',')) {
+                const address = entry.replace(/^[ \t]+|[ \t]+$/g, '');
+                const key = address.toLowerCase();
+                if (address && !recipients.has(key)) {
+                    recipients.set(key, address);
+                }
+            }
+
+            const chips = [];
+            let invalid = false;
+            for (const address of recipients.values()) {
+                const valid = address.length <= maxLength && pattern.test(address);
+                const chip = document.createElement('li');
+                chip.dataset.inviteChip = valid ? 'valid' : 'invalid';
+                chip.className = 'max-w-full break-all rounded-full border px-3 py-1 text-xs ' + (valid
+                    ? 'border-emerald-800 text-emerald-300' : 'border-red-500 text-red-300');
+                chip.textContent = address;
+                chip.setAttribute('aria-label', (valid ? labels.emailValidChip : labels.emailInvalidChip)
+                    .replace('{email}', () => address));
+                chips.push(chip);
+                invalid ||= !valid;
+            }
+            list.replaceChildren(...chips);
+            const message = recipients.size > maxRecipients ? labels.emailTooMany
+                : invalid || (input.value !== '' && recipients.size === 0) ? labels.emailInvalid : '';
+            input.setCustomValidity(message);
+            input.setAttribute('aria-invalid', String(message !== ''));
+        }
+
+        input.addEventListener('input', renderInviteEmails);
+        invitationEmailForm.addEventListener('submit', () => {
+            invitationEmailForm.querySelector('[type="submit"]').disabled = true;
+        });
+        renderInviteEmails();
     }
 
     // ---- Copy invite code ----

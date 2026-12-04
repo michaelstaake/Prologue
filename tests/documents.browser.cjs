@@ -114,9 +114,9 @@ async function upload(page, filename, {
         assert.equal(await page.locator('#documents-selected-name').textContent(), filename);
     } else {
         if (await page.locator('#documents-upload').getAttribute('open') === null) {
-            await page.getByText('Ajouter un fichier', { exact: true }).click();
+            await page.getByText('Ajouter des fichiers', { exact: true }).click();
         }
-        await form.getByLabel('Fichier à déposer').setInputFiles({
+        await form.getByLabel('Fichier(s) à déposer').setInputFiles({
             name: filename,
             mimeType: mime,
             buffer,
@@ -125,7 +125,7 @@ async function upload(page, filename, {
 
     const expires = form.getByRole('checkbox', { name: 'Expiration', exact: true });
     const duration = form.getByRole('combobox', { name: 'Expire après' });
-    const canDelete = form.getByLabel('Autoriser les autres membres à supprimer ce fichier');
+    const canDelete = form.getByLabel('Autoriser les autres membres à supprimer ces fichiers');
     assert.equal(await expires.isChecked(), false);
     assert.equal(await duration.isHidden(), true);
     assert.equal(await canDelete.isChecked(), false);
@@ -326,7 +326,7 @@ async function exerciseDocumentTypeVerification(admin, member) {
     const picker = form.locator('#documents-file');
     const unsupported = { name: 'Unlisted type.txt', mimeType: 'text/plain', buffer: bytes };
     if (await member.locator('#documents-upload').getAttribute('open') === null) {
-        await member.getByText('Ajouter un fichier', { exact: true }).click();
+        await member.getByText('Ajouter des fichiers', { exact: true }).click();
     }
     let uploadRequests = 0;
     const recordUpload = request => {
@@ -368,6 +368,87 @@ async function exerciseDocumentTypeVerification(admin, member) {
         'Switching verification on never turns a prior mismatch into a preview');
 }
 
+async function exerciseBulkActions(member, guest) {
+    const names = ['Lot navigateur A.png', 'Lot navigateur B.png', 'Lot navigateur C.png'];
+    const uploadForm = member.locator('#documents-upload-form');
+    await member.getByText('Ajouter des fichiers', { exact: true }).click();
+    await uploadForm.getByLabel('Fichier(s) à déposer').setInputFiles(names.slice(0, 2).map(name => ({
+        name, mimeType: 'image/png', buffer: fixturePng,
+    })));
+    assert.equal(await member.locator('#documents-selected-name').textContent(), names.slice(0, 2).join(', '));
+
+    const transfer = await member.evaluateHandle(({ bytes, names }) => {
+        const data = new DataTransfer();
+        for (const name of names) data.items.add(new File([new Uint8Array(bytes)], name, { type: 'image/png' }));
+        return data;
+    }, { bytes: [...dropPng], names });
+    try {
+        await member.locator('[data-documents-page]').dispatchEvent('drop', { dataTransfer: transfer });
+    } finally {
+        await transfer.dispose();
+    }
+    assert.equal(await member.locator('#documents-selected-name').textContent(), names.join(', '));
+    await uploadForm.getByRole('checkbox', { name: 'Expiration', exact: true }).check();
+    await uploadForm.getByRole('combobox', { name: 'Expire après' }).selectOption('week');
+    await uploadForm.getByLabel('Autoriser les autres membres à supprimer ces fichiers').check();
+    await submit(member, '/documents/upload', uploadForm.getByRole('button', { name: 'Déposer', exact: true }));
+    await member.getByText('Fichiers déposés.', { exact: true }).waitFor();
+    await openDocuments(guest, 'en');
+    for (const name of names) {
+        const row = sharedRow(guest, name);
+        assert.match(await row.textContent(), /Expires/);
+        assert.equal(await row.getByLabel('Delete ' + name, { exact: true }).count(), 1);
+    }
+
+    await member.goto(origin + '/documents?q=Lot+navigateur');
+    const toolbar = member.locator('.documents-file-list > .documents-batch-actions');
+    const folderList = await member.locator('.documents-shared-folders').boundingBox();
+    const toolbarBox = await toolbar.boundingBox();
+    const filesBox = await member.locator('.documents-file-list > .documents-list').boundingBox();
+    assert.ok(toolbarBox.y - (folderList.y + folderList.height) >= 12, 'Selection is visually separated from folders');
+    assert.ok(Math.abs(filesBox.y - (toolbarBox.y + toolbarBox.height)) < 1, 'Selection directly adjoins the files');
+    const selectAll = await toolbar.getByLabel('Tout sélectionner', { exact: true }).boundingBox();
+    const firstAction = await toolbar.getByRole('button', { name: 'Déplacer la sélection' }).boundingBox();
+    assert.ok(firstAction.x - selectAll.x < 180, 'Action icons sit by the checkbox on the left');
+    const boxes = member.locator('[data-document-select]');
+    assert.equal(await boxes.count(), 3);
+    await boxes.first().click();
+    await boxes.last().click({ modifiers: ['Control'] });
+    assert.deepEqual(await boxes.evaluateAll(inputs => inputs.map(input => input.checked)), [true, false, true]);
+    await boxes.first().click({ modifiers: ['Shift'] });
+    assert.deepEqual(await boxes.evaluateAll(inputs => inputs.map(input => input.checked)), [false, false, false]);
+    await boxes.last().click({ modifiers: ['Shift'] });
+    assert.deepEqual(await boxes.evaluateAll(inputs => inputs.map(input => input.checked)), [true, true, true]);
+
+    const destination = member.getByRole('link', { name: 'Dossier de conception', exact: true });
+    const folderAddress = await destination.getAttribute('href');
+    const dragPost = member.waitForResponse(response => new URL(response.url()).pathname === '/documents/batch' && response.request().method() === 'POST');
+    await member.locator('[data-document-drag]').first().dragTo(destination);
+    assert.ok([302, 303].includes((await dragPost).status()));
+    await member.getByText('Fichiers déplacés.', { exact: true }).waitFor();
+    await member.goto(folderAddress);
+    assert.equal(await boxes.count(), 3);
+    await member.getByLabel('Tout sélectionner', { exact: true }).check();
+    const [archive] = await Promise.all([
+        member.waitForEvent('download'),
+        member.getByRole('button', { name: 'Télécharger la sélection' }).click(),
+    ]);
+    assert.match(archive.suggestedFilename(), /\.zip$/u);
+    const content = await readFile(await archive.path());
+    assert.equal(content.subarray(0, 4).toString('hex'), '504b0304');
+    for (const name of names) assert.ok(content.includes(Buffer.from(name)), name + ' belongs in the archive');
+
+    const deleteAction = member.getByRole('button', { name: 'Supprimer la sélection' });
+    const confirmation = member.getByRole('dialog', { name: 'Supprimer la sélection' });
+    await deleteAction.click();
+    await confirmation.getByRole('button', { name: 'Annuler', exact: true }).click();
+    assert.equal(await boxes.count(), 3);
+    await deleteAction.click();
+    await submit(member, '/documents/batch', confirmation.getByRole('button', { name: 'Supprimer', exact: true }));
+    await member.getByText('Fichiers supprimés.', { exact: true }).waitFor();
+    assert.equal(await boxes.count(), 0);
+}
+
 async function run(browser, errors) {
     const admin = await login(browser, 'fixtureadmin', adminPassword, 'en', errors);
     const member = await login(browser, 'fixturepeer', 'fixture-only-peer-password', 'fr', errors);
@@ -389,6 +470,7 @@ async function run(browser, errors) {
     await upload(member, ephemeral, { ephemeral: true, memberDelete: true, fromDrop: true });
     assert.match(await sharedRow(member, ephemeral).textContent(), /Expire le/);
     await exerciseFolders(member, guest, permanent);
+    await exerciseBulkActions(member, guest);
 
     await openDocuments(guest, 'en');
     await guest.getByRole('link', { name: 'Shared files' }).waitFor();

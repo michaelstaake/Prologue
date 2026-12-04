@@ -25,11 +25,21 @@ Use this procedure on a dedicated test site. The first release still requires br
 
 Keep the operator token and database password private. Use the setup form for the token and the hosting panel for the database password.
 
-## Configure HTTPS behind a reverse proxy
+## Configure the public web server and HTTPS
+
+The package provides Apache 2.4 per-directory rules. It relies on the host for the virtual host, certificate, PHP handler and any CDN, reverse proxy or firewall. A host that ignores `.htaccess` must implement and verify equivalent routing and deny rules before use.
+
+- Use a dedicated virtual host for the canonical public name and port. Reject other authorities at the default virtual host or edge. Keep the application origin and its PHP and database listeners reachable only by the systems that need them. If a separate public edge is present, limit origin traffic to that edge and verify TLS on the origin connection when it crosses an untrusted network.
+- Terminate TLS at the public edge and verify the certificate, TLS policy and renewal. Redirect HTTP GET and HEAD to the configured HTTPS host without forwarding sensitive query strings. Reject mutations on cleartext HTTP and keep any HTTP certificate challenge read-only. Check the redirect and certificate behavior for static files as well as application routes.
+- Disable Apache MultiViews in the site's directory configuration so extensionless application routes reach PHP. The distributed rules serve files directly from `assets/` and `fonts/`, plus `robots.txt`, `service-worker.js` and the read-only certificate validation paths. Keep these trees limited to public content and avoid links to private paths. Review any operator-provided files at the document root before updating.
+- Set total body limits at the public edge and web server before PHP parses the request. Apache `LimitRequestBody` belongs in the virtual host or directory configuration for a host that restricts overrides. Match the effective mounted URLs. Keep small limits for sign-in, recovery, verification, installation and administration. The installer already checks a 16 KiB declared length in PHP. Leave enough room on `/api/attachments/upload`, `/documents/upload` and `/settings/avatar` for their configured file maximum plus multipart overhead. Ensure PHP's `post_max_size` also includes that overhead and `upload_max_filesize` accommodates the permitted file size. Test an accepted upload and an HTTP 413 at the chosen limits.
+- Bound receipt of slow headers and bodies at the public edge and web server. Apache `RequestReadTimeout` is a server or virtual-host setting. Coordinate proxy upstream and PHP execution deadlines using measured requests, including a slow permitted upload and concurrent calls. Signaling uses ordinary short HTTP requests and media uses WebRTC. The web server needs no WebSocket upgrade rule for Causette.
+
+## Configure trusted proxy information
 
 Use the full public HTTPS address in `url`, including a non-default port or mounted path when applicable. Leave `trusted_proxies` absent for direct HTTPS. When a proxy terminates the browser's TLS connection, add the proxy IPs as a `trusted_proxies` array in the private configuration. Setup carries this value into `storage/causette.json`. Use addresses assigned by the hosting provider to the immediate proxy that PHP sees in `REMOTE_ADDR`.
 
-Configure the public edge through the hosting panel to enforce HTTPS for the whole site, including static files. The approved proxy must replace every received `X-Forwarded-Proto` value with one `https` or `http` value based on the browser connection. Preserve the public `Host` and its configured port, and restrict direct access to the backend. Strip other client-supplied forwarding headers. Causette ignores forwarded hosts, ports and client addresses. Missing or ambiguous scheme reports from an approved proxy produce an error.
+The approved proxy must replace every received `X-Forwarded-Proto` value with one `https` or `http` value based on the browser connection. Preserve the public `Host` and its configured port, and restrict direct access to the backend. Strip other client-supplied forwarding headers. Causette ignores forwarded hosts, ports and client addresses. Missing or ambiguous scheme reports from an approved proxy produce an error.
 
 Password checks at sign-in and in sensitive settings each have an eight-check budget per account per ten-minute window. Sign-in by username and by email draws from the same account budget. Authentication operations share budgets of 48 per network bucket and 480 site-wide per minute. Successful sign-ins leave the counters in place until their windows expire.
 
@@ -40,6 +50,16 @@ If PHP receives the proxy address in `REMOTE_ADDR`, visitors share a network bud
 For a mounted path, the web server must route that public prefix to the dedicated `public_html/` directory while preserving the request path. Keep `storage/` private and outside every document root. Local Apache tests exercise installed browser navigation at a mounted path, including when the mount is `/api` and an application API path begins with a second `/api` segment. The service worker script and scope use the same public mount. The shared-hosting profile uses a dedicated domain or subdomain.
 
 The distributed Apache rules deny direct requests for hidden files, internal code, backups, logs and configuration files. They allow the certificate challenge paths and keep attachment routes in the application. Use your hosting panel's directory protection to add HTTP Basic authentication to an HTTPS test site. Keep its password file outside all document roots. The protection may be inherited from the site's parent directory. Preserve the panel-managed authentication settings when updating the application rules.
+
+## Check edge rate limits and response headers
+
+Keep application account and challenge limits enabled. Apply an additional edge budget to POST requests for sign-in, registration, MFA, email verification and resends, recovery, and setup and update actions. Use the client's validated address at that layer and test users sharing an address. Tune limits using several active tabs and an ongoing call before enforcing rules on polls. Chat, notifications and call signaling send frequent requests, and the application already limits matched API routes.
+
+PHP sets the page CSP, cookie attributes, referrer policy and permissions policy. Keep camera and microphone available to the same origin. Apache normalizes `X-Content-Type-Options` when `mod_headers` is available. PHP sends host-only HSTS on validated HTTPS routes. If the edge supplies HSTS for static responses and edge errors as well, have it replace the upstream field so the public response carries exactly one policy. Verify subdomain ownership and HTTPS support before considering `includeSubDomains` or preload. A parent domain policy may already apply.
+
+Preserve the application policies and prevent shared caching of login, setup, recovery, API and private downloads. Causette uses same-origin requests. Leave CORS grants absent unless a separate integration has been reviewed. Check headers on final responses from the public edge, including errors and redirects. A proposed tighter CSP can first be evaluated as `Content-Security-Policy-Report-Only` while the enforced CSP remains in place. Keep debug error output disabled.
+
+Export or record the prior hosting settings and keep a copy of the previous package before applying the changes. If an edge size, timeout or rate rule disrupts a required flow, restore that rule's previous value while keeping the application checks active. If the Apache static rules need to be rolled back, restore the previous `public_html/.htaccess` and remove any private files or links found under the web root. An HSTS policy remains cached until it expires or the browser receives a replacement policy over valid HTTPS. To clear this host's dynamic policy, send `max-age=0` over HTTPS from its owning layer. Parent and preload policies are managed independently.
 
 ## Install in the browser
 

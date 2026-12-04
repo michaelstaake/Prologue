@@ -34,7 +34,10 @@ $scopeQuery = $showGroups ? ['group' => $documentGroup] : ($selectedFolder === n
 $filterQuery = array_filter(['q' => $documentQuery, 'type' => $documentType], static fn(string $value): bool => $value !== '');
 $pageQuery = $scopeQuery + $filterQuery;
 $files = $showGroupFiles ? ($selected['files'] ?? []) : $documents;
+$sharedFiles = !$showGroups && $files !== [];
+$otherFolders = array_filter($folders, static fn(array $folder): bool => $folder['id'] !== $folderId);
 $canRename = !$showGroups && in_array(true, array_column($files, 'can_move'), true);
+$canMoveSelection = $canRename && ($selectedFolder !== null || $otherFolders !== []);
 $canColorFolders = !$showGroups && ($selectedFolder !== null
     ? $selectedFolder['can_manage'] : in_array(true, array_column($folders, 'can_manage'), true));
 $folderColorButton = static function (array $folder) use ($escape, $tr): void { ?>
@@ -57,15 +60,21 @@ $types = [
 ];
 $successes = [
     'documents_uploaded' => 'documents.uploaded',
+    'documents_uploaded_many' => 'documents.uploaded_many',
     'documents_deleted' => 'documents.deleted',
+    'documents_deleted_many' => 'documents.deleted_many',
     'documents_folder_created' => 'documents.folder_created',
     'documents_folder_deleted' => 'documents.folder_deleted',
     'documents_folder_color_saved' => 'documents.folder_color_saved',
     'documents_moved' => 'documents.moved',
+    'documents_moved_many' => 'documents.moved_many',
     'documents_renamed' => 'documents.renamed',
 ];
 $errors = [
     'documents_invalid_options' => 'documents.invalid_options',
+    'documents_batch_limit' => 'documents.batch_limit',
+    'documents_batch_bytes' => 'documents.batch_bytes',
+    'documents_archive_failed' => 'documents.archive_failed',
     'documents_busy' => 'documents.busy',
     'documents_not_found' => 'documents.not_found',
     'documents_delete_forbidden' => 'documents.delete_forbidden',
@@ -85,7 +94,11 @@ $success = flash_get('success');
 $failure = flash_get('error');
 ?>
 <section class="documents-page" data-documents-page
-         data-drop-many="<?= $tr('documents.drop_many') ?>"
+         data-upload-limit="<?= (int)$maxUploadFiles ?>"
+         data-upload-batch-bytes="<?= (int)$maxUploadBatchBytes ?>"
+         data-drop-many="<?= $tr('documents.drop_many', ['count' => (string)$maxUploadFiles]) ?>"
+         data-batch-bytes="<?= $tr('documents.batch_bytes') ?>"
+         data-selection-count="<?= $tr('documents.selection_count') ?>"
          data-drop-unsupported="<?= $tr('documents.drop_unsupported') ?>"
          data-invalid-type="<?= $tr('browser.attachment_invalid_type') ?>"
          data-uploading="<?= $tr('documents.uploading') ?>"
@@ -106,7 +119,7 @@ $failure = flash_get('error');
         <form id="documents-upload-form" method="post" enctype="multipart/form-data" action="<?= $escape(base_path('/documents/upload')) ?>">
             <input type="hidden" name="csrf_token" value="<?= $escape($csrf) ?>">
             <div class="documents-file-picker">
-                <input id="documents-file" type="file" name="file" required
+                <input id="documents-file" type="file" name="<?= $maxUploadFiles > 1 ? 'file[]' : 'file' ?>"<?= $maxUploadFiles > 1 ? ' multiple' : '' ?> required
                        accept="<?= $escape(implode(',', array_map(static fn(string $ext): string => '.' . $ext, $allowedExtensions))) ?>"
                        aria-describedby="documents-upload-limits">
                 <label for="documents-file"><?= $tr('documents.choose_file') ?></label>
@@ -115,7 +128,13 @@ $failure = flash_get('error');
             <p id="documents-upload-limits"><?= $tr('documents.upload_limits', [
                 'size' => $size($maxFileSizeBytes),
                 'types' => implode(', ', $allowedExtensions),
-            ]) ?></p>
+            ]) ?>
+                <?php if ($maxUploadFiles > 1): ?>
+                    <?= $tr('documents.batch_upload_limits', [
+                        'count' => (string)$maxUploadFiles, 'size' => $size($maxUploadBatchBytes),
+                    ]) ?>
+                <?php endif; ?>
+            </p>
             <?php if ($selectedFolder !== null): ?>
                 <p><?= $tr('documents.upload_to_root') ?></p>
             <?php endif; ?>
@@ -182,7 +201,7 @@ $failure = flash_get('error');
         <?php if ($folders !== []): ?>
             <ul class="documents-list documents-shared-folders" role="list" aria-label="<?= $tr('documents.shared_folders') ?>">
                 <?php foreach ($folders as $folder): ?>
-                    <li class="documents-folder-entry"><a class="documents-row documents-folder"
+                    <li class="documents-folder-entry"><a class="documents-row documents-folder" data-document-drop-folder="<?= (int)$folder['id'] ?>"
                            href="<?= $escape($documentsUrl(['folder' => $folder['id']] + $filterQuery)) ?>">
                         <span class="documents-kind" data-document-tone="<?= $escape($folder['color']) ?>"><i class="fa-solid fa-folder" aria-hidden="true"></i></span>
                         <strong><?= $escape($folder['name']) ?></strong>
@@ -193,7 +212,7 @@ $failure = flash_get('error');
     <?php elseif ($selectedFolder !== null): ?>
         <div class="documents-folder-bar">
             <nav class="documents-breadcrumb" aria-label="<?= $tr('documents.shared_folders') ?>">
-                <a href="<?= $escape($documentsUrl($filterQuery)) ?>"><?= $tr('documents.root') ?></a>
+                <a data-document-drop-folder="0" href="<?= $escape($documentsUrl($filterQuery)) ?>"><?= $tr('documents.root') ?></a>
                 <span aria-hidden="true">/</span>
                 <span class="documents-current-folder" aria-current="page">
                     <i class="fa-solid fa-folder" data-document-tone="<?= $escape($selectedFolder['color']) ?>" aria-hidden="true"></i>
@@ -217,6 +236,20 @@ $failure = flash_get('error');
                 </div>
             <?php endif; ?>
         </div>
+        <?php if ($canMoveSelection && $otherFolders !== []): ?>
+            <details class="documents-folder-create documents-selection-control">
+                <summary class="documents-button"><?= $tr('documents.folder_destinations') ?></summary>
+                <ul class="documents-list" role="list">
+                    <?php foreach ($otherFolders as $folder): ?>
+                        <li><a class="documents-row documents-folder" data-document-drop-folder="<?= (int)$folder['id'] ?>"
+                               href="<?= $escape($documentsUrl(['folder' => $folder['id']] + $filterQuery)) ?>">
+                            <span class="documents-kind" data-document-tone="<?= $escape($folder['color']) ?>"><i class="fa-solid fa-folder" aria-hidden="true"></i></span>
+                            <strong><?= $escape($folder['name']) ?></strong>
+                        </a></li>
+                    <?php endforeach; ?>
+                </ul>
+            </details>
+        <?php endif; ?>
     <?php endif; ?>
     <?php if ($showGroupFiles && $selected === null): ?>
         <p class="documents-empty"><?= $tr('documents.folder_missing') ?></p>
@@ -242,14 +275,51 @@ $failure = flash_get('error');
             <?php endforeach; ?>
         </ul>
     <?php else: ?>
+        <div class="documents-file-list">
+        <?php if ($sharedFiles): ?>
+            <form id="documents-batch-form" method="post" action="<?= $escape(base_path('/documents/batch')) ?>" hidden>
+                <input type="hidden" name="csrf_token" value="<?= $escape($csrf) ?>">
+                <input type="hidden" name="source_folder" value="<?= (int)$folderId ?>">
+                <input type="hidden" name="folder" value="">
+            </form>
+            <div class="documents-selection-control documents-batch-actions">
+                <label><input type="checkbox" data-documents-select-all> <?= $tr('documents.select_all') ?></label>
+                <?php if ($canMoveSelection): ?>
+                    <button class="documents-button" type="button" data-batch-action="move" disabled
+                            data-batch-dialog="documents-batch-move-dialog" aria-haspopup="dialog"
+                            aria-label="<?= $tr('documents.move_selected') ?>" title="<?= $tr('documents.move_selected') ?>">
+                        <i class="fa-solid fa-file-export" aria-hidden="true"></i>
+                    </button>
+                <?php endif; ?>
+                <button class="documents-button" type="submit" form="documents-batch-form" name="action" value="download"
+                        data-batch-action="download" disabled
+                        aria-label="<?= $tr('documents.download_selected') ?>" title="<?= $tr('documents.download_selected') ?>">
+                    <i class="fa-solid fa-download" aria-hidden="true"></i>
+                </button>
+                <?php if (in_array(true, array_column($files, 'can_delete'), true)): ?>
+                    <button class="documents-button documents-danger" type="button" data-batch-action="delete" disabled
+                            data-batch-dialog="documents-batch-delete-dialog" aria-haspopup="dialog"
+                            aria-label="<?= $tr('documents.delete_selected') ?>" title="<?= $tr('documents.delete_selected') ?>">
+                        <i class="fa-solid fa-trash" aria-hidden="true"></i>
+                    </button>
+                <?php endif; ?>
+                <span class="documents-meta" data-documents-selection-count role="status"></span>
+            </div>
+        <?php endif; ?>
         <ul class="documents-list" role="list">
             <?php foreach ($files as $file): ?>
                 <?php $displayName = $file['display_name'] ?? null; $label = $displayName ?? $file['name']; $fileExtension = $extension($file); ?>
-                <li class="documents-row">
+                <li class="documents-row<?= $sharedFiles ? ' documents-selectable-row' : '' ?>"<?php if ($canMoveSelection && !empty($file['can_move'])): ?>
+                    data-document-drag="<?= $escape($file['id']) ?>" draggable="true"<?php endif; ?>>
+                    <?php if ($sharedFiles): ?>
+                        <input class="documents-selection-control" type="checkbox" form="documents-batch-form" name="documents[]" value="<?= $escape($file['id']) ?>"
+                               data-document-select data-can-move="<?= (int)!empty($file['can_move']) ?>" data-can-delete="<?= (int)!empty($file['can_delete']) ?>"
+                               aria-label="<?= $tr('documents.select_file', ['name' => $label]) ?>">
+                    <?php endif; ?>
                     <span class="documents-kind" aria-hidden="true" data-document-tone="<?= Documents::fileTone($fileExtension) ?>"><?= $escape(strtoupper($fileExtension)) ?></span>
                     <div class="documents-file-info">
                         <?php if (!empty($file['preview_url'])): ?>
-                            <a class="documents-file-name" href="<?= $escape($file['preview_url']) ?>" target="_blank" rel="noopener"
+                            <a class="documents-file-name" href="<?= $escape($file['preview_url']) ?>" target="_blank" rel="noopener" draggable="false"
                                aria-label="<?= $tr('documents.preview_file', ['name' => $label]) ?>"><?= $escape($label) ?></a>
                         <?php else: ?>
                             <span class="documents-file-name"><?= $escape($label) ?></span>
@@ -311,6 +381,7 @@ $failure = flash_get('error');
                 </li>
             <?php endforeach; ?>
         </ul>
+        </div>
     <?php endif; ?>
     <?php if ($documentPage > 1 || $documentHasMore): ?>
         <nav class="documents-pagination" aria-label="<?= $tr('documents.pagination') ?>">
@@ -391,6 +462,36 @@ $failure = flash_get('error');
                     <button class="documents-button documents-primary" type="submit"><?= $tr('documents.move') ?></button>
                 </div>
             </form>
+        </dialog>
+    <?php endif; ?>
+    <?php if ($canMoveSelection): ?>
+        <dialog id="documents-batch-move-dialog" class="documents-move-dialog" aria-labelledby="documents-batch-move-title">
+            <h2 id="documents-batch-move-title"><?= $tr('documents.move_selected') ?></h2>
+            <label for="documents-batch-destination"><?= $tr('documents.destination') ?></label>
+            <select id="documents-batch-destination" data-batch-destination autofocus>
+                <option value="" selected disabled><?= $tr('documents.choose_destination') ?></option>
+                <?php if ($selectedFolder !== null): ?>
+                    <option value="0"><?= $tr('documents.root') ?></option>
+                <?php endif; ?>
+                <?php foreach ($otherFolders as $folder): ?>
+                    <option value="<?= (int)$folder['id'] ?>"><?= $escape($folder['name']) ?></option>
+                <?php endforeach; ?>
+            </select>
+            <div class="documents-dialog-actions">
+                <button class="documents-button" type="button" data-batch-cancel><?= $tr('ui.cancel') ?></button>
+                <button class="documents-button documents-primary" type="submit" form="documents-batch-form" name="action" value="move"
+                        data-batch-move-confirm disabled><?= $tr('documents.move') ?></button>
+            </div>
+        </dialog>
+    <?php endif; ?>
+    <?php if ($sharedFiles && in_array(true, array_column($files, 'can_delete'), true)): ?>
+        <dialog id="documents-batch-delete-dialog" class="documents-move-dialog" aria-labelledby="documents-batch-delete-title">
+            <h2 id="documents-batch-delete-title"><?= $tr('documents.delete_selected') ?></h2>
+            <p><?= $tr('documents.confirm_delete_selected') ?></p>
+            <div class="documents-dialog-actions">
+                <button class="documents-button" type="button" data-batch-cancel autofocus><?= $tr('ui.cancel') ?></button>
+                <button class="documents-button documents-danger" type="submit" form="documents-batch-form" name="action" value="delete"><?= $tr('ui.delete') ?></button>
+            </div>
         </dialog>
     <?php endif; ?>
 </section>

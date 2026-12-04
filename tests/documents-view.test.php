@@ -37,6 +37,8 @@ function renderDocuments(string $language, array $query): string
     $csrf = 'synthetic-token';
     $allowedExtensions = ['pdf', 'png'];
     $maxFileSizeBytes = 10485760;
+    $maxUploadFiles = 10;
+    $maxUploadBatchBytes = 134217728;
     $base = [
         'name' => '<draft>.pdf',
         'size' => 1024,
@@ -91,6 +93,23 @@ check(str_contains($shared, '&lt;draft&gt;.pdf') && !str_contains($shared, '<dra
 check(str_contains($shared, '<option value="pdf" selected>PDF</option>'), 'The server-normalized type remains selected.');
 check(str_contains($shared, 'action="/subfolder/documents/19abcdef19abcdef19abcdef19abcdef/delete"'), 'The owner can delete a file using its opaque ID and the mounted POST path.');
 check(str_contains($shared, 'action="/subfolder/documents/upload"'), 'The file-picker works with a mounted native POST.');
+check(str_contains($shared, 'name="file[]" multiple required'), 'The native picker allows multiple files in a single form.');
+check(str_contains($shared, 'action="/subfolder/documents/batch"')
+    && str_contains($shared, 'name="documents[]"')
+    && str_contains($shared, 'data-batch-action="download"')
+    && str_contains($shared, 'data-batch-dialog="documents-batch-delete-dialog"'),
+    'Shared files support one mounted batch form, selection, and a delete confirmation dialog.');
+check(str_contains($shared, 'data-documents-select-all> Tout sélectionner</label>'),
+    'The file list select-all control has a short French label.');
+check(preg_match('~<div class="documents-file-list">.*?data-documents-select-all.*?<ul class="documents-list"~s', $shared) === 1,
+    'Selection controls share a container with file rows and sit outside the folder list.');
+foreach (['move' => 'file-export', 'download' => 'download', 'delete' => 'trash'] as $action => $icon) {
+    check(preg_match('~data-batch-action="' . $action . '"[^>]*>\s*<i class="fa-solid fa-' . $icon . '" aria-hidden="true"></i>\s*</button>~', $shared) === 1,
+        'Each batch action uses the matching file action icon.');
+}
+check(str_contains($shared, 'data-document-drop-folder="7"')
+    && str_contains($shared, 'data-document-drag="19abcdef19abcdef19abcdef19abcdef"'),
+    'A movable document can be dragged onto a shared folder.');
 check(preg_match('~<progress id="documents-upload-progress"[^>]+\bhidden\b[^>]+aria-label="[^"]+"[^>]*>~', $shared) === 1,
     'Uploads have a hidden, labeled progress indicator.');
 check(preg_match('~<progress id="documents-upload-progress"[^>]*\bvalue=~', $shared) === 0,

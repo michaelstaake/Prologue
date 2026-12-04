@@ -21,10 +21,20 @@ final class AccountMail
 
     public static function resetLink(Locale $locale, string $link): string
     {
-        $safeLink = self::escape($link);
         return strtr($locale->html('mail.password_reset_body'), [
-            '{link}' => '<a href="' . $safeLink . '">' . $safeLink . '</a>',
+            '{link}' => self::link($link),
         ]);
+    }
+
+    public static function invitationLink(Locale $locale, string $inviter, string $link): string
+    {
+        return strtr($locale->html('mail.invitation_body', ['name' => $inviter]), ['{link}' => self::link($link)]);
+    }
+
+    private static function link(string $link): string
+    {
+        $safeLink = self::escape($link);
+        return '<a href="' . $safeLink . '">' . $safeLink . '</a>';
     }
 
     private static function escape(string $text): string

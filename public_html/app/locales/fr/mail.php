@@ -14,6 +14,8 @@ return [
     'registration_ip' => 'Adresse IP :',
     'registration_referrer' => 'Parrain :',
     'registration_no_referrer' => 'Aucun',
+    'invitation_subject' => 'Vous êtes invité à rejoindre Causette',
+    'invitation_body' => '{name} vous invite à rejoindre Causette. Utilisez ce lien à usage unique pour créer votre compte. {link}',
     'password_reset_subject' => 'Réinitialisation du mot de passe Causette',
     'password_reset_body' => 'Réinitialisez votre mot de passe : {link}',
     'account_verification_subject' => 'Confirmez votre adresse Causette',

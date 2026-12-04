@@ -38,7 +38,7 @@ CREATE USER 'causette_fixture'@'localhost' IDENTIFIED BY 'fixture-only-database-
 GRANT ALL PRIVILEGES ON causette_recovery_fixture.* TO 'causette_fixture'@'localhost';
 SQL
     export CAUSETTE_RECOVERY_FIXTURE=1
-    for entry in mfa-lifecycle:email mfa-lifecycle:maintenance mfa-lifecycle:invitation mfa-lifecycle:registration-mail mfa-lifecycle:settings \
+    for entry in mfa-lifecycle:email mfa-lifecycle:maintenance mfa-lifecycle:invitation mfa-lifecycle:invitation-mail mfa-lifecycle:registration-mail mfa-lifecycle:settings \
         mfa-lifecycle:trust mfa-lifecycle:budget mfa-lifecycle:totp \
         password-recovery:link password-recovery:change reaction-upgrade:reactions message-search-filters:--mysql attachment-upload:upload documents:fixture \
         call-signal-boundary:signals installer-database-recovery:recovery \

@@ -5,7 +5,7 @@ let openReactionPickerMessageId = 0;
 const renderedMessageTimelines = new WeakMap();
 const outgoingMessagePreviews = new WeakMap();
 const submittingMessageForms = new WeakSet();
-const uploadingAttachmentForms = new WeakSet();
+const uploadingAttachmentForms = new WeakMap();
 const quotedMessageDrafts = new WeakMap();
 const expandedSystemEventGroupsByChat = new Map();
 let pendingPinReplaceMessageId = 0;
@@ -1990,8 +1990,13 @@ function syncChatAttachmentComposer() {
     const form = document.getElementById('message-form');
     const input = document.getElementById('message-input');
     const send = form?.querySelector('button[type="submit"]');
-    if (input) input.required = !input.disabled && pendingAttachments.length === 0;
-    if (send) send.disabled = currentChat?.can_send_messages === false || uploadingAttachmentForms.has(form);
+    if (input) input.required = !input.disabled && pendingAttachments.length === 0 && !uploadingAttachmentForms.has(form);
+    if (send) send.disabled = currentChat?.can_send_messages === false;
+}
+
+function setAttachmentsDrawerOpen(drawer, toggle, isOpen) {
+    drawer?.classList.toggle('hidden', !isOpen);
+    toggle?.setAttribute('aria-expanded', String(isOpen));
 }
 
 function renderPendingAttachmentList() {
@@ -2166,15 +2171,13 @@ function bindAttachmentsDrawer() {
     const progress = document.getElementById('attachment-upload-progress');
     const meter = document.getElementById('attachment-upload-meter');
     const status = document.getElementById('attachment-upload-status');
+    const processingArt = document.getElementById('attachment-processing-art');
     const emojiDrawer = document.getElementById('emoji-drawer');
     const emojiToggle = document.getElementById('emoji-toggle');
 
     if (!chatView || !form || !toggle || !drawer || !input || !selectButton || !list) return;
 
-    const setOpenState = (isOpen) => {
-        drawer.classList.toggle('hidden', !isOpen);
-        toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-    };
+    const setOpenState = (isOpen) => setAttachmentsDrawerOpen(drawer, toggle, isOpen);
 
     renderPendingAttachmentList();
 
@@ -2202,19 +2205,12 @@ function bindAttachmentsDrawer() {
         const label = uiText(queuedSend ? 'attachment_send_after_upload' : uploadStatus);
         if (status && status.textContent !== label) status.textContent = label;
     };
-    composer?.addEventListener('keydown', (event) => {
-        if (event.key !== 'Enter' || event.defaultPrevented || event.isComposing || event.repeat
-            || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey
-            || !uploadingAttachmentForms.has(form) || composer.disabled || composer.readOnly) return;
-        event.preventDefault();
-        queuedSend = { text: composer.value, quote: quote?.value };
-        renderUploadStatus();
-    });
-    composer?.addEventListener('input', () => {
+    const cancelQueuedSend = () => {
         if (!queuedSend) return;
         queuedSend = null;
         renderUploadStatus();
-    });
+    };
+    composer?.addEventListener('input', cancelQueuedSend);
 
     const uploadFiles = async (files) => {
         const chat = currentChat;
@@ -2233,7 +2229,11 @@ function bindAttachmentsDrawer() {
             return;
         }
 
-        uploadingAttachmentForms.add(form);
+        uploadingAttachmentForms.set(form, () => {
+            queuedSend = { text: composer.value, quote: quote?.value };
+            setOpenState(true);
+            renderUploadStatus();
+        });
         selectButton.disabled = true;
         progress?.classList.remove('hidden');
         syncChatAttachmentComposer();
@@ -2247,10 +2247,13 @@ function bindAttachmentsDrawer() {
         try {
             for (const { file, bytes } of batch) {
                 if (!canContinue()) break;
-                const update = (fraction, processing = false) => {
-                    if (!canContinue() || !meter || !status) return;
-                    if (fraction === null) meter.removeAttribute('value');
-                    else meter.value = 100 * (sent + fraction * bytes) / total;
+                const update = (fraction, uploadFinished = false) => {
+                    if (!canContinue()) return;
+                    const processing = uploadFinished || fraction === 1;
+                    if (fraction === null) meter?.removeAttribute('value');
+                    else if (meter) meter.value = 100 * (sent + fraction * bytes) / total;
+                    meter?.classList.toggle('hidden', processing);
+                    processingArt?.classList.toggle('hidden', !processing);
                     uploadStatus = processing ? 'attachment_processing' : 'attachment_uploading';
                     renderUploadStatus();
                 };
@@ -2265,6 +2268,7 @@ function bindAttachmentsDrawer() {
             uploadingAttachmentForms.delete(form);
             selectButton.disabled = false;
             progress?.classList.add('hidden');
+            processingArt?.classList.add('hidden');
             if (isCurrentChatView(chat, input)) syncChatAttachmentComposer();
             const send = queuedSend;
             queuedSend = null;
@@ -2302,6 +2306,7 @@ function bindAttachmentsDrawer() {
         const deleteButton = event.target.closest('[data-attachment-delete]');
         if (!deleteButton) return;
         event.preventDefault();
+        cancelQueuedSend();
         deletePendingAttachment(deleteButton.getAttribute('data-attachment-delete')).catch(() => {
             showToast(uiText('unable_to_delete_attachment'), 'error');
         });
@@ -2312,6 +2317,7 @@ function bindAttachmentsDrawer() {
         if (!select) return;
         const attachmentId = Number(select.getAttribute('data-attachment-expiry') || 0);
         const expirySeconds = Number(select.value || 0);
+        cancelQueuedSend();
         updatePendingAttachmentExpiry(attachmentId, expirySeconds).catch(() => {
             showToast(uiText('unable_to_update_attachment_expiry'), 'error');
         });
@@ -2320,6 +2326,7 @@ function bindAttachmentsDrawer() {
     document.addEventListener('click', (event) => {
         if (drawer.classList.contains('hidden')) return;
         if (drawer.contains(event.target) || toggle.contains(event.target)) return;
+        if (pendingAttachments.length || uploadingAttachmentForms.has(form)) return;
         setOpenState(false);
     });
 
@@ -4258,9 +4265,7 @@ async function submitChatMessage(form) {
     const quoteInput = document.getElementById('quoted-message-id');
     const draft = input?.value ?? '';
     const content = draft.trim();
-    const attachments = [...pendingAttachments];
-    if (!input || !chat || !timeline || submittingMessageForms.has(form) || uploadingAttachmentForms.has(form)
-        || (!content && !attachments.length)) return;
+    if (!input || !chat || !timeline || submittingMessageForms.has(form)) return;
     if (!isCurrentChatView(chat, form)) {
         showToast(uiText('chat_context_changed'), 'error');
         return;
@@ -4273,6 +4278,13 @@ async function submitChatMessage(form) {
         showToast(getPersonalChatMessageRestrictionToast(chat.message_restriction_reason), 'error');
         return;
     }
+    const queueSend = uploadingAttachmentForms.get(form);
+    if (queueSend) {
+        queueSend();
+        return;
+    }
+    const attachments = [...pendingAttachments];
+    if (!content && !attachments.length) return;
     if (errorBox) {
         errorBox.textContent = '';
         errorBox.classList.add('hidden');
@@ -4352,6 +4364,9 @@ async function submitChatMessage(form) {
     }
     pendingAttachments = pendingAttachments.filter(item => !ids.has(item.id));
     renderPendingAttachmentList();
+    if (attachments.length && pendingAttachments.length === 0) {
+        setAttachmentsDrawerOpen(document.getElementById('attachments-drawer'), document.getElementById('attachments-toggle'), false);
+    }
     if (String(quoteInput?.value || '') === quoteId) clearQuoteDraft();
     void pollMessages().catch(() => {});
     void loadSidebarChats().catch(() => {});

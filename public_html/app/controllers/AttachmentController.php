@@ -115,14 +115,23 @@ class AttachmentController extends Controller {
         if (!preg_match('/\A\d{16}\z/', $physicalUserNumber) || !preg_match('/\A\d{16}\z/', $physicalFileName)) {
             ErrorHandler::abort(404, 'Not found');
         }
-        $filePath = $storageBase . '/attachments/' . $physicalUserNumber . '/' . $physicalFileName . '.' . $ext;
+        $relativePath = '/attachments/' . $physicalUserNumber . '/' . $physicalFileName . '.' . $ext;
+        $filePath = $storageBase . $relativePath;
 
-        if (!is_file($filePath)) {
+        $resolvedStorage = realpath($storageBase);
+        if (is_link($filePath) || !is_file($filePath) || $resolvedStorage === false
+            || str_replace('\\', '/', (string)realpath($filePath)) !== str_replace('\\', '/', $resolvedStorage) . $relativePath
+        ) {
             ErrorHandler::abort(404, 'Not found');
         }
 
-        $file = fopen($filePath, 'rb');
-        if ($file === false || ($stat = fstat($file)) === false) {
+        $file = @fopen($filePath, 'rb');
+        if ($file === false) {
+            ErrorHandler::abort(404, 'Not found');
+        }
+        $stat = fstat($file);
+        if ($stat === false || ($stat['mode'] & 0170000) !== 0100000) {
+            fclose($file);
             ErrorHandler::abort(404, 'Not found');
         }
         $mime = self::EXT_CONTENT_TYPE[$ext];
@@ -133,6 +142,7 @@ class AttachmentController extends Controller {
         } else {
             header('Content-Type: ' . $mime);
             header('X-Content-Type-Options: nosniff');
+            header('Cross-Origin-Resource-Policy: same-origin');
             if (($_GET['download'] ?? '') === '1' || !in_array($ext, self::INLINE_EXTENSIONS, true)) {
                 header('Content-Disposition: ' . self::downloadDisposition($name));
             }
